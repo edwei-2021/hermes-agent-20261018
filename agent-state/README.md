@@ -13,6 +13,7 @@
 | `data/` | `~/.hermes/data/` 小檔 | 狀態檔（比價清單、看門狗基線、pool_registry、fab_bounds…） |
 | `systemd/` | `~/.config/systemd/user/hermes-*` | gateway / line 隧道 / 看門狗服務單元 |
 | `patches/` | `git -C ~/.hermes/hermes-agent diff` | 本機程式碼補丁＋安裝 commit 記錄 |
+| `tasks/` | `~/Task*`、`~/HousePurchase`、`~/purchase`、`~/CommonTasks`、`~/共同任務A`、`~/tw-writing` | 各任務的腳本、設定、報告產出（單檔 ≤500k；raw 抓取快取 `.html`/底線 scratch/大資料檔排除） |
 
 ## 刻意不放的東西
 
@@ -20,9 +21,12 @@
   需要重建的變數名稱清單見 `config/env-var-names.txt`。
 - **資料池**（door.db、lvr-cache、geo_pool、ur-pool，>1GB）— 可重建，
   方法見各 tw-* skill；清單見 `data/pool_registry.json`。
-- **對話歷史 / state.db / sessions** — 機器本地且含個資，不在備份範圍。
-- **每日報告產出 md** — 正典在 `~/HousePurchase`、`~/TaskTaipei` 等任務目錄。
+- **對話歷史 / state.db / sessions** — 不入 git（個資＋大檔）；但每日快照存
+  D 碟 `/mnt/d/h-data/h-state-snapshots/`（見 `RESTORE.md` §6＋`ROLLBACK.md`）。
+- **每日報告產出**（~/.hermes/data 下）— 任務目錄內的報告則隨 `tasks/` 收錄。
 
-## 更新方式
+## 更新方式（Ed 12-01：一律走 PR）
 
-`~/.hermes/scripts/hermes_home_sync.sh`（排程每週跑一次，有變化才 commit）。
+`~/.hermes/scripts/hermes_home_sync.sh`（排程每週跑，有變化才推）→ 推
+`agent-state-sync` 分支並開/更新一號 PR；**main 受 branch protection 保護，
+不直推**。合併＝一個可回滾點，回滾方法見 `ROLLBACK.md`。

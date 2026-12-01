@@ -24,6 +24,11 @@ metadata:
 ## 日常同步（正典路徑，勿手動重發名）
 
 - 手動/驗證：`bash ~/.hermes/scripts/hermes_home_sync.sh`（冪等；無變化靜默）。
+- **PR 流程（Ed 12-01 指令：所有更新走 PR，不直推 main）**：sync 只推
+  `agent-state-sync` 分支（force-update）並開/更新一號 PR，合併由 Ed 決定；
+  main 有 branch protection（enforce_admins=true）無法直推，緊急直推須先
+  DELETE protection 推完 PUT 回（見 ROLLBACK.md）；PR body 含 diff 摘要，
+  每個已合併 PR＝一個可回滾點；每週提醒附未合併 PR 清單。
 - 排程：cron `hermes-home-sync`（87c94ccd04a8，週一 03:30 no_agent），有 push 才報 TG Home。
 - 工作 clone：`~/hermes-agent-20261018`（scratch 會被清，勿放 scratch）。
 
@@ -32,9 +37,11 @@ metadata:
 - 收：skills（排 `.hub/`——內有 53M index-cache）、cron/jobs.json、memories、
   scripts、profiles 衛星（SOUL/config/skills/memories/cron/scripts/plugins/hooks/skins）、
   config（只含 env **名稱**引用，無密鑰值）、data 狀態檔（<1MB，排報告 md/池/日誌）、
-  systemd units、本機補丁＋installed commit。
+  systemd units、本機補丁＋installed commit、`agent-state/tasks/`（各任務目錄的
+  腳本/設定/報告，單檔≤500k，排 jsonl/db/pkl/zip/xlsx/log/圖）。
 - 禁：`.env`/secrets/auth.json（任何情況下不進 git，腳本內建 secret 掃描會中止推送）、
-  對話歷史 state.db、大資料池（可重建，登記表=data/pool_registry.json）、每日報告 md（正典在 ~/HousePurchase 等任務目錄）。
+  對話歷史 state.db、大資料池（可重建，登記表=data/pool_registry.json）、
+  ~/.hermes/data 下的報告 md（任務目錄內的報告則隨 tasks/ 層收）。
 - 坑：`find -size -1M` 按單位進位只命中 0 字元檔→用 `-size -1000000c`；
   `find -exec rm` 會被 hardline 拦截→用明確 glob `rm -f`。
 - cron jobs.json 含 last-run 時間戳，每次同步難免小 drift commit，正常。

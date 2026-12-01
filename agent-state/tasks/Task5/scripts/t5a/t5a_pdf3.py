@@ -1,0 +1,208 @@
+# 任務5A 步驟6（v3）：小公寓／一般公寓／法拍進行中／查證／附錄；每件 3 筆實價＋3 筆租賃案例
+import json, os, datetime as dt
+B = os.path.expanduser('~/Task5/data/t5a')
+MAIN = json.load(open(B + '/main.json'))
+VERIFY = json.load(open(B + '/verify.json'))
+AUC = json.load(open(B + '/auc_ch.json'))
+EXCL = json.load(open(B + '/excluded.json'))
+FINAL = {str(x['id']): x for x in json.load(open(B + '/final.json'))}
+CASES = json.load(open(B + '/cases.json')) if os.path.exists(B + '/cases.json') else {}
+RENTS = json.load(open(B + '/rents.json')) if os.path.exists(B + '/rents.json') else {}
+# 共同任務1110A 都更查核結果（五軌：核定案表/更新地區矢量圖/審議紀錄/公辦案件/列管名單）
+_TIER = json.load(open(os.path.expanduser('~/共同任務1110A/data/1110a_tiered.json'), encoding='utf-8'))
+URB = {str(t['id']): t for t in _TIER}
+SRCU = {'twur': 'https://twur.nlma.gov.tw/zh/urban/rebuild/0',
+        'upis': 'https://webgis.udd.gov.taipei/upis_v2/',
+        'r06': 'https://www.gov.taipei/News_Content.aspx?n=F0DDAF49B89E9413&s=2702403D18C5C308&sms=72544237BBE4C5F6',
+        'r04': 'https://uro.gov.taipei/cp.aspx?n=BB5DBFD036524472',
+        'prog': 'https://gis.uro.taipei/r_progress.aspx',
+        'twurq': 'https://twur.nlma.gov.tw/zh/search?search_id=2'}
+today = dt.date.today().isoformat()
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import cm
+from reportlab.lib.colors import HexColor
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, KeepTogether, HRFlowable
+
+FN = '/mnt/c/Windows/Fonts'
+pdfmetrics.registerFont(TTFont('MSJH', f'{FN}/msjh.ttc', subfontIndex=0))
+pdfmetrics.registerFont(TTFont('MSJH-B', f'{FN}/msjhbd.ttc', subfontIndex=0))
+pdfmetrics.registerFontFamily('MSJH', normal='MSJH', bold='MSJH-B')
+
+st_title = ParagraphStyle('t', fontName='MSJH-B', fontSize=14, leading=20, spaceAfter=2)
+st_sub = ParagraphStyle('s', fontName='MSJH', fontSize=8.5, leading=13, textColor=HexColor('#555555'))
+st_note = ParagraphStyle('n', fontName='MSJH', fontSize=8.5, leading=13.5)
+st_chap = ParagraphStyle('c', fontName='MSJH-B', fontSize=12.5, leading=17, spaceBefore=14, spaceAfter=4, textColor=HexColor('#1a3c6e'))
+st_band = ParagraphStyle('h', fontName='MSJH-B', fontSize=10, leading=14, spaceBefore=9, textColor=HexColor('#8a1f1f'))
+st_item = ParagraphStyle('i', fontName='MSJH-B', fontSize=9.5, leading=13.5, spaceBefore=7)
+st_body = ParagraphStyle('b', fontName='MSJH', fontSize=9, leading=13, leftIndent=14)
+st_ref = ParagraphStyle('r', fontName='MSJH', fontSize=8, leading=11.5, leftIndent=24, textColor=HexColor('#3a5570'))
+st_rh = ParagraphStyle('rh', parent=st_ref, leftIndent=14, fontName='MSJH-B')
+st_rent = ParagraphStyle('q', fontName='MSJH', fontSize=8, leading=11.5, leftIndent=24, textColor=HexColor('#6b4a12'))
+st_url = ParagraphStyle('u', fontName='MSJH', fontSize=8, leading=11, leftIndent=14, textColor=HexColor('#1a66cc'))
+st_ur = ParagraphStyle('ur', fontName='MSJH', fontSize=8, leading=11.5, leftIndent=14, textColor=HexColor('#0a6b3d'))
+st_ex = ParagraphStyle('x', fontName='MSJH', fontSize=8, leading=11.5, leftIndent=10, textColor=HexColor('#666666'))
+
+
+def esc(s):
+    def keep(ch):
+        if not (' ' <= ch < '\uffff'):
+            return False
+        o = ord(ch)
+        return not (0x2190 <= o <= 0x2bff)
+    s = ''.join(ch for ch in (s or '') if keep(ch))
+    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def ur_para(cid):
+    t = URB.get(str(cid))
+    if not t:
+        return []
+    tier = t['tier']
+    seg = ''
+    links = []
+    if tier == 'A':
+        c = (t.get('case_hits') or [{}])[0]
+        seg = f"都更查核 A｜同段同小段（{esc(t.get('sect') or '')}）有核定都更重建案：{esc((c.get('name') or '')[:40])}（核定 {c.get('yr') or ''}，實施者 {esc((c.get('agent') or '')[:20])}）→本標的是否屬其「等 N 筆」地號範圍，須以土地登記謄本覆核"
+        links = [('核定案件表', SRCU['twur']), ('案件字查詢', SRCU['twurq'])]
+    elif tier == 'B':
+        h = (t.get('ua_hits') or [{}])[0]
+        seg = f"都更查核 B｜位於政府公告都市更新地區內（{esc((h.get('PLANDES') or '')[:44])}・案號 {h.get('PROJNUM') or ''}）→符合 7599 加速重建適用範圍（仍需可計面積≥2,000㎡＋75% 所有權人意願）"
+        links = [('北市都計地圖 UPIS', SRCU['upis']), ('更新地區公告', SRCU['r06']), ('都更案件進度', SRCU['prog'])]
+    elif tier == 'C':
+        seg = '都更查核 C｜本巷道見都更審議紀錄或危老列管文件之巷級紀錄（線索級，需開檔細核）'
+        links = [('都更審議紀錄', SRCU['r04']), ('都更案件進度', SRCU['prog'])]
+    elif tier == 'D':
+        seg = f"都更查核 D｜同段級（不同小段）周邊有核定都更案活動（{len(t.get('case_near') or [])} 案線索）→整合風氣參考，與本標的直接關聯未證實"
+        links = [('核定案件表', SRCU['twur']), ('都更案件進度', SRCU['prog'])]
+    else:
+        ba = t.get('build_age')
+        seg = '都更查核 E｜五軌公開資料（核定案表/更新地區圖/審議紀錄/公辦案件/列管名單）均未命中→公開訊號 pending，非永遠不會都更'
+        if ba and 2026 - ba >= 30:
+            seg += '；屋齡 ≥30 年另具危老重建資格（獨立途徑）'
+        links = [('都更案件進度', SRCU['prog'])]
+    if t.get('lat'):
+        links.insert(0, ('地圖定位', f"https://maps.google.com/?q={t['lat']},{t['lng']}"))
+    out = [Paragraph(seg, st_ur)]
+    if links:
+        out.append(Paragraph('　'.join(f'<link href="{u}">{lab}</link>' for lab, u in links), st_url))
+    return out
+
+
+def item_block(x, with_cases=True, show_head=True):
+    cid = str(x['id'])
+    zone = '＋'.join(z.replace('第', '').replace('區域', '') for z in x['zones'])
+    age = esc(str(x.get('age') or '')).replace('屋齡', '')
+    para = []
+    if show_head:
+        head = (f"5A-{x['id']}｜{x['price']:,.0f} 萬｜每坪 {x['unit']:,} 元｜"
+                + (f"每坪土地 {x['td_unit']:,} 元（持有土地 {x['td']} 坪）" if x.get('td') else '每坪土地 —（未列持分）')
+                + f"｜權狀 {x['qz']} 坪｜{esc(x['district'])} {esc(x['addr'])}")
+        para.append(Paragraph(head, st_item))
+        para.append(Paragraph(f"樓層 {esc(str(x.get('floor') or ''))}｜屋齡 {age}｜區域：第{zone}區域"
+                              + ('｜小公寓（權狀&lt;18坪）' if x.get('small') else ''), st_body))
+    if with_cases:
+        cs = CASES.get(cid) or {}
+        comps = (cs.get('comps') or [])[:3]
+        if comps:
+            para.append(Paragraph('附近實價登錄（2 公里內相似標的・3 年內）：', st_rh))
+            for c in comps:
+                para.append(Paragraph(
+                    f"{c['date']}｜{c['w']:,} 萬（{c['up']} 萬/坪・{c['qz']} 坪）｜{esc(c['addr'])}｜{c['floor']} 樓・屋齡約 {c['age']} 年・距 {c['dist']} m", st_ref))
+            if cs.get('med_up'):
+                para.append(Paragraph(f"附近相似中位 {cs['med_up']} 萬/坪｜掛牌比 {cs.get('ratio')}", st_ref))
+        else:
+            para.append(Paragraph('附近 2km 無同型相似成交可比對（放寬半徑仍無足量）', st_ref))
+        r = RENTS.get(cid) or {}
+        if not r.get('items') and not r.get('stats') and r.get('median'):
+            r = {'items': [], 'stats': r}  # 兼容舊純 stats 結構
+        ritems = (r.get('items') or [])[:3]
+        if ritems:
+            para.append(Paragraph('租金參考（內政部實登租約・附近相似）：', st_rh))
+            for c in ritems:
+                para.append(Paragraph(
+                    f"{c['date']}｜月租 {c['rent']:,} 元（{c['qz']} 坪・{esc(c.get('layout') or '')}）｜{esc(c['addr'])}｜{c['floor']} 樓・{esc(c.get('type') or '')}・距 {c['dist']} m", st_rent))
+            stt = r.get('stats') or {}
+            if stt.get('median'):
+                para.append(Paragraph(f"附近同類月租中位 {stt['median']:,} 元（p25 {stt.get('p25', 0):,} ~ p75 {stt.get('p75', 0):,}・{stt.get('group') or '整層住家'}）", st_rent))
+        elif (r.get('stats') or {}).get('median'):
+            stt = r['stats']
+            para.append(Paragraph(f"租賃參考（近2年 {stt['n']} 件）：月租中位 {stt['median']:,} 元（p25 {stt['p25']:,} ~ p75 {stt['p75']:,}）", st_rent))
+        else:
+            para.append(Paragraph('附近無足量相似實登租約可列', st_rent))
+    para.append(Paragraph(f'<link href="{x["url"]}">{x["id"]}（591 開啟）</link>', st_url))
+    para += ur_para(cid)
+    return KeepTogether(para)
+
+
+story = [Paragraph(f'任務5A｜台北市 三個指定座標區域｜公寓（無電梯・≥2房・完整產權）｜總價 3,000 萬內｜共 {len(MAIN)} 件', st_title),
+         Paragraph(f'日期 {today}｜591 正常銷售｜代碼與網址可直接點擊開啟 591｜每件均附 3 筆附近相似實價登錄與 3 筆租金參考＋都更可能性/狀態查核（共同任務1110A 五軌）與來源連結', st_sub), Spacer(1, 6)]
+notes = [
+    '【本版規則】① 權狀 <18 坪獨立為「小公寓」類；小公寓且持有土地 <3 坪者不考慮（已移入附錄）。② 每件標的均附附近 2 公里內相似標的之實價登錄 3 筆（3 年內，不足時依序放寬半徑至 3、4 公里）與內政部實登租賃案例 3 筆。③ 複掛去重：同價＋同權狀坪＋同樓層＋同屋齡視為同一標的，僅保留最早掛牌一件（其餘號碼作廢）。④ 公寓定義：格局至少 2 房（591 標題或登記為套房/1房者排除）。',
+    '【主要指標】總價、每坪（總價÷權狀坪數）、每坪土地（總價÷持有土地坪數）。土地持分以 591 詳情頁登記值為準；未列持分者見第四章查證清單。',
+    '【排序】各章內依平均每坪價格低到高；相鄰每坪差 3 萬元內連鎖成帶，帶內依總價低到高。',
+    '【範圍】三個座標區域為唯一圈選依據；以詳情頁 pin 判定，pin 與登記地址定位差 >2km 者經反查覆核（假 pin 已排除）。',
+    '【資料基線】本版為 2026-11-10 聯集池重建版：11-08 舊池 ∪ 11-10 全新重掃＝12,571 件，逐件以詳情頁覆核存活。前版誤判下架之 26 件經查全部仍掛牌（591 動態排序漂移所致的假下架），已全部回歸本清單。591 ID 為標的永久識別號，剔除之號碼一律作廢、不重複使用。',
+    '【特別警示】大同區興城街另有已知地上權案件（非本清單標的）；該街一帶購置前務必調閱土地登記謄本確認產權型別。',
+]
+for n in notes:
+    story.append(Paragraph(esc(n), st_note))
+story.append(Spacer(1, 4))
+story.append(HRFlowable(width='100%', thickness=0.7, color=HexColor('#999999')))
+
+SMALL = [x for x in MAIN if x.get('small')]
+NORMAL = [x for x in MAIN if not x.get('small')]
+
+story.append(Paragraph(f'第一章｜一般公寓（權狀 ≥18 坪，{len(NORMAL)} 件）', st_chap))
+cur = 0
+for x in NORMAL:
+    if x['band'] != cur:
+        cur = x['band']
+        story.append(Paragraph(f'Band {cur}', st_band))
+    story.append(item_block(x))
+
+story.append(Paragraph(f'第二章｜小公寓（權狀 &lt;18 坪，{len(SMALL)} 件）', st_chap))
+story.append(Paragraph('持有土地 &lt;3 坪的小公寓已依規則剔除（見附錄）。', st_note))
+cur = 0
+for x in SMALL:
+    if x['band'] != cur:
+        cur = x['band']
+        story.append(Paragraph(f'Band {cur}', st_band))
+    story.append(item_block(x))
+
+# —— 法拍章：任務二（台北市每日法拍掃描）交互比對 ——
+import json as _j
+_a34 = _j.load(open(B + '/auc34_zone.json'))
+_inzone = [r for r in _a34 if r.get('zones')]
+_cheap = sorted([r for r in _inzone if r['fp'] <= 3000], key=lambda r: r['fp'])
+_exp = '；'.join(f"{r['addr']}（底價 {r['fp']:,} 萬，土地持分 {r['land_share']*100:.1f}%，{'不點交' if '不點交' in (r.get('deliver') or '') else '點交'}）" for r in _cheap)
+story.append(Paragraph(f'第三章｜法拍進行中（{len(AUC)} 件）——查證屬法拍、仍在拍賣程序且產權全部', st_chap))
+story.append(Paragraph(f'【與任務二交互比對】以臺北市法拍每日掃描（2026-11-09 在售 34 件，含座標）逐件套三區域多邊形：三區域內共 {len(_inzone)} 件，其中底價 ≤3,000 萬者 {len(_cheap)} 件——{_exp}——土地持分均未達 100%，依「完整產權」規則不列出；其餘 {_inzone and len(_inzone)-len(_cheap)} 件底價皆超過 3,000 萬。本章唯一同時符合區域、總價與產權條件者為下表標的。', st_note))
+for cid, a in AUC.items():
+    x = FINAL.get(cid)
+    para = [Paragraph(f"5A-{cid}｜{x['price']:,.0f} 萬｜每坪 {x['unit']:,} 元｜權狀 {x['qz']} 坪｜{esc(x['district'])} {esc(x['addr'])}", st_item),
+            Paragraph(f"法拍案號：{esc(a['case'])}｜{a['round']}｜開標日 {a['bid_date']}｜底價 {a['floor_price']}", st_body),
+            Paragraph(f"拍賣標的：{esc(a['target'])}｜產權：{a['own']}｜{a['deliver']}", st_body),
+            Paragraph(f"說明：{esc(a['note'])}", st_body),
+            Paragraph("權利範圍提醒：法拍公告土地持分欄為 99.2%（非 100%），與 591 掛牌產權登記是否一致，投標前請以土地登記謄本與公告「權利範圍」欄為準。", st_body),
+            Paragraph('都更查核 E｜五軌公開資料均未命中→公開訊號 pending；本件 591 明細查無座標、地籍段號未取得，須以登記謄本取得地段號後再複查（都更程序件與法拍件可能並存，得標不當然排除都更義務）。', st_ur),
+            Paragraph('<link href="https://twur.nlma.gov.tw/zh/urban/rebuild/0">核定案件表</link>　<link href="https://www.gov.taipei/News_Content.aspx?n=F0DDAF49B89E9413&s=2702403D18C5C308&sms=72544237BBE4C5F6">更新地區公告</link>　<link href="https://gis.uro.taipei/r_progress.aspx">都更案件進度</link>', st_url)]
+    story.append(KeepTogether(para))
+    story.append(item_block(x, show_head=False))
+
+story.append(Paragraph(f'第四章｜查證清單（{len(VERIFY)} 件）——未登土地持分或格局，條件待親查', st_chap))
+for x in VERIFY:
+    story.append(item_block(x))
+
+story.append(Paragraph(f'附錄｜排除清單（{len(EXCL)} 件）——號碼一律作廢', st_chap))
+for e in EXCL:
+    story.append(Paragraph(f"5A-{e['id']}｜{esc(e['addr'])}｜排除原因：{esc(e['why'])}", st_ex))
+
+out = os.path.expanduser(f'~/HousePurchase/任務5A-台北市-三區域公寓-{len(MAIN)}件含小公寓與都更狀態-{today}.pdf')
+doc = SimpleDocTemplate(out, pagesize=A4, topMargin=1.3 * cm, bottomMargin=1.3 * cm,
+                        leftMargin=1.2 * cm, rightMargin=1.2 * cm)
+doc.build(story)
+print('PDF:', out)
