@@ -465,7 +465,57 @@
       "enabled_toolsets": null,
       "workdir": null,
       "failure_deliver": "local"
+    },
+    {
+      "id": "87c94ccd04a8",
+      "name": "hermes-home-sync",
+      "prompt": "（script-only 狀態備份同步：hermes_home_sync.sh 自己決定輸出，有推送才通知，勿再加評論）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "hermes_home_sync.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 3 * * 1",
+        "display": "30 3 * * 1"
+      },
+      "schedule_display": "30 3 * * 1",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-01T22:06:26.570028+08:00",
+      "next_run_at": "2026-12-07T03:30:00+08:00",
+      "last_run_at": null,
+      "last_status": null,
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null
     }
   ],
-  "updated_at": "2026-12-01T22:03:03.066149+08:00"
+  "updated_at": "2026-12-01T22:06:26.592925+08:00"
 }

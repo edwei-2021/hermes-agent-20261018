@@ -55,7 +55,7 @@ fi
 
 git add -A
 if git diff --cached --quiet; then
-  echo "NO_CHANGE"
+  : # 無變化不通知
 else
   git commit -m "agent-state: sync $(date '+%Y-%m-%d %H:%M')" -q
   git push -q origin main
