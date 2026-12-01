@@ -1,0 +1,6 @@
+model:
+  default: qwen3.8-flash-next-nvfp4-nvfp4
+  provider: custom
+  base_url: http://172.22.160.1:8081/v1
+  api_key: ${HERMES_CUSTOM_172_22_160_1_8081_API_KEY}
+_config_version: 53

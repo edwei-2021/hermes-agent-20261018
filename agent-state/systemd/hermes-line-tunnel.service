@@ -1,0 +1,13 @@
+[Unit]
+Description=Hermes LINE Cloudflare quick tunnel (auto-repoint LINE webhook)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/hermes-line-tunnel
+Restart=always
+RestartSec=5
+# hermes + cloudflared live in ~/.local/bin
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

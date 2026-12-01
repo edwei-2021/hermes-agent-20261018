@@ -1,0 +1,6 @@
+[Unit]
+Description=Hermes purchase-scan boot catch-up (trigger daily scans if not yet run today)
+
+[Service]
+Type=oneshot
+ExecStart=/home/kevin/.local/bin/hermes-purchase-catchup

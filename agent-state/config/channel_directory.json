@@ -1,0 +1,63 @@
+{
+  "updated_at": "2026-12-01T21:56:17.403152",
+  "platforms": {
+    "telegram": [
+      {
+        "id": "6492216968",
+        "name": "Ed Wei",
+        "type": "dm",
+        "thread_id": null
+      },
+      {
+        "id": "-1004465846558",
+        "name": "購買物品及房地產諮詢",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "-1004346540275",
+        "name": "投資小組",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "-1003948519228",
+        "name": "珈測 Hermes 用",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "-1004353078478",
+        "name": "Hermes+Strata Agent",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "9132750395",
+        "name": "小緯 王",
+        "type": "dm",
+        "thread_id": null
+      }
+    ],
+    "line": [
+      {
+        "id": "U509b2abc1ac5a15e89771018ef8d5568",
+        "name": "U509b2abc1ac5a15e89771018ef8d5568",
+        "type": "dm",
+        "thread_id": null
+      },
+      {
+        "id": "C3201eb06f757ac043500590b43cb4ddd",
+        "name": "C3201eb06f757ac043500590b43cb4ddd",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "Caf80898d3c46e1a266c2f3e1dff10306",
+        "name": "Caf80898d3c46e1a266c2f3e1dff10306",
+        "type": "group",
+        "thread_id": null
+      }
+    ]
+  }
+}

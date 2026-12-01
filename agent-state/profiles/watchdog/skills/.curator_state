@@ -1,0 +1,9 @@
+{
+  "last_report_path": "/home/kevin/.hermes/profiles/watchdog/logs/curator/20261125-134525",
+  "last_run_at": "2026-11-25T13:45:25.836277+00:00",
+  "last_run_duration_seconds": 0.715818,
+  "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
+  "last_run_summary_shown_at": "2026-11-11T12:40:36.884352+00:00",
+  "paused": false,
+  "run_count": 5
+}

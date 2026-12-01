@@ -1,0 +1,17 @@
+[
+  {"symbol": "2379", "name": "瑞昱", "lang": "zh", "board": "tw"},
+  {"symbol": "3324", "name": "雙鴻", "lang": "zh", "board": "two"},
+  {"symbol": "2408", "name": "南亞科", "lang": "zh", "board": "tw"},
+  {"symbol": "6442", "name": "光聖", "lang": "zh", "board": "tw"},
+  {"symbol": "2330", "name": "台積電", "lang": "zh", "board": "tw"},
+  {"symbol": "ONDS", "name": "Ondas Holdings", "lang": "en"},
+  {"symbol": "RCAT", "name": "Red Cat Holdings", "lang": "en"},
+  {"symbol": "SMR",  "name": "NuScale Power", "lang": "en"},
+  {"symbol": "TSM",  "name": "TSMC", "lang": "en"},
+  {"symbol": "SKHY", "name": "SK hynix", "lang": "en"},
+  {"symbol": "AGLT", "name": "Agility Robotics", "lang": "en"},
+  {"symbol": "OKLO", "name": "Oklo", "lang": "en"},
+  {"symbol": "TLT", "name": "iShares 20+ Year Treasury Bond ETF", "lang": "en"},
+  {"symbol": "MRVL", "name": "Marvell Technology", "lang": "en"},
+  {"symbol": "AAPL", "name": "Apple", "lang": "en"}
+]

@@ -1,0 +1,17 @@
+阿書 = user in LINE group chat (user_id U34639ad5d5c57c5071534000474167e2), writes Traditional Chinese. Has NO private chat with the agent — do not assume shared history. Agent has no name in this group yet.
+§
+These profile entries come from OTHER chats (Home channel U509b2abc1ac5a15e89771018ef8d5568 / local sessions), NOT confirmed for 阿書: wants deep substantive content; multi-agent roleplay via independent subagents with live transcript paths; LINE dice-game persona named 'H'.
+§
+要求在任何對話中分清聊天室與對話對象：LINE 上以 chat ID 區分群組/私訊，以發言者 userId 區分人；成員自報名字時記錄 ID→名字對應。已知：U509b2abc1ac5a15e89771018ef8d5568 = 主要對話者（群組 Caf80898d3c46e1a266c2f3e1dff10306 內）。
+§
+User's name is Ed — the sole engineer who created this Hermes instance.
+§
+Ed invites H to ask questions anytime to clarify doubts — proactive clarifying questions are welcome, no need to be polite about it.
+§
+Ed 習慣且堅持用 LINE 當主頻道（朋友都在 LINE），不換平台；Telegram Home 是他的全訊號面板／備援，重開機或異常後他會預期在這裡看到狀態。
+§
+Ed 的新任務啟動慣例：先要 H 完整描述對任務的理解，經他確認（或修改後再確認）才准開始執行；描述階段不許搶跑實作。
+§
+小緯 = Telegram user_id 9132750395（Ed 的朋友，2026-11-06 加入 TG 群「Hermes+Strata Agent」-1004353078478；曾入白名單，11-08 依 Ed 指示移除）
+§
+Ed 用 Telegram DM 語音訊息測試與提問，並要求「用語音表達」——他丟語音時應以語音合成的語音回覆（可附文字重點）。

@@ -1,0 +1,14 @@
+[Unit]
+Description=Hermes Boot Status Watchdog
+After=default.target
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RemainAfterExit=yes
+ExecStart=%h/.hermes/scripts/boot_status.sh
+TimeoutStartSec=960
+Nice=10
+
+[Install]
+WantedBy=default.target

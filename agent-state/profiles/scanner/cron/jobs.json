@@ -1,0 +1,116 @@
+{
+  "jobs": [
+    {
+      "id": "5ed9fa594909",
+      "name": "auction-daily-scan",
+      "prompt": "法拍屋每日掃描（任務2，城市子任務版 2026-10-27）。\n\n任務結構：任務2依城市拆成子任務「第二任務(城市)」，啟用城市清單＝【台北市、新竹市、新竹縣、台南市、高雄市】（未來新增城市直接加入清單）。每個子任務跑完才接下一個（連續、無間隔），各自產出四檔到 ~/purchase/，檔名含(城市)。\n\n步驟0（當日已做即跳過——Ed 規則 2026-10-27：任務當天做過一次，除非 Ed 個別要求，當天不再重做；個別要求由主對話手動執行腳本，不經此排程）：\n- 先 terminal 執行 test -f ~/.hermes/data/.scan-done-4b50f11eb3ee-$(date +%F) && echo DONE。若 DONE，只回「今日已執行，跳過」並結束。\n- 再對每個啟用城市逐一 test -f ~/purchase/法拍房屋清單(城市)-$(date +%F).md：檔案存在＝該市今日已做過，跳過該市。\n- 若全部城市都被跳過，回「今日全部城市已執行過，跳過」並結束。\n\n依序對每個未跳過城市執行：\n1. bash ~/.hermes/scripts/auction_city_run.sh 城市（內含：list_update→rights→landuse→area→txn→district→market→report_gen，全部帶城市參數只處理該市標的；report_gen 產四檔：法拍房屋清單(城市)-日期.md、法拍土地清單(城市)-日期.md、房屋實價登錄(城市)-日期.md、土地實價登錄(城市)-日期.md；清單依行政區各列「總價最低前10・點交/不點交」與「每坪單價最低前10・點交/不點交」四表，採「湊滿10個」規則：合規不足時依便宜程度補入不規則標的並填「不符合原因」欄，該區總量不足則標已選光；實價檔以案號對照、檔尾附來源 text URL）。若 WARN empty/failed 重跑一次，仍失敗用現有資料繼續並在回報註明。\n2. 每市完成後用 python3 讀該市清單檔抓重點：各行政區總價最低前2（含案號/拍次/底價/坪數/權利範圍/點交/不符合原因）。\n3. 本次執行城市全部跑完後回報（2026-10-28 Ed 指定雙軌回報；2026-11-03 起改送 Telegram 群組「購買物品及房地產諮詢」與 Telegram Home）：最終回覆＝同一則訊息，內容＝①精簡摘要（繁中、純文字、無 Markdown、2500 字元內）：開頭列出跳過（今日已做）的城市；每市一小節（標題「第二任務(城市)」）：納入件數（房屋/土地）、新增標的、7日內開標提醒、各行政區總價最低建物與土地各 1~2 件、底價變動；不點交標的必附原因；②「結果檔案：」段落逐條列出本次各城市四檔的絕對路徑（~/purchase/...），只寫文字、絕不用 MEDIA:/附件。末尾提醒：投標前至 aomp109.judicial.gov.tw 以案號核對。\n4. 全部完成後 touch ~/.hermes/data/.scan-done-4b50f11eb3ee-$(date +%F)。",
+      "skills": [
+        "tw-auction-property-scan"
+      ],
+      "skill": "tw-auction-property-scan",
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 19 * * *",
+        "display": "0 19 * * *"
+      },
+      "schedule_display": "0 19 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-11-21T16:09:48.727569+08:00",
+      "paused_reason": null,
+      "created_at": "2026-11-16T19:21:12.814122+08:00",
+      "next_run_at": "2026-11-18T19:00:00+08:00",
+      "last_run_at": "2026-11-18T15:57:48.618592+08:00",
+      "last_status": "delivery_queued",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-11-18T15:33:15.147362+08:00",
+        "detail": "[blocked_config] delivery platform 'telegram' has no gateway credentials configured (not connected). Configure it via `hermes setup` or change the job's `deliver` target."
+      },
+      "failure_streak": 0,
+      "deliver": "telegram:-1004465846558,telegram:6492216968",
+      "origin": null,
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "fire_claim": null,
+      "canonical_completions": [
+        "d8b16307842e4269b1f81ca575637c08"
+      ]
+    },
+    {
+      "id": "07d6315a0f92",
+      "name": "sinyi-pool-daily",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "sc_sinyi.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 2 * * *",
+        "display": "30 2 * * *"
+      },
+      "schedule_display": "30 2 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 2
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-11-21T16:10:00.536427+08:00",
+      "paused_reason": null,
+      "created_at": "2026-11-20T00:25:25.520407+08:00",
+      "next_run_at": "2026-11-22T02:30:00+08:00",
+      "last_run_at": "2026-11-21T07:42:44.666364+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "fire_claim": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-11-21T02:30:00+08:00",
+        "dispatched_at": "2026-11-21T07:42:27.271507+08:00",
+        "lateness_seconds": 18747.3,
+        "kind": "catch_up"
+      }
+    }
+  ],
+  "updated_at": "2026-11-23T09:42:21.162046+08:00"
+}

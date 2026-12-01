@@ -1,0 +1,471 @@
+{
+  "jobs": [
+    {
+      "id": "727476ef3603",
+      "name": "mt07-mt10-daily-scan",
+      "prompt": "每日重機掃描任務（Ed 的持續任務，2026-11-03 起結果改送 Telegram 群組「購買物品及房地產諮詢」(telegram:-5328108646)，直到他說停止為止）。\n\n步驟0（防重複）：先用 terminal 執行 test -f ~/.hermes/data/.scan-done-727476ef3603-$(date +%F) && echo DONE。若輸出 DONE，代表今日已執行過（開機 catch-up 已觸發），只回「今日已執行，跳過」並結束。全部步驟完成後執行 touch ~/.hermes/data/.scan-done-727476ef3603-$(date +%F)。\n\n目標：找出台灣待售的二手重機，型號六種：Yamaha MT-07、MT-10、MT-03；BMW S1000R、S1000XR（2026-10-31 Ed 新增 MT-03/S1000XR/S1000R）。條件：\n- 全型號：里程 ≤ 40,000 km（除非價格特別便宜才可放寬）\n- MT-07：價格 ≤ NT$200,000（除非車況特別新、里程 < 5,000 km 才可超過）\n- MT-10：價格 ≤ NT$250,000，但只收車況清楚（年份/里程/改裝/保養紀錄明確）、出售者可信（實名、實體車行可查、或自售有完整歷史）的；描述不清或貸款話術重的不進 top5，可單列「待查」\n- MT-03：價格 ≤ NT$100,000（2026-10-31 Ed 定）；符合條件車源不足 5 輛時，另列稍超價但條件好的讓 Ed 參考\n- S1000R / S1000XR：價格 ≤ NT$250,000（2026-10-31 Ed 定），收車況清楚、出售者可信的，挑最便宜 5 輛；BMW 高價車要注意「貸款話術/借名掛牌」假低價（已知黑名單：翊帆「0元交車」全系），存疑者列「待查」不入榜\n- 【2023+ 類別（2026-10-28 Ed 要求，僅 MT-07）】年份 2023（含）以後：不受價格/里程上限限制，挑最便宜 5 輛，同價比里程。車行預售單可列入但須標註「預售」。\n\n執行步驟（依 tw-used-moto-scan skill 的做法）：\n1. 用 browser_exec 掃 FB Marketplace（taipei/taichung/kaohsiung 三個 location，query=MT-07、MT-10、MT-03、S1000R、S1000XR，另必跑 query=MT-07 2023。卡片標題常不含年份，年份要開 item 頁讀內文）。開有潛力的 item 頁讀年份/里程/價格/地點/賣家描述；連續開頁要慢（回 marketplace 首頁緩衝 3-4 秒再開下一頁，每頁等 6-7 秒），避免登入牆；被牆就記「登入牆待查」繼續其他來源。\n2. 用 web_extract 或 browser 掃 Webike（均加 ?order=price）：MT-07 YAMAHA/motor/2417；MT-10 YAMAHA/motor/5329；MT-03 YAMAHA/motor/4396（主力）+ 1622（舊式）；S1000R BMW/motor/2398（⚠ 2060 是 S1000RR 超級跑車，不是 S1000R，絕勿使用，內文誤標者也按 RR 排除）；S1000XR BMW/motor/5006。域名 https://moto.webike.tw/brand/…\n3. 先讀 ~/.hermes/data/purchase-compare.json 的 scans 歷史，用 URL 去重，把今天新發現的 candidates 追加進 scans[]（用 read_file 讀全檔、merge 後 write_file，勿覆蓋他人/先前寫入的欄位）；2023+ 類別結果存 mt07_2023plus_top5 欄位；各型號市場中位數/常見區間更新進 market_context。\n4. 每種型號各挑最有競爭力的 5 台（不足 5 台就有幾台算幾台），每台寫：年份/里程/價格/地點/來源連結 + 一句優點 + 一句缺點/風險。\n5. 另挑「MT-07 2023+」最便宜 5 輛（同價比里程），格式同上。\n6. 明顯低於行情的車特別標示「低價機會」（參考行情以 market_context 為準；已知低價單：S1000XR 15.8萬汐止/17.8萬台北 2015 需核實是否同一車；MT-03 3.38萬 2015 板橋）。\n\n輸出格式（雙軌回報）：\n1. 必寫每日報告檔 ~/purchase/二手重機清單-$(date +%F).md（繁中，含所有型號新發現與仍值得追蹤候選的完整明細：年份/里程/價格/地點/來源連結/優缺點），不随訊息字數限制。\n2. 最終回覆＝同一則訊息送 Telegram 群組「購買物品及房地產諮詢」與 Telegram Home：先精簡摘要（繁中、純文字、不用 Markdown 語法、2500 字元內，每型號一小節 top3～top5 ＋「MT-07 2023+ 最便宜5輛」段落、低價機會），再以「結果檔案：」開頭列出報告檔絕對路徑。\n3. 若今天完全沒有新車或全部重複，也要簡短回報「今日無新符合條件車源」＋ 各型號目前最佳舊候選狀態 ＋ 結果檔案路徑。\n4. 絕對不要用 MEDIA: 或附件傳送任何檔案；訊息中只寫檔路徑文字。這是自動排程任務，不能提問，直接完成並回報。",
+      "skills": [
+        "tw-used-moto-scan"
+      ],
+      "skill": "tw-used-moto-scan",
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": [
+        "self"
+      ],
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 18 * * *",
+        "display": "0 18 * * *"
+      },
+      "schedule_display": "0 18 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 11
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-11-03T22:20:47.931441+08:00",
+      "paused_reason": null,
+      "created_at": "2026-10-25T21:55:43.468939+08:00",
+      "next_run_at": "2026-11-04T18:00:00+08:00",
+      "last_run_at": "2026-11-03T18:43:46.788059+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-10-30T19:45:54.181054+08:00",
+        "detail": "RuntimeError: Request timed out."
+      },
+      "failure_streak": 0,
+      "deliver": "telegram:-1004465846558,telegram:6492216968",
+      "origin": {
+        "platform": "line",
+        "chat_id": "C3201eb06f757ac043500590b43cb4ddd",
+        "chat_name": "C3201eb06f757ac043500590b43cb4ddd",
+        "thread_id": null,
+        "user_id": "U509b2abc1ac5a15e89771018ef8d5568",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "attach_to_session": true,
+      "last_dispatch": {
+        "scheduled_at": "2026-11-03T18:00:00+08:00",
+        "dispatched_at": "2026-11-03T18:00:30.336795+08:00",
+        "lateness_seconds": 30.3,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "failure_deliver": "telegram:6492216968"
+    },
+    {
+      "id": "b83ede961078",
+      "name": "line-watchdog-telegram",
+      "prompt": "(script-only watchdog)",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "line_health_check.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 30,
+        "display": "every 30m"
+      },
+      "schedule_display": "every 30m",
+      "repeat": {
+        "times": null,
+        "completed": 987
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-10-28T13:47:19.246642+08:00",
+      "next_run_at": "2026-12-01T21:59:15.011629+08:00",
+      "last_run_at": "2026-12-01T21:29:15.011629+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T21:29:01.020757+08:00",
+        "dispatched_at": "2026-12-01T21:29:07.448128+08:00",
+        "lateness_seconds": 6.4,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "9f2abc16bf7d",
+      "name": "strata-usage-attribution",
+      "prompt": "(script-only GPU attribution logger)",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "strata_usage_watch.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 5,
+        "display": "every 5m"
+      },
+      "schedule_display": "every 5m",
+      "repeat": {
+        "times": null,
+        "completed": 4782
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-10-30T09:00:48.478510+08:00",
+      "next_run_at": "2026-12-01T22:02:16.168515+08:00",
+      "last_run_at": "2026-12-01T21:57:16.168515+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-11-26T01:26:04.855545+08:00",
+        "detail": "Restart-safe cron worker exited with status -15 after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.; worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
+      },
+      "failure_streak": 0,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T21:56:11.356940+08:00",
+        "dispatched_at": "2026-12-01T21:56:48.191106+08:00",
+        "lateness_seconds": 36.8,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "79abde9af435",
+      "name": "ur-lvr-pool-fresh-watch",
+      "prompt": "資料池新鮮度檢查（no_agent 看門狗，指令無作用，stdout 由腳本決定）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "ur_fresh_watch.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 9 1 * *",
+        "display": "0 9 1 * *"
+      },
+      "schedule_display": "0 9 1 * *",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-14T19:04:27.792734+08:00",
+      "next_run_at": "2027-01-01T09:00:00+08:00",
+      "last_run_at": "2026-12-01T09:00:14.078312+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T09:00:00+08:00",
+        "dispatched_at": "2026-12-01T09:00:04.937769+08:00",
+        "lateness_seconds": 4.9,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "c8cf606bddd2",
+      "name": "scanloop-tick",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "scanloop/tick.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 5,
+        "display": "every 5m"
+      },
+      "schedule_display": "every 5m",
+      "repeat": {
+        "times": null,
+        "completed": 1426
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-21T16:09:47.020221+08:00",
+      "next_run_at": "2026-12-01T22:02:09.952142+08:00",
+      "last_run_at": "2026-12-01T21:57:09.952142+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-11-22T21:56:20.442549+08:00",
+        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 300, in <module>\n    cmd_tick()\n    ~~~~~~~~^^\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 195, in cmd_tick\n    run = is_running(st)\n          ^^^^^^^^^^\nNameError: name 'is_running' is not defined"
+      },
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "catch_up": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T21:56:10.840902+08:00",
+        "dispatched_at": "2026-12-01T21:56:48.191106+08:00",
+        "lateness_seconds": 37.4,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "c18f9a09a084",
+      "name": "listing-watch-1122a",
+      "prompt": "(script-only watchdog 1122A：5152MB 合江街55巷29號4樓＋1906UZ 龍江路215號3樓。腳本自含偵測與訊息，勿再加評論)",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "watch_1122a.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "20 9,21 * * *",
+        "display": "20 9,21 * * *"
+      },
+      "schedule_display": "20 9,21 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 19
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-22T15:05:42.311534+08:00",
+      "next_run_at": "2026-12-02T09:20:00+08:00",
+      "last_run_at": "2026-12-01T21:26:12.194344+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1004465846558",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T21:20:00+08:00",
+        "dispatched_at": "2026-12-01T21:20:36.521026+08:00",
+        "lateness_seconds": 36.5,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "d93426b03c31",
+      "name": "定期任務1127A-合江街3km掃描",
+      "prompt": "1127A每3日：kick_1127a.sh 啟動 ~/Task1127A/scripts/pipeline1127a.sh（591/信義/永慶/PTT/實價登錄→報告→自動送TG群附檔）。本 job 只觸發，不經 agent。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "kick_1127a.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 14 */3 * *",
+        "display": "0 14 */3 * *"
+      },
+      "schedule_display": "0 14 */3 * *",
+      "repeat": {
+        "times": null,
+        "completed": 2
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-27T20:20:46.703319+08:00",
+      "next_run_at": "2026-12-04T14:00:00+08:00",
+      "last_run_at": "2026-12-01T14:00:09.694927+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-01T14:00:00+08:00",
+        "dispatched_at": "2026-12-01T14:00:04.407264+08:00",
+        "lateness_seconds": 4.4,
+        "kind": "on_time"
+      },
+      "fire_claim": null
+    },
+    {
+      "id": "48e663b1ec9a",
+      "name": "1127A明細離峰回填(單次)",
+      "prompt": "單次：1127A 591售明細離峰補抓（空 stdout＝已完成不投遞）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "kick_backfill_1127a.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "once",
+        "run_at": "2026-12-02T04:00:00+08:00",
+        "display": "once at 2026-12-02 04:00"
+      },
+      "schedule_display": "once at 2026-12-02 04:00",
+      "repeat": {
+        "times": 1,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-01T15:46:40.450832+08:00",
+      "next_run_at": "2026-12-02T04:00:00+08:00",
+      "last_run_at": null,
+      "last_status": null,
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "origin",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "local"
+    }
+  ],
+  "updated_at": "2026-12-01T21:57:16.171323+08:00"
+}

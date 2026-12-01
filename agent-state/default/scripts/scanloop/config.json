@@ -1,0 +1,180 @@
+{
+ "day_start_hour": 4,
+ "max_rounds_per_day": 3,
+ "task_max_secs": 14400,
+ "dense_overdue_h": 12,
+ "hosts": {
+  "591": {
+   "daily_cap": 24000
+  },
+  "sinyi": {
+   "daily_cap": 12000
+  },
+  "toestore": {
+   "daily_cap": 15000
+  }
+ },
+ "tasks": [
+  {
+   "id": "au_list",
+   "host": "toestore",
+   "est_req": 150,
+   "interval_h": 23,
+   "cmd": "python3 /home/kevin/.hermes/scripts/auction_list_update.py"
+  },
+  {
+   "id": "au_notice",
+   "host": "toestore",
+   "est_req": 400,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_notice_scan.py $c; done"
+  },
+  {
+   "id": "au_rights",
+   "host": "toestore",
+   "est_req": 1200,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_rights_scan.py $c; done"
+  },
+  {
+   "id": "au_landuse",
+   "host": "toestore",
+   "est_req": 500,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_landuse_scan.py $c; done"
+  },
+  {
+   "id": "au_area",
+   "host": "toestore",
+   "est_req": 150,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_area_scan.py $c; done"
+  },
+  {
+   "id": "au_txn",
+   "host": "toestore",
+   "est_req": 200,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_txn_scan.py $c; done"
+  },
+  {
+   "id": "au_district",
+   "host": "toestore",
+   "est_req": 60,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_district_scan.py $c; done"
+  },
+  {
+   "id": "au_market",
+   "host": "toestore",
+   "est_req": 60,
+   "interval_h": 23,
+   "cmd": "for c in 台北市 新竹市 新竹縣 台南市 高雄市; do python3 /home/kevin/.hermes/scripts/auction_market_scan.py $c; done"
+  },
+  {
+   "id": "r_t5a",
+   "host": "591",
+   "est_req": 3600,
+   "interval_h": 30,
+   "cmd": "bash /home/kevin/.hermes/scripts/scanloop/t5a_rent_round.sh"
+  },
+  {
+   "id": "s_tpe",
+   "host": "sinyi",
+   "est_req": 900,
+   "interval_h": 30,
+   "cmd": "bash /home/kevin/Task3/scripts/sinyi/run_city.sh 台北市"
+  },
+  {
+   "id": "r_kh",
+   "host": "591",
+   "est_req": 450,
+   "interval_h": 44,
+   "cmd": "RENT_CITIES=高雄市 python3 /home/kevin/Task3/scripts/tsmc5/rent_pool3a.py && cp -f /home/kevin/Task3/data/tsmc5/rent_pool3a.json /home/kevin/.hermes/data/rentpool/rent_pool_tn_ks-$(date +%F).json"
+  },
+  {
+   "id": "sale_kh",
+   "host": "591",
+   "est_req": 900,
+   "interval_h": 44,
+   "cmd": "python3 /home/kevin/Task3/scripts/tsmc5/sale_scan.py 高雄市"
+  },
+  {
+   "id": "s_kh",
+   "host": "sinyi",
+   "est_req": 900,
+   "interval_h": 44,
+   "cmd": "bash /home/kevin/Task3/scripts/sinyi/run_city.sh 高雄市"
+  },
+  {
+   "id": "r_tnn",
+   "host": "591",
+   "est_req": 400,
+   "interval_h": 160,
+   "weekday": 0,
+   "cmd": "RENT_CITIES=台南市 python3 /home/kevin/Task3/scripts/tsmc5/rent_pool3a.py && cp -f /home/kevin/Task3/data/tsmc5/rent_pool3a.json /home/kevin/.hermes/data/rentpool/rent_pool_tn_ks-$(date +%F).json"
+  },
+  {
+   "id": "sale_tnn",
+   "host": "591",
+   "est_req": 900,
+   "interval_h": 160,
+   "cmd": "python3 /home/kevin/Task3/scripts/tsmc5/sale_scan.py 台南市"
+  },
+  {
+   "id": "s_tnn",
+   "host": "sinyi",
+   "est_req": 900,
+   "interval_h": 160,
+   "weekday": 0,
+   "cmd": "bash /home/kevin/Task3/scripts/sinyi/run_city.sh 台南市"
+  },
+  {
+   "id": "r_hsinchu",
+   "host": "591",
+   "est_req": 120,
+   "interval_h": 160,
+   "cmd": "python3 /home/kevin/Task3/scripts/tsmc5/rent_scan_v3.py 新竹市 新竹縣"
+  },
+  {
+   "id": "sale_hsinchu",
+   "host": "591",
+   "est_req": 150,
+   "interval_h": 160,
+   "cmd": "python3 /home/kevin/Task3/scripts/tsmc5/sale_scan.py 新竹市 新竹縣"
+  },
+  {
+   "id": "s_hsinchu",
+   "host": "sinyi",
+   "est_req": 700,
+   "interval_h": 160,
+   "cmd": "bash /home/kevin/Task3/scripts/sinyi/run_city.sh 新竹市 新竹縣"
+  },
+  {
+   "id": "sale_tpe",
+   "host": "591",
+   "est_req": 400,
+   "interval_h": 160,
+   "cmd": "python3 /home/kevin/Task3/scripts/tsmc5/sale_scan.py 台北市"
+  },
+  {
+   "id": "l_591",
+   "host": "591",
+   "est_req": 3000,
+   "interval_h": 160,
+   "weekday": 2,
+   "enabled": false,
+   "note": "土地c3鏈需手動確認參數後啟用",
+   "cmd": "echo 'land c3 鏈需手動確認參數後才啟用' && false"
+  },
+  {
+   "id": "moto",
+   "host": "591",
+   "est_req": 1500,
+   "interval_h": 30,
+   "enabled": false,
+   "note": "任務1 11-03暫停；Ed resume 時啟用",
+   "cmd": "echo '任務1暫停中' && false"
+  }
+ ]
+}

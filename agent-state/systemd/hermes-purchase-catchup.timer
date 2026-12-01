@@ -1,0 +1,8 @@
+[Unit]
+Description=Run Hermes purchase-scan catch-up 1h after session start
+
+[Timer]
+OnBootSec=1h
+
+[Install]
+WantedBy=timers.target

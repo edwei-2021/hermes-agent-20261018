@@ -1,0 +1,32 @@
+# 台灣地址離線 Geocoding：內政部門牌資料庫（Ed 11-01 定案，取代 Nominatim/Photon）
+
+## 資料源
+- 內政部門牌地址資料庫開放資料（GBX 月版）：`https://areas.moi.gov.tw/urlmall/index.aspx?url=7a35548a` → 各縣市 zip（CSV，162+ 欄）。高雄 115.06 版 111萬筆、台南 114.10 版 102萬筆。
+- 存放 `/mnt/d/h-data/geo/moi_doorplate/<市>-<ver>/`（大檔勿放 home 碟）。欄位用 index 定位：city/dist/road/road_all/lan(巷)/lane(弄)/nong(農)xiang/nong/lane_no/hao/lng/lat（WGS84）。
+- 台南 CSV 無『段』欄——段名內嵌於 road（如『善化段』），比對時用全地址 regex 解析，勿假設欄位結構。
+
+## 索引結構（build_door.py → doorlib.py）
+三層 hash：①門牌級 key=(city,dist,路名去段,巷,弄,農,號full) ②巷弄級 key=(city,dist,路,巷,弄,農) ③道路級 key=(city,dist,路)。value=(lat,lng,count)。路名去段字（一段/二段…）後比對。`DoorDB.geo(全地址)` 依序降級 門牌→巷→弄→農→道路質心，回傳 (lat,lng,level)。
+- 地址解析 regex 要處理全形數字（先正規化）、`XX路221巷21弄30號`、`XX路82巷21之8號`（lane_no 可能是『21之8』）、農X區。
+- 591 詳情 zAddress 常只到巷（藏門牌）→ 門牌級命中率約 15%；這不是 bug。
+
+## 精度階梯（報告必須揭露用到的層級）
+門牌=數十米｜巷弄質心=±100–200m（標≈）｜道路質心=±1–2km（標≈）｜無法定位=顯示『同區』勿謊報。
+
+## 591 pin 互校規則（select3a.target_coord）
+1. 門牌級命中 → 一定用官方坐標。
+2. 退到巷/道路級時與 591 pin 互校：Δ>1km → pin 插錯，改用官方質心（標『質心(揪錯pin)』）；Δ≤1km → 用 pin（地圖釘通常釘在實際建築，比質心準）。
+3. 無 pin 才用質心。
+
+## 廠區錨點（禁园区中心/行政區中心）
+OSM Overpass `nwr[craft=semiconductor]` / name~台積電 取廠區多邊形質心：14廠（善化，與南科北路一段1號登記地互驗 Δ0.5km）、18廠（安定）、22廠（楠梓園區）。每筆距離必附廠名。
+
+## 任務3A 報告格式定案（report3a.py v2，LINE/markdown 可渲染）
+- **每個表格區塊前必留一個空行**，且欄數與分隔行一致（lint：'|' 開頭行的前一行須為空或另一 '|'；表頭欄數=分隔行欄數）。
+- 地址欄：`|`→`／`、全形數字→半形、臺→台、整层→整層等簡體轉正。
+- A 組表不列『距廠km』欄；B 組列（含廠名＋放寬備註）。
+- 實價表：總價統一**萬**（原始資料是元）；排名**以與標的距離為主序**（同路段只是標籤，不是排序鍵）。
+- 出租表：排序鍵＝房型匹配（整層/套房 penalty）→ 距離 → 坪數差；(路段,租金,坪數) 去重；末尾加『平均每坪租金→標的推算月收＋報酬率』行。
+
+## 交付
+`hermes send` 附件只有 Telegram 支援：`hermes send -t telegram "[[as_document]] MEDIA:/path.md"`；LINE 不支援 MEDIA 附件（CLI 層拒絕）→ 報告檔送 TG＋LINE 群發文字通知與本機路徑。

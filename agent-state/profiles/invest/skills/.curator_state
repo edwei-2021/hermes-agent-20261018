@@ -1,0 +1,9 @@
+{
+  "last_report_path": "/home/kevin/.hermes/profiles/invest/logs/curator/20261130-145918",
+  "last_run_at": "2026-11-30T14:59:18.599383+00:00",
+  "last_run_duration_seconds": 1.214404,
+  "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
+  "last_run_summary_shown_at": null,
+  "paused": false,
+  "run_count": 1
+}
