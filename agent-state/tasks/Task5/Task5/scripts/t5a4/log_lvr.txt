@@ -1,0 +1,3 @@
+/home/kevin/Task5/data/t5a4/lvr_sale.json 406
+/home/kevin/Task5/data/t5a4/lvr_rent.json 616
+合江街55巷: 買賣 0 租賃 2
