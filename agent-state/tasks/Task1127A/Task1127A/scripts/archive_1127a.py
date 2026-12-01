@@ -210,7 +210,7 @@ with open(csvp, 'w', newline='', encoding='utf-8-sig') as f:
     w.writerow(['快照日', '鍵', '來源', '類別', '代號', '掛牌標題', '地址', '價格(萬/元月)', '坪數',
                 '樓層', '屋齡', '距中心m', '型態', '格局', '連結', 'PDF檔名', '含完整明細', 'PDF快照日'])
     for rec in sorted(rows, key=lambda r: r['key']):
-        w.writerow([today, rec['key'], rec['src'], ('銷售' if rec['kind'] == 'sale' else ('車位' if rec['kind'] == 'park' else '出租')),
+        w.writerow([today, rec['key'], rec['src'], ('銷售' if rec['kind'] == 'sale' else ('車位' if rec['kind'] == 'park' else ('車位出租' if rec['kind'] == 'parkrent' else '出租'))),
                     rec['id'], rec['title'], rec['addr'], rec['price'], rec['ping'], rec['floor'],
                     rec['age'], rec['dist_m'], rec['form'], rec['layout'], rec['url'],
                     rec.get('pdf', ''), 'Y' if rec.get('det') else 'N',

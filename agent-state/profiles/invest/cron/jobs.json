@@ -145,15 +145,15 @@
       "schedule_display": "10 * * * *",
       "repeat": {
         "times": null,
-        "completed": 88
+        "completed": 89
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-26T17:08:27.505620+08:00",
-      "next_run_at": "2026-12-02T00:10:00+08:00",
-      "last_run_at": "2026-12-01T23:11:28.862004+08:00",
+      "next_run_at": "2026-12-02T01:10:00+08:00",
+      "last_run_at": "2026-12-02T00:11:11.260615+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -174,9 +174,9 @@
       "timezone": "Asia/Taipei",
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T23:10:00+08:00",
-        "dispatched_at": "2026-12-01T23:10:44.940421+08:00",
-        "lateness_seconds": 44.9,
+        "scheduled_at": "2026-12-02T00:10:00+08:00",
+        "dispatched_at": "2026-12-02T00:10:48.747080+08:00",
+        "lateness_seconds": 48.7,
         "kind": "on_time"
       }
     },
@@ -1012,5 +1012,5 @@
       ]
     }
   ],
-  "updated_at": "2026-12-01T23:11:29.505966+08:00"
+  "updated_at": "2026-12-02T00:11:12.328175+08:00"
 }

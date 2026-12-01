@@ -30,6 +30,7 @@
 
 坑：
 - 車位口徑（Ed 12-01 新增）：報告第三節＝1km內銷售中車位（591＋信義雙源，依距離排序，欄位含車型/單價/距離）。591車位＝sale列表 BFF `kind=8`（列表無座標，SSR詳情頁 "latitude"/"longitude" 取座標，勿用BFF detail以免限流）；詳情頁URL與房屋同格式 /home/house/detail/2/<id>.html。信義車位＝Task3信義池 build_purpose=車位，須面積≤30且價≤2000萬前置濾除「含車位價住宅」混入。池3km（park_591_pool.jsonl 座標增量快取；park_sy_detail.jsonl 詳情快取），報告層濾1km；車位件一併進 diff/下架追蹤(watch kind=車)/存檔PDF/index.csv類別=車位。
+- 出租車位口徑（Ed 12-02 新增）：報告第四節＝1km內出租車位，必分三類【坡平｜機械｜平面但入口機械】（t1127lib.park_class：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械＋平面詞並現→平面但入口機械；倉儲→機械）。來源：591＝rent SSR `rent.591.com.tw/list?region=1&section=N&kind=8`（BFF rent 無車位；卡片缺價以詳情 `"price"` 補；詳情「車位類型」欄 ptype 併入分類文本；座標用詳情內嵌 pin 正則）＋信義＝Task3租賃池標題含車位/停車，詳情 houseno 頁 SSR JS 內嵌座標正則 `'12x.x'==''&&'25.x'` 與形態詞 ptxt。池3km park_591rent_pool.jsonl／park_syrent_detail.jsonl，報告濾1km。車租進 diff/下架追蹤(kind=車租)/存檔PDF/index.csv類別=車位出租；價格單位元/月（watch 格式條件：萬 限 '車' in key 且 '租' not in key）。
 - 本機 WSL 原無中文字型 → headless PDF 中文全部空白（Ed 12-01 發現）。解法＝使用者層級安裝 Noto Sans TC（~/.local/share/fonts/，jsDelivr googlefonts/noto-cjk SubsetOTF/TC，免 sudo）；驗證方式＝pypdf 抽取應有正常 CJK 且無 \x00 洞。若 PDF 又出現中文空白，先 fc-list :lang=zh 檢查。
 - 本機 WSL 系統 DNS 掛掉 → t1127lib.dohpatch()（requests 走 DoH JSON）；測試 DNS 死活必用真實公域名，localhost 走 /etc/hosts 會誤判正常。
 - 列表坪數不可靠：銷售以詳情頁 hid_area 權狀坪收口；租金以詳情頁坪數。

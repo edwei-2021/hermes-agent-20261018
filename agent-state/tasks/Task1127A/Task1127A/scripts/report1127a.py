@@ -32,6 +32,8 @@ nopin591 = ld('rent_591_nopin.json')
 park591 = ld('park_591.json'); parkSY = ld('park_sinyi.json')
 for _r in park591 + parkSY:
     _r.setdefault('型態', _r.get('車型') or '車位')
+    _r['分類'] = park_class(str(_r.get('標題') or '') + ' ' + str(_r.get('車型') or ''))
+parkR591 = ld('park_591_rent.json'); parkRSY = ld('park_sinyi_rent.json')
 
 # Ed 11-29：套房加建物形態＋樓層回填；公寓/透天厝 5樓以上標 (>4)（電梯大樓套房原本即納入）
 _shape_map, _floor_map = {}, {}
@@ -84,6 +86,8 @@ rentSY = [r for r in rentSY if in_r(r) and '套房' in str(r.get('型態') or ''
 lvr = [r for r in lvr if in_r(r)]
 park591 = [r for r in park591 if in_r(r)]
 parkSY = [r for r in parkSY if in_r(r)]
+parkR591 = [r for r in parkR591 if in_r(r)]
+parkRSY = [r for r in parkRSY if in_r(r)]
 
 # ── 與上期 diff（口徑標籤制：換口徑首期自動重設基線） ──
 SCOPE = '1km_f2-4_suite_dist'
@@ -96,7 +100,8 @@ def key(src, rec):
     return src + ':' + str(rec.get('id') or rec.get('code'))
 for src, arr, pk in (('591售', sale591, '總價萬'), ('信義售', saleSY, '總價萬'), ('永慶售', saleYC, '總價萬'),
                      ('591租', rent591, '月租'), ('信義租', rentSY, '月租'),
-                     ('591車', park591, '總價萬'), ('信義車', parkSY, '總價萬')):
+                     ('591車', park591, '總價萬'), ('信義車', parkSY, '總價萬'),
+                     ('591車租', parkR591, '月租'), ('信義車租', parkRSY, '月租')):
     for r in arr:
         cur[key(src, r)] = {'p': r.get(pk), 'a': (r.get('地址') or '')[:24]}
 new = [k for k in cur if k not in prev]
@@ -105,7 +110,7 @@ chg = [(k, prev[k].get('p'), cur[k].get('p')) for k in cur if k in prev and prev
 
 today = time.strftime('%Y-%m-%d')
 L = []
-L.append('任務1127A 合江街55巷31號1公里｜公寓15坪以上・2至4樓銷售＋10坪以下套房出租＋銷售中車位｜' + today)
+L.append('任務1127A 合江街55巷31號1公里｜公寓15坪以上・2至4樓銷售＋10坪以下套房出租＋銷售中車位＋出租車位(坡平/機械/平面但入口機械)｜' + today)
 L.append('中心：台北市中山區合江街55巷31號（OSM驗證 25.056948,121.540387）半徑1公里；銷售公寓限2/3/4樓（樓層未知者排除）')
 L.append('來源：591房屋交易／信義房屋／永慶房屋／PTT股板home-sale＋內政部實價登錄租賃對照（超出591＋信義要求的三家其他來源：永慶、PTT、實價登錄）')
 L.append('')
@@ -132,15 +137,15 @@ try:
         len(W.get('off_none') or []), len(W.get('off_carry') or []), len(W.get('pending') or []),
         W.get('pool_hold', 0)))
     for g in W.get('relisted') or []:
-        p0 = ('%s萬' % g['price']) if ('售' in g['key'] or '車' in g['key']) else ('%s元/月' % g['price'])
+        p0 = ('%s萬' % g['price']) if ('售' in g['key'] or ('車' in g['key'] and '租' not in g['key'])) else ('%s元/月' % g['price'])
         L.append('  下架有重掛：%s｜%s｜前價%s（%s確認下架｜%s）' % (
             g['key'], g.get('addr') or '', p0, g.get('off_since') or '', g.get('ev') or ''))
         for h in g.get('relist') or []:
-            hp = ('%s萬' % h['price']) if ('售' in h['key'] or '車' in h['key']) else ((('%s元/月' % h['price']) if h.get('price') else '?'))
+            hp = ('%s萬' % h['price']) if ('售' in h['key'] or ('車' in h['key'] and '租' not in h['key'])) else ((('%s元/月' % h['price']) if h.get('price') else '?'))
             L.append('      → 同一標的其他刊登：%s｜%s｜%s｜比對=%s｜%s' % (
                 h['key'], hp, h.get('addr') or '', h.get('via') or '', h.get('url') or ''))
     for g in W.get('off_none') or []:
-        p0 = ('%s萬' % g['price']) if ('售' in g['key'] or '車' in g['key']) else ('%s元/月' % g['price'])
+        p0 = ('%s萬' % g['price']) if ('售' in g['key'] or ('車' in g['key'] and '租' not in g['key'])) else ('%s元/月' % g['price'])
         L.append('  下架未見重掛：%s｜%s｜前價%s（%s｜%s；暫未見其他刊登，疑成交或停售，每期繼續重掃）' % (
             g['key'], g.get('addr') or '', p0, g.get('off_since') or '', g.get('ev') or ''))
     # 追蹤中舊件（歷期確認下架、仍未見重掛）也全部列出（Ed 11-30）
@@ -156,7 +161,7 @@ try:
     if _carry:
         L.append('  ── 追蹤中舊件（歷期下架、至今仍未見重掛，每期繼續重掃）──')
     for g in _carry:
-        p0 = ('%s萬' % g['price']) if ('售' in (g.get('key') or '') or '車' in (g.get('key') or '')) else (
+        p0 = ('%s萬' % g['price']) if ('售' in (g.get('key') or '') or ('車' in (g.get('key') or '') and '租' not in (g.get('key') or ''))) else (
             (('%s元/月' % g['price']) if g.get('price') else '?'))
         L.append('  未見重掛(追蹤中)：%s｜%s｜前價%s（%s下架｜%s）' % (
             g.get('key'), g.get('addr') or '', p0, g.get('off_since') or '', g.get('ev') or ''))
@@ -234,14 +239,33 @@ L.append('')
 def park_block(title, arr):
     L.append(title + '（' + str(len(arr)) + ' 件，依距離排序）')
     for r in sorted(arr, key=lambda x: x.get('距離m') if isinstance(x.get('距離m'), (int, float)) else 9e9):
-        L.append('  ' + str(r.get('總價萬') or '?') + '萬｜' + str(r.get('坪') or '?') + '坪｜' + (r.get('車型') or '') +
-                 '｜單價' + str(r.get('單價') or '?') + '萬/坪｜' + (r.get('標題') or '') +
+        L.append('  ' + str(r.get('總價萬') or '?') + '萬｜' + str(r.get('坪') or '?') + '坪｜[' + (r.get('分類') or '未標') + ']' +
+                 (r.get('車型') or '') + '｜單價' + str(r.get('單價') or '?') + '萬/坪｜' + (r.get('標題') or '') +
                  '｜距中心' + str(r.get('距離m')) + 'm｜' + (r.get('地址') or '') + '｜' + r.get('url', ''))
     L.append('')
 park_block('八、591房屋交易（車位・坡道/塔式/平面形態）', park591)
 park_block('九、信義房屋（車位）', parkSY)
 if not park591 and not parkSY:
     L.append('（本期1公里內查無銷售中車位掛牌）')
+    L.append('')
+
+L.append('═══ 第四節 車位·出租（1公里內，Ed 12-02 新增口徑・分三類）═══')
+L.append('')
+parkR_all = parkR591 + parkRSY
+for cls_name in ('坡平', '機械', '平面但入口機械', '未標'):
+    grp = [r for r in parkR_all if (r.get('分類') or '未標') == cls_name]
+    if cls_name == '未標' and not grp:
+        continue
+    L.append('【' + cls_name + '車位】' + str(len(grp)) + ' 件（依距離排序）')
+    if cls_name == '未標':
+        L.append('  （標題與掛牌資訊未註明車位形態，需來電確認）')
+    for r in sorted(grp, key=lambda x: x.get('距離m') if isinstance(x.get('距離m'), (int, float)) else 9e9):
+        L.append('  ' + str(r.get('月租') or '?') + '元/月｜' + str(r.get('坪') or '?') + '坪｜' +
+                 str(r.get('每坪') or '?') + '元/坪｜' + (r.get('來源') or '') + '｜' + (r.get('標題') or '') +
+                 '｜距中心' + str(r.get('距離m')) + 'm｜' + (r.get('地址') or '') + '｜' + r.get('url', ''))
+    L.append('')
+if not parkR_all:
+    L.append('（本期1公里內查無車位出租掛牌）')
     L.append('')
 
 L.append('═══ 附錄 ═══')
@@ -262,7 +286,8 @@ ITEMS = {}
 for _src, _arr, _pk, _kind in (('591售', sale591, '總價萬', 'sale'), ('信義售', saleSY, '總價萬', 'sale'),
                                ('永慶售', saleYC, '總價萬', 'sale'), ('PTT售', salePTT, '總價萬', 'sale'),
                                ('591租', rent591, '月租', 'rent'), ('信義租', rentSY, '月租', 'rent'),
-                               ('591車', park591, '總價萬', 'park'), ('信義車', parkSY, '總價萬', 'park')):
+                               ('591車', park591, '總價萬', 'park'), ('信義車', parkSY, '總價萬', 'park'),
+                               ('591車租', parkR591, '月租', 'parkrent'), ('信義車租', parkRSY, '月租', 'parkrent')):
     for r in _arr:
         ITEMS[key(_src, r)] = {'src': _src, 'kind': _kind,
             'id': str(r.get('id') or r.get('code') or ''),
@@ -282,7 +307,11 @@ json.dump(ITEMS, open(D + 'report_items.json', 'w', encoding='utf-8'), ensure_as
 print('REPORT', fn)
 print('件數：591售', len(sale591), '信義售', len(saleSY), '永慶售', len(saleYC), 'PTT售', len(salePTT),
       '｜591租', len(rent591), '信義租', len(rentSY), 'LVR租近2年', len(lat),
-      '｜591車', len(park591), '信義車', len(parkSY))
+      '｜591車', len(park591), '信義車', len(parkSY),
+      '｜車租', len(parkR591) + len(parkRSY),
+      '（坡平', sum(1 for r in parkR591 + parkRSY if r.get('分類') == '坡平'),
+      '機械', sum(1 for r in parkR591 + parkRSY if r.get('分類') == '機械'),
+      '平面入口機械', sum(1 for r in parkR591 + parkRSY if r.get('分類') == '平面但入口機械'), '未標', sum(1 for r in parkR591 + parkRSY if r.get('分類') not in ('坡平', '機械', '平面但入口機械')), '）')
 if scope_reset:
     print('diff 新口徑基線已重設，下期起可比對')
 else:

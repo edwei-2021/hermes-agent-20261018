@@ -138,6 +138,15 @@ for r in ld('park_sinyi.json'):
     cur[k] = {'src': '信義車', 'id': str(r['code']), 'kind': '車',
               'url': 'https://www.sinyi.com.tw/buy/house/%s' % r['code'],
               'addr': r.get('地址') or '', 'price': r.get('總價萬'), 'p': phys(r.get('地址'), r.get('坪'), '')}
+for r in ld('park_591_rent.json'):
+    k = '591車租:' + str(r['id'])
+    cur[k] = {'src': '591車租', 'id': str(r['id']), 'kind': '車租', 'url': f"https://rent.591.com.tw/{r['id']}",
+              'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
+for r in ld('park_sinyi_rent.json'):
+    k = '信義車租:' + str(r['code'])
+    cur[k] = {'src': '信義車租', 'id': str(r['code']), 'kind': '車租',
+              'url': 'https://www.sinyi.com.tw/rent/houseno/%s' % r['code'],
+              'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
 for r in ld('rent_591.json') + ld('rent_591_nopin.json'):
     k = '591租:' + str(r['id'])
     cur[k] = {'src': '591租', 'id': str(r['id']), 'kind': '租', 'url': 'https://rent.591.com.tw/%s' % r['id'],

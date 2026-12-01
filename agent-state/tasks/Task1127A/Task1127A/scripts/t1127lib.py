@@ -170,4 +170,21 @@ def parse_wan(s):
     return int(m.group(1).replace(',', '')) if m else None
 
 def save_json(obj, path):
-    json.dump(obj, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    json.dump(obj, open(path, 'w', encoding='utf-8'), indent=1)
+
+def park_class(txt):
+    # 車位三類（Ed 12-02 口徑）：坡平｜機械｜平面但入口機械
+    t = N(txt)
+    if '坡道機械' in t or '坡機' in t:
+        return '機械'
+    if '坡道平面' in t or '坡平' in t:
+        return '坡平'
+    mech = any(w in t for w in ('機械', '塔位', '塔式', '單柱', '升降', '機械台', '倉儲'))
+    flat = any(w in t for w in ('平面', '坡道', '自停'))
+    if mech and flat:
+        return '平面但入口機械'
+    if mech:
+        return '機械'
+    if flat:
+        return '坡平'
+    return '未標'
