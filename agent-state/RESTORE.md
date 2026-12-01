@@ -52,9 +52,19 @@ systemctl --user enable hermes-purchase-catchup.timer hermes-boot-status.service
   `journalctl -u hermes-line-tunnel`。
 - Telegram：確認 gateway 日誌有 connected；群組 ID 都在 memories 內。
 
-## 6. 資料池（可選，依任務需要重建）
+## 6. 資料池與對話歷史（D 碟區，Ed 有手動備份的話直接還原）
 
-`data/pool_registry.json` 是池登記表；重建來源與腳本：
+若 D 碟（或 Ed 的外接備份）還在：
+- 資料池正典已在 `/mnt/d/h-data/`（pools/geo_pool、pools/rentpool、geo/door.db、
+  lvr-cache、ur-pool）；`~/.hermes/cache/geo_pool`、`~/.hermes/data/rentpool`
+  是**符號連結**指向那裡——重建後補做這兩個 symlink 即可跳過重抓。
+- 對話歷史快照：`/mnt/d/h-data/h-state-snapshots/h-state-*.tar.gz`（每日 04:10，
+  留 7 份；含各 profile 的 state.db 線上備份＋sessions＋memories＋cron＋data）。
+  解開後把 `state.db` 放回 `~/.hermes/` 對應位置、sessions/ 解到對應目錄，
+  對話歷史可回到snapshot當時（落後窗口≤1天）。注意：live DB 不可直接搬 D 碟跑
+  （WSL drvfs 9p 檔案鎖不可靠會 corruption），只能走快照還原。
+
+若 D 碟也沒了，池依下列方式重建：`data/pool_registry.json` 是池登記表；
 - 門牌定位庫 door.db、lvr 租賃/實價池、都更池 → 見 tw-auction-property-scan /
   tw-property-listing-scan / tw-urban-renewal-research skills
 - 池政策：只准更新禁刪；動工前查新鮮度閘。

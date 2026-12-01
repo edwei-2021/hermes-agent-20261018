@@ -1,6 +1,9 @@
 ---
 name: hermes-state-backup
 description: Use when 備份/恢復 H 自身狀態（skills、cron、記憶、設定）到 GitHub repo。
+version: 1.0.0
+author: H
+license: MIT
 metadata:
   hermes:
     tags: [backup, restore, disaster-recovery, github]
@@ -8,6 +11,11 @@ metadata:
 ---
 
 # Hermes 狀態備份（家備份）
+
+## When to Use
+
+- 動到 skills/profiles/cron/systemd 後要鞏固到遠端；或被要求「備份/恢復 H」。
+- 災後重建（機器壞了）。
 
 本機 `~/.hermes` 是活體，`https://github.com/edwei-2021/hermes-agent-20261018`
 的 `agent-state/` 分支目錄是離線備份（Ed 12-01 指示：新 skills/相關更新都進 repo，
@@ -37,6 +45,15 @@ metadata:
 apply local-patches.patch → uv sync → 還原 ~/.hermes → Ed 重建 .env（名稱清單在
 config/env-var-names.txt）→ systemd → gh device flow 重登 → 驗證清單（含「記憶快照
 可能落後，向 Ed 報到問現行任務狀態」）。
+
+## 大資料層（D 碟，Ed 手動備份）
+
+- 靜態池正典已集中 `/mnt/d/h-data/pools/`（geo_pool、rentpool），原路徑
+  （~/.hermes/cache/geo_pool、~/.hermes/data/rentpool）為 symlink→正典路徑不變。
+- 教訓：live SQLite（state.db）不可搬到 /mnt 9p 碟跑——鎖不可靠會 corruption；
+  改 `h_state_snapshot.sh`（cron h-state-snapshot-daily 04:10）用 python sqlite3
+  .backup 線上備份＋tar sessions/memories/cron/data → /mnt/d/h-data/h-state-snapshots（留 7 份）。
+- 调 Ed 備 D 碟：cron h-data-backup-reminder 週一 09:00→TG Home。
 
 ## 新裝東西後
 
