@@ -1,0 +1,3 @@
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"今天這個網路位址的免費 MCP 額度（每天 200 次）已用完，明天（台灣時間 0 點）重新計算。需要更多額度：到 https://toestate.tw/mcp-guide 看申請 API 金鑰的方式，拿到後把連線網址改成 https://toestate.tw/mcp?api_key=你的金鑰 。"}],"isError":true}}
+

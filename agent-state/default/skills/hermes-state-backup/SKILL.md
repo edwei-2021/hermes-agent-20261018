@@ -24,6 +24,17 @@ metadata:
 ## 日常同步（正典路徑，勿手動重發名）
 
 - 手動/驗證：`bash ~/.hermes/scripts/hermes_home_sync.sh`（冪等；無變化靜默）。
+- **PR 流程（Ed 12-01 指令：所有更新走 PR，不直推 main）**：sync 只推
+  `agent-state-sync` 分支＋**每次留 `sync-YYYYmmddHHMMSS` tag**（force-push 蓋不掉回滾錨）
+  並開/更新 PR；tree 與上次推送相同則跳過不重複推；合併由 Ed 決定。
+  main 有 branch protection（enforce_admins）。
+- **治理（2026-12-01 外部稽核後）**：H 現用 Ed 的 device-flow token＝admin scope，
+  理論上能自併 PR／關保護／碰 Ed 全部 repo——**故 H 永不自行合併 PR、永不動 branch
+  protection**；緊急直推 main 僅 Ed 本人操作（DELETE protection→push→PUT 回，見 ROLLBACK.md）。
+  待辦：Ed 換發僅限本 repo、無 Administration 的 fine-grained PAT 給 H。
+- 回滾語意坑：`git checkout <舊commit> -- agent-state/` 不會刪新增檔（overlay 語意），
+  用 `git restore --source=… --staged --worktree`；回滾後先停 sync cron＋live 端
+  `rsync --delete`，否則下次同步把回滾抵銷。每週提醒附未合併 PR 清單。
 - 排程：cron `hermes-home-sync`（87c94ccd04a8，週一 03:30 no_agent），有 push 才報 TG Home。
 - 工作 clone：`~/hermes-agent-20261018`（scratch 會被清，勿放 scratch）。
 
@@ -32,11 +43,17 @@ metadata:
 - 收：skills（排 `.hub/`——內有 53M index-cache）、cron/jobs.json、memories、
   scripts、profiles 衛星（SOUL/config/skills/memories/cron/scripts/plugins/hooks/skins）、
   config（只含 env **名稱**引用，無密鑰值）、data 狀態檔（<1MB，排報告 md/池/日誌）、
-  systemd units、本機補丁＋installed commit。
-- 禁：`.env`/secrets/auth.json（任何情況下不進 git，腳本內建 secret 掃描會中止推送）、
-  對話歷史 state.db、大資料池（可重建，登記表=data/pool_registry.json）、每日報告 md（正典在 ~/HousePurchase 等任務目錄）。
+  systemd units、本機補丁＋installed commit、`agent-state/tasks/`（各任務目錄的
+  腳本/設定/報告，單檔≤500k，排 jsonl/db/pkl/zip/xlsx/log/圖）。
+- 禁：`.env`/secrets/auth.json（任何情況下不進 git；進 git 的每組 rsync 都帶機密
+  檔名排除 .env/*.pem/*.key/*credential*/*token*.json/*cookie*/auth.json/.netrc）。
+  掃描器=gitleaks 主掃＋regex 備援（含 sk-ant/sk-proj/GOCSPX- 等帶連字號格式；
+  純 `sk-[A-Za-z0-9]{32,}` 會漏這些），命中即中止並清理工作區。`data/` 收集用
+  副檔名白名單（json/yaml/txt/csv/md＜1MB），不用裸 size 篩（二進位 grep -I 看不到）。
 - 坑：`find -size -1M` 按單位進位只命中 0 字元檔→用 `-size -1000000c`；
-  `find -exec rm` 會被 hardline 拦截→用明確 glob `rm -f`。
+  `find -exec rm` 會被 hardline 拦截→用明確 glob `rm -f`；rsync `--exclude=**/_*`
+  前必先 `--include=**/__*__*`，否則 `__init__.py` 一起被吃掉；set -euo pipefail 下
+  任何 grep 無命中會靜默中止整支腳本→全部 `|| true`。
 - cron jobs.json 含 last-run 時間戳，每次同步難免小 drift commit，正常。
 
 ## 災後重建
@@ -52,7 +69,11 @@ config/env-var-names.txt）→ systemd → gh device flow 重登 → 驗證清�
   （~/.hermes/cache/geo_pool、~/.hermes/data/rentpool）為 symlink→正典路徑不變。
 - 教訓：live SQLite（state.db）不可搬到 /mnt 9p 碟跑——鎖不可靠會 corruption；
   改 `h_state_snapshot.sh`（cron h-state-snapshot-daily 04:10）用 python sqlite3
-  .backup 線上備份＋tar sessions/memories/cron/data → /mnt/d/h-data/h-state-snapshots（留 7 份）。
+  .backup（唯讀 uri＋timeout 60＋integrity_check）＋tar 主與所有衛星的
+  sessions/memories/cron/data → /mnt/d/h-data/h-state-snapshots；GFS 輪替日 7/週 4/月 6；
+  先 .part 再 gzip -t 驗證；成功靜默、失敗才輸出→TG（deliver telegram）。
+  快照全在同一顆 D 碟：D 若與 C 同顆硬碟＝同陪葬，異地靠 Ed 手動備份。
+  池含來源已下架的歷史物件，「可重建」只對現存資料成立——D 碟池備份別省。
 - 调 Ed 備 D 碟：cron h-data-backup-reminder 週一 09:00→TG Home。
 
 ## 新裝東西後

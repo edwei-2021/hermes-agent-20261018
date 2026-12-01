@@ -77,8 +77,11 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 - **591 篩選參名探索紀律**：BFF 靜默忽略未知參數（換參名 total 紋絲不動或僅微動）——嚴禁靠猜參數名比 total 驗證；正解＝瀏覽器開 SPA、等 JS 就緒、點目標控件，讀 `location.href` 並 hook `window.fetch`/`XMLHttpRequest.open` 捕獲實際 BFF 請求 URL，參數照抄。行政區 section id 也是點區後從 URL 讀（例：高雄鼓山=247）。
 - 管線正典：掃描 `~/Task3/scripts/house_scan_1103.py <市> [<市2>...]` → `~/Task3/data/scan_1103/<市>.jsonl`（產出即落任務目錄，勿只存 scratch）；報告 `~/Task3/scripts/house_report_1103.py <市> [date]` → `~/HousePurchase/正常銷售房屋-<市>-<date>.md`（每區總價最低前10＋單價最低前10，單價＝總價÷坪本地重算，Ⓟ 標記；腳本正典副本另存本技能 `scripts/house_report.py`，Task3 目錄遺失時由此還原）。
 
-### 591 車位（kind=8，12-01 驗證）
+### 591車位（kind=8，12-01 驗證）
 車位不是 category，是 kind=8：BFF `web/sale/list` 傳 `{'type':2,'kind':8,'regionid':1,'section':N,'firstRow':off,'shType':'list'}`（Referer sale.591.com.tw；列表欄位同房屋：price=總價萬、area=坪、carttype/cartmodel=坡道/塔式/平面＋車型）。詳情頁與房屋同路徑 `sale.591.com.tw/home/house/detail/2/<id>.html`；座標用 SSR 詳情頁 regex `"latitude":`/`"longitude":`（免 BFF detail 限流）。信義車位＝Task3 信義池 `build_purpose=='車位'` 但混入「含車位價住宅」，須面積≤30且價≤2000萬前置濾除，再抓 buy/house/<code> 詳情確認。
+
+### 591／信義 出租車位（12-02 驗證）
+出租車位 BFF rent/list 無資料，正源＝rent SSR 列表 `rent.591.com.tw/list?region=1&section=N&kind=8&page=P`（分頁卡片 split `<div class="item" data-id="`；卡片常缺價→詳情頁 `rent.591.com.tw/<id>` JS `"price":(\d+)` 補；詳情「車位類型」欄（機械層/平面…）regex `車位類型[^一-龥]{0,8}([一-龥]{2,12})` 是形態最可靠訊號；座標＝詳情頁 unicode-escape 後 `"地址","2x.xxxx","12x.xxxx"` 三連組正則）。信義租賃池無 build_purpose=車位 結構欄，靠標題含『車位/停車』篩選，詳情 `www.sinyi.com.tw/rent/houseno/<code>` 無 __NEXT_DATA__——座標埋在 SSR JS：`'(12x\.\d+)'\s*==\s*''[^']*'(2x\.\d+)'`，形態詞（坡道機械/坡道平面/機械/塔/平面/坡道）直接在 HTML 文字中找。車位形態三類判定（坡平｜機械｜平面但入口機械）文字優先序：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械詞＋平面詞並現→平面但入口機械；倉儲式→機械；單機械→機械；單平面/坡道→坡平；餘未標。
 
 ### Fallback：瀏覽器 SPA（BFF API 不可用時；verified 2026-10-28, 高雄市 38 區）
 - sale.591.com.tw is a SPA; URL params that WORK: `regionid` (17=高雄), `section=<區id>` (全 591 共用 id 系：台南 206-242、高雄 243-282；重建法見 references/591-rent-scan.md『Section-id 全城市映射』), `price=<min>_<max>` (萬, e.g. 0_500, 500_1000, 1000_1500, 1500_2000, 2000_3000), `firstRow=30` (REQUIRED for page>1 to differ — without it every page shows page 1), `page=N`. Sort params do nothing; no price-sort UI.

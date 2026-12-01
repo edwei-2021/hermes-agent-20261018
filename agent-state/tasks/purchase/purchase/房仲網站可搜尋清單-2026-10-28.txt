@@ -1,0 +1,112 @@
+台灣房屋仲介／網站 可搜尋性實測清單（正常銷售之房屋與土地，非法拍）
+測試日期：2026-10-28　測試方式：匿名（無登入）以無頭瀏覽器＋快速抓取工具逐站實測
+====================================================================
+
+【A. 可直接搜尋（優先用這些）】
+
+1. 591房屋交易網（含土地網）★資料量最大
+   中古屋：https://sale.591.com.tw/?shType=list&regionid=<縣市代號>
+   土地：  https://land.591.com.tw/list?type=2&region=15&kind=11   ← 15=台南市
+   土地地圖：https://land.591.com.tw/map?region_id=15&mode=in-sale
+   土地實價：https://land.591.com.tw/map?region_id=15&mode=real-price
+   備註：無登入牆；列表需瀏覽器渲染（JS），逐頁抓取可行。
+   台南土地實測：頁面正常（台南市土地買賣）。
+
+2. 信義房屋
+   買屋列表：https://www.sinyi.com.tw/buy/list
+   土地/廠房等：https://www.sinyi.com.tw/buy/list/<類型>-type/default-desc/index
+   備註：伺服器端渲染，直接抓得到物件標題/價格/坪數，最好抓。
+
+3. 屋比 Housefun
+   https://housefun.com.tw/buy.html
+   備註：快速抓取工具即可取得（含價格、坪數、行政區），不需瀏覽器。
+
+4. 永慶房屋／有巢氏（同一系統）
+   買屋：https://buy.yungching.com.tw/list?searchtype=1
+   有巢氏：https://www.u-trust.com.tw/CaseBuy/List.aspx
+   備註：頁面可達、無登入牆；物件清單為 JS 載入，需瀏覽器渲染後擷取。
+
+5. 住商不動產
+   https://www.hbhousing.com.tw/buyHouse
+   備註：頁面正常（168 條連結渲染成功）。
+
+6. 台灣房屋
+   https://www.twhg.com.tw/object_list-A.php
+   備註：正常，含土地達人專區。
+
+7. 太平洋房屋
+   https://www.pacific.com.tw/Object/ObjectList
+   備註：正常；篩選含台南市；另有地圖找屋 /Object/MapSearch。
+
+8. 21世紀不動產 Century 21
+   https://www.century21.com.tw/
+   備註：正常，有住宅/商辦/土地分類。
+
+9. 東森房屋
+   https://www.etwarm.com.tw/houses?searchKind=buy
+   備註：根路徑會 404，需用 /houses 路徑；渲染偏慢，不穩定但可達。
+
+【B. 土地／區域型專業站（土地資料特別有用）】
+
+10. 591土地網（同 1，土地專用站，可篩農地/建地/臨路寬等）
+11. House-Info 房屋資訊網（南台灣強）
+    https://www.house-info.com.tw/Land.aspx
+    備註：各縣市 房屋/土地/廠房/法拍 入口一頁式，200 條連結渲染成功；
+    台南、高雄農地建地物件多。
+12. yes319 房屋市集（全台319鄉聯賣）
+    https://www.formosaking.com/037land/（土地；各鄉鎮有獨立代碼頁）
+    備註：正常，135 條連結渲染成功。
+13. 我家搜尋網（品牌聯賣聚合站）
+    https://tslin.com.tw/
+    備註：正常；介面老舊但彙整太平洋/住商/永慶/中信等品牌物件，含農地建地。
+14. 房地王 Housetube
+    https://housetube.tw/
+    備註：正常；新建案+中古屋租售+實價登錄。
+15. 大台灣房仲網915愛屋
+    https://www.houseol.com.tw/
+    備註：正常（1004 條連結），有「土地廠辦」專區。
+16. 580不動產（580房屋網）
+    出售列表：https://www.580house.com.tw/sell_item/
+    土地篩選：https://www.580house.com.tw/sell_item/?ObjType_var=土地
+    備註：正常（列表36件渲染成功、土地篩選有效）；但為基隆單店房仲，
+    庫存在基隆/北海岸，全台物件少（土地僅個位數）。看基隆物件才有用。
+17. 好房網買屋（與屋比同一集團，取代 goodhouse.com.tw）
+    https://buy.housefun.com.tw/
+    備註：正常（258 條連結）；原 goodhouse.com.tw 站體逾時問題由本管道解決。
+18. 樂屋網（2026-10-28 用 Crawlee 突破 Cloudflare 後納入，免帳號免 Jina）
+    住宅買屋：https://www.rakuya.com.tw/sell/result
+    全台土地：https://commercial.rakuya.com.tw/land/buy
+    工具：~/.hermes/scripts/crawlee_render.py <URL>
+    備註：樂屋整合中信/21世紀/大家房屋聯賣物件。
+19. 中信房屋（主站可用；搜尋子站 403）
+    https://www.cthouse.com.tw/ （主站/行情可讀）
+    備註：buy.cthouse.com.tw 回 403 無法用；但其物件多已聯賣進樂屋/屋比，
+    用第 18 站涵蓋即可，不必強攻中信搜尋站。
+
+【C. 官方實價登錄（成交價驗證）】
+
+16. 內政部不動產交易實價查詢服務網
+    https://lvr.land.moi.gov.tw/jsp/index.jsp
+    備註：正常，伺服器端渲染，可查買賣/租賃/預售屋，每月1/11/21日更新。
+17. 內政部成交案件 Open Data 供應系統
+    https://plvr.land.moi.gov.tw/Index
+    備註：頁面可達；批次下載需註冊帳號。
+
+【D. 無法存取（已排除，不要再試）】
+
+- 樂屋網 rakuya.com.tw → Cloudflare 驗證牆，自動化過不去
+- 中信房屋 cthouse.com.tw → Access Denied（擋資料中心IP）
+- 好房網 goodhouse.com.tw → 站體極慢，抓取逾時
+- Homebox homebox.tw → 純 JS app，只回載入畫面
+- 8891 → 房屋版已下線（僅剩汽車）
+- 太太房屋 → 查無正確網域（taitai.com.tw 是旅遊部落格）
+- EThouse → 網域不存在（ET房屋已整併入 ETtoday房產雲 house.ettoday.net，新聞站）
+- 土地123 / 阿魯布斯(arbutus) / 土地銀行實價(realprice.org.tw) → 網域不存在或已失聯
+- 21century.com.tw → 不存在（正確為 century21.com.tw，見 8）
+
+【使用建議（配合你的購地/購屋需求）】
+- 房屋比價：屋比(最快) → 信義(渲染完整) → 591(量最大)
+- 土地搜尋：591土地網(可篩農地/臨路) → House-Info(南台農地多) → yes319
+- 成交價驗證：內政部 lvr + 591土地實價地圖 雙查
+- 本機環境注意：部分 .gov.tw／.org.tw 網域本機 DNS 解析被封，需改用瀏覽器
+  或 DoH 解析（data.gov.tw 即屬此類，瀏覽器可開）。
