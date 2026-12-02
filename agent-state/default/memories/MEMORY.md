@@ -2,7 +2,7 @@ Subagent transcripts：~/.hermes/cache/delegation/live/<id>/。
 §
 LINE bot: secrets 在 default profile secrets 檔（systemd 看不到 shell exports）。
 §
-無 image-gen 工具；PIL 可用；無 CJK 字型→產圖只用英文。附件交付：hermes send 僅 TG 支援附件；LINE 不支援附件→檔送TG＋LINE文字通知。
+無 image-gen；PIL 可用；無 CJK 字型→產圖只用英文。hermes send 附件僅 TG；LINE 不支援附件→檔送TG＋文字通知。
 §
 LINE 群組 C3201eb06f757ac043500590b43cb4ddd = 購物/房地產研究室（唯一人類成員 U509b2abc1ac5a15e89771018ef8d5568＝Ed；agent 名 H）。2026-11-03 起任務交付改道：注意：TG群bot無回應≠沒接通（群內/start ping被gateway忽略）；驗證用 hermes send -t telegram:-1004465846558。比價清單 ~/.hermes/data/purchase-compare.json。
 §
@@ -14,17 +14,13 @@ line-watchdog-telegram 每30分告警（TG Home）。Ed(11-01)：任務結果→
 §
 遮罩層把命令/檔內 `XXX_TOKEN=值`、`XXX_SECRET=值` 改寫成 ***（write_file/patch/terminal sed 都會中）→密鑰先寫成純值檔再引用，驗證只用 len/sha 輸出。
 §
-資料/模型>30MB→/mnt/d/h-data，勿home碟（安裝package例外）。
+資料/模型>30MB→/mnt/d/h-data（裝 package 除外）。
 §
 Ed 優先規則：新請求優先於排程；排程任務可提早跑、可暫停讓路；暫停成本高的任務→告知需等多久而非直接中斷。
 §
 Ed 要求(10-29)：上下文壓縮前先告知＋預估時間。
 §
-Strata歸因 strata-usage-attribution（每5分）；GPU忙無會話告警TG。
-§
-Ed 規則(10-31,11-02修)：每任務在 ~ 自建子目錄存檔案（scratch 72h 非持久；掃描產出即同步任務目錄）；任務四=~/Task4。scratch TTL 72h 非持久；安裝在 ~/.hermes/hermes-agent（補丁已重打）；webapp 開法=webapp_open.sh
-§
-Ed 標準(11-01)：landmark 距離一律用物件實際座標（591詳情頁內嵌lat/lng），禁行政區中心近似。
+Ed 規則(10-31,11-02修)：每任務在 ~ 自建子目錄存檔案（掃描產出即同步任務目錄）；任務四=~/Task4。scratch TTL 72h 非持久；安裝在 ~/.hermes/hermes-agent（補丁已重打）；webapp 開法=webapp_open.sh
 §
 共同任務目錄：~/共同任務A（fab_bounds 界域正典，3b_run 讀此路徑）＋~/CommonTasks（僅README）。
 §
@@ -44,7 +40,7 @@ Ed 規則(11-07)：新任務必先檢驗舊池可否沿用；僅「舊池篩選�
 §
 Ed 規則(11-07、11-13修)：報告條目編號用永久識別號＝591 完整掛牌代碼（例 20993725，禁流水號 6A-xxx）、實價用內政部案號；流水號制仅留舊報告。
 §
-開機看門狗 hermes-boot-status→TG Home；systemd PATH缺~/.local/bin須絕對路徑。GitHub(12-01接)：gh=~/.local/bin/gh、帳號edwei-2021。H狀態備份(Ed 12-01)：repo hermes-agent-20261018/agent-state(含tasks/任務目錄)＋cron hermes-home-sync；**所有更新走PR**：sync推agent-state-sync分支開PR、main禁直推、合併＝回滾點(ROLLBACK.md)。D碟大資料層：池正典/mnt/d/h-data/pools、對話狀態每日04:10快照→D、週一09:00 h-data-backup-reminder调Ed備D。細則skill hermes-state-backup。
+開機看門狗 hermes-boot-status→TG Home；systemd PATH缺~/.local/bin須絕對路徑。GitHub(12-01接)：gh=~/.local/bin/gh、帳號edwei-2021。H狀態備份(Ed 12-01)：repo hermes-agent-20261018/agent-state(含tasks/任務目錄)＋cron hermes-home-sync；**所有更新走PR**：sync推agent-state-sync＋sync-* tag開PR、main禁直推、合併＝回滾點(ROLLBACK.md；12-01 Claude稽核修正版 gitleaks主掃/GFS快照/防呆＝PR#1已合併 main=214f1c50fd)。待辦**之後要主動問Ed**：H改fine-grained PAT(現在=Ed admin device token)、memories進git是否要加密。D碟大資料層：池正典/mnt/d/h-data/pools＋task-data-mirror、對話狀態每日04:10快照→D、週一09:00 h-data-backup-reminder请Ed備D。細則skill hermes-state-backup。
 §
 任務5A：執行前重掃驗池；v6.1口徑正典 ~/Task5/data/t5a/RESUME.md。
 §

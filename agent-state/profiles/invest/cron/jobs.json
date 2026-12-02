@@ -23,15 +23,15 @@
       "schedule_display": "0 9,13,17,21 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 17
+        "completed": 18
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-25T20:02:30.217687+08:00",
-      "next_run_at": "2026-12-02T09:00:00+08:00",
-      "last_run_at": "2026-12-01T21:01:47.401387+08:00",
+      "next_run_at": "2026-12-02T13:00:00+08:00",
+      "last_run_at": "2026-12-02T09:03:05.537056+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -51,9 +51,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T21:00:00+08:00",
-        "dispatched_at": "2026-12-01T21:00:47.239850+08:00",
-        "lateness_seconds": 47.2,
+        "scheduled_at": "2026-12-02T09:00:00+08:00",
+        "dispatched_at": "2026-12-02T09:00:14.608653+08:00",
+        "lateness_seconds": 14.6,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -145,15 +145,15 @@
       "schedule_display": "10 * * * *",
       "repeat": {
         "times": null,
-        "completed": 89
+        "completed": 95
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-26T17:08:27.505620+08:00",
-      "next_run_at": "2026-12-02T01:10:00+08:00",
-      "last_run_at": "2026-12-02T00:11:11.260615+08:00",
+      "next_run_at": "2026-12-02T12:10:00+08:00",
+      "last_run_at": "2026-12-02T11:11:53.294645+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -174,9 +174,9 @@
       "timezone": "Asia/Taipei",
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-02T00:10:00+08:00",
-        "dispatched_at": "2026-12-02T00:10:48.747080+08:00",
-        "lateness_seconds": 48.7,
+        "scheduled_at": "2026-12-02T11:10:00+08:00",
+        "dispatched_at": "2026-12-02T11:10:35.451306+08:00",
+        "lateness_seconds": 35.5,
         "kind": "on_time"
       }
     },
@@ -203,15 +203,15 @@
       "schedule_display": "0 7 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 3
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T09:24:05.928183+08:00",
-      "next_run_at": "2026-12-02T07:00:00+08:00",
-      "last_run_at": "2026-12-01T08:46:51.629262+08:00",
+      "next_run_at": "2026-12-03T07:00:00+08:00",
+      "last_run_at": "2026-12-02T08:14:45.757910+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -235,14 +235,14 @@
       "timezone": "Asia/Taipei",
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T07:00:00+08:00",
-        "dispatched_at": "2026-12-01T08:45:34.991949+08:00",
-        "lateness_seconds": 6335.0,
+        "scheduled_at": "2026-12-02T07:00:00+08:00",
+        "dispatched_at": "2026-12-02T08:12:10.144549+08:00",
+        "lateness_seconds": 4330.1,
         "kind": "late"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "376a32287d2e405c9649d32201007dc4"
+        "b3fadedca2314b51858406797111ed3d"
       ]
     },
     {
@@ -268,15 +268,15 @@
       "schedule_display": "40 8 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 3
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T09:24:06.411890+08:00",
-      "next_run_at": "2026-12-02T08:40:00+08:00",
-      "last_run_at": "2026-12-01T09:00:29.332488+08:00",
+      "next_run_at": "2026-12-03T08:40:00+08:00",
+      "last_run_at": "2026-12-02T08:48:47.385259+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -299,14 +299,14 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T08:40:00+08:00",
-        "dispatched_at": "2026-12-01T08:45:34.991949+08:00",
-        "lateness_seconds": 335.0,
-        "kind": "late"
+        "scheduled_at": "2026-12-02T08:40:00+08:00",
+        "dispatched_at": "2026-12-02T08:40:25.442260+08:00",
+        "lateness_seconds": 25.4,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "b10d97df3da24269858682a41c12dcfb"
+        "54daae62c75647c8aaaebb9087bdb4f7"
       ]
     },
     {
@@ -396,22 +396,22 @@
       "schedule_display": "0,30 9-13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 19
+        "completed": 25
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T17:53:57.843649+08:00",
-      "next_run_at": "2026-12-02T09:00:00+08:00",
-      "last_run_at": "2026-12-01T13:30:33.218365+08:00",
+      "next_run_at": "2026-12-02T12:00:00+08:00",
+      "last_run_at": "2026-12-02T11:30:27.659247+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-01T09:00:16.933028+08:00",
-        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<string>\", line 16, in <module>\n    exec(code, main.__dict__)\n    ~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 151, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 135, in main\n    results = [check_one(ch, c) for ch in c[\"checks\"]]\n               ~~~~~~~~~^^^^^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 98, in check_one\n    if t == \"price\": v = intraday_quote(c)[0]\n                         ~~~~~~~~~~~~~~^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 32, in intraday_quote\n    closes = [x for x in q[\"close\"] if x is not None]\n                         ~^^^^^^^^^\nKeyError: 'close'"
+        "at": "2026-12-02T09:00:23.360052+08:00",
+        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<string>\", line 16, in <module>\n    exec(code, main.__dict__)\n    ~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 196, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 180, in main\n    results = [check_one(ch, c) for ch in c[\"checks\"]]\n               ~~~~~~~~~^^^^^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 135, in check_one\n    if t == \"price\": v = intraday_quote(c)[0]\n                         ~~~~~~~~~~~~~~^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/condition_watch.py\", line 32, in intraday_quote\n    closes = [x for x in q[\"close\"] if x is not None]\n                         ~^^^^^^^^^\nKeyError: 'close'"
       },
       "failure_streak": 0,
       "deliver": "origin",
@@ -430,9 +430,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T13:30:00+08:00",
-        "dispatched_at": "2026-12-01T13:30:24.875373+08:00",
-        "lateness_seconds": 24.9,
+        "scheduled_at": "2026-12-02T11:30:00+08:00",
+        "dispatched_at": "2026-12-02T11:30:14.463731+08:00",
+        "lateness_seconds": 14.5,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -615,14 +615,14 @@
     },
     {
       "id": "31eb5ab94783",
-      "name": "realtek-track",
-      "prompt": "瑞昱盤中5分鐘追蹤（script-only watchdog）",
+      "name": "stock-track",
+      "prompt": "盤中個股即時追蹤（股票由 macro/track_config.json 決定，現行＝光聖 6442；script-only watchdog，空輸出＝不推播）",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "realtek_track.py",
+      "script": "stock_track.py",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
@@ -636,21 +636,21 @@
       "schedule_display": "*/1 9-13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 349
+        "completed": 491
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T10:52:00.797528+08:00",
-      "next_run_at": "2026-12-02T09:00:00+08:00",
-      "last_run_at": "2026-12-01T13:59:24.205440+08:00",
+      "next_run_at": "2026-12-02T11:32:00+08:00",
+      "last_run_at": "2026-12-02T11:31:18.258665+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-01T09:01:08.558618+08:00",
+        "at": "2026-12-02T09:01:16.408882+08:00",
         "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"/home/kevin/.hermes/profiles/invest/scripts/realtek_track.py\", line 82, in main\n    q = mis_quote(\"2379\")\n  File \"/home/kevin/.hermes/profiles/invest/scripts/realtek_track.py\", line 38, in mis_quote\n    \"px\": float(last), \"prev\": float(it[\"y\"]), \"o\": float(it[\"o\"]),\n          ~~~~~^^^^^^\nValueError: could not convert string to float: '-'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 16, in <module>\n    exec(code, main.__dict__)\n    ~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/realtek_track.py\", line 224, in <module>\n    main()\n    ~~~~^^\n  File \"/home/kevin/.hermes/profiles/invest/scripts/realtek_track.py\", line 99, in main\n    pairs = [(tt, c) for tt, c in zip(d[\"timestamp\"], qd[\"close\"]) if c]\n                                      ~^^^^^^^^^^^^^\nKeyError: 'timestamp'"
       },
       "failure_streak": 0,
@@ -667,23 +667,23 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-01T13:59:00+08:00",
-        "dispatched_at": "2026-12-01T13:59:07.484034+08:00",
-        "lateness_seconds": 7.5,
+        "scheduled_at": "2026-12-02T11:31:00+08:00",
+        "dispatched_at": "2026-12-02T11:31:08.829075+08:00",
+        "lateness_seconds": 8.8,
         "kind": "on_time"
       },
       "fire_claim": null
     },
     {
       "id": "ea03c5507995",
-      "name": "realtek-minutes",
-      "prompt": "2379 分時量能存檔（script-only）",
+      "name": "stock-minutes",
+      "prompt": "盤中個股分時量能存檔（track_config.json；script-only）",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "realtek_minutes.py",
+      "script": "stock_minutes.py",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
@@ -741,7 +741,7 @@
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "realtek_auction_log.py",
+      "script": "stock_auction_log.py",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
@@ -870,16 +870,16 @@
       "schedule_display": "10 9 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 1
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-01T09:18:43.694710+08:00",
-      "next_run_at": "2026-12-02T09:10:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-03T09:10:00+08:00",
+      "last_run_at": "2026-12-02T09:13:37.919206+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -896,7 +896,14 @@
       },
       "enabled_toolsets": null,
       "workdir": null,
-      "catch_up": true
+      "catch_up": true,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-02T09:10:00+08:00",
+        "dispatched_at": "2026-12-02T09:10:34.545623+08:00",
+        "lateness_seconds": 34.5,
+        "kind": "on_time"
+      },
+      "fire_claim": null
     },
     {
       "id": "bdd3856f4d68",
@@ -1012,5 +1019,5 @@
       ]
     }
   ],
-  "updated_at": "2026-12-02T00:11:12.328175+08:00"
+  "updated_at": "2026-12-02T11:31:18.309878+08:00"
 }

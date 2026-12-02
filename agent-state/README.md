@@ -12,6 +12,8 @@
 | `config/` | `~/.hermes/config.yaml` 等 | 全域設定（只含 env 變數**名稱**引用，不含密鑰值） |
 | `data/` | `~/.hermes/data/` 小檔 | 狀態檔（比價清單、看門狗基線、pool_registry、fab_bounds…） |
 | `systemd/` | `~/.config/systemd/user/hermes-*` | gateway / line 隧道 / 看門狗服務單元 |
+| `tasks/` | `~/{Task*,purchase,HousePurchase,tw-writing,共同任務A,CommonTasks}` | 任務目錄設定與腳本（排除原始資料大檔/快取/密鑰檔名/＞500k）。大資料池正典在 `/mnt/d/h-data/`；任務池鏡像每日增量在 `/mnt/d/h-data/task-data-mirror/`，新机需另外搬 |
+| `install.sh` | — | **新機器一鍵安裝**：環境檢查→缺件先問再補裝→裝 hermes→復原狀態（人工項：密鑰/快照/Windows 排程）；`--preflight` 只檢查 |
 | `patches/` | `git -C ~/.hermes/hermes-agent diff` | 本機程式碼補丁＋安裝 commit 記錄 |
 
 ## 刻意不放的東西

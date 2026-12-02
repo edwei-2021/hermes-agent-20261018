@@ -9,6 +9,15 @@ channel secret、模型 API key 等）。
 
 ## 0. WSL 與備份 repo（一切之前）
 
+> **一鍵入口**：環境檢查＋缺件補裝（先問再裝）＋安裝＋復原全自動——
+> ```bash
+> git clone https://github.com/edwei-2021/hermes-agent-20261018 ~/hermes-agent-20261018
+> bash ~/hermes-agent-20261018/agent-state/install.sh             # 完整流程
+> bash ~/hermes-agent-20261018/agent-state/install.sh --preflight # 只檢查環境
+> ```
+> 腳本蓋不住的人工項（結尾會列）：密鑰值放入、對話快照歸還、Windows 端開機拉起 WSL。
+> 以下手動步驟為對照與疑難排解用。
+
 ```bash
 # Windows 端（PowerShell）：
 wsl --shutdown

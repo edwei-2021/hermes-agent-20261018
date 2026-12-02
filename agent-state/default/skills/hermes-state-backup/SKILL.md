@@ -37,6 +37,14 @@ metadata:
   `rsync --delete`，否則下次同步把回滾抵銷。每週提醒附未合併 PR 清單。
 - 排程：cron `hermes-home-sync`（87c94ccd04a8，週一 03:30 no_agent），有 push 才報 TG Home。
 - 工作 clone：`~/hermes-agent-20261018`（scratch 會被清，勿放 scratch）。
+- **工作區文件会被 sync 抹掉**：sync 收尾 `checkout main + reset --hard origin/main`，
+  大量刪除守衛中止時也 `git checkout -- agent-state`——未 commit 的 RESTORE/ROLLBACK
+  編輯都會回舊版。改完根目錄文件先確認 sync 已把它 commit 進分支再跑；跑完要看新版
+  用 `git checkout origin/agent-state-sync -- agent-state/RESTORE.md agent-state/ROLLBACK.md`。
+- 偵測既有 PR 用 `gh pr list --repo R --head <branch> --json number,url`（`gh pr view` 沒有 `--head`，會靜默走到 pr create 撞「already exists」）。
+- 掃描器附大量刪除防呆：單次將刪 >200 檔即中止（來源目錄意外為空／掛載丟失時救你）；
+  全歷史重掃用 `gitleaks detect --log-opts="--all"`，結果只認路徑含 `agent-state/` 的
+  命中（hermes-agent 上游測試假鑰會命中上千條，先過濾再判讀）。
 
 ## 備份範圍（教訓）
 
@@ -58,10 +66,12 @@ metadata:
 
 ## 災後重建
 
-照 `agent-state/RESTORE.md`：clone repo → checkout patches/installed_commit.txt →
-apply local-patches.patch → uv sync → 還原 ~/.hermes → Ed 重建 .env（名稱清單在
-config/env-var-names.txt）→ systemd → gh device flow 重登 → 驗證清單（含「記憶快照
-可能落後，向 Ed 報到問現行任務狀態」）。
+照 `agent-state/RESTORE.md`（順序不可亂）：WSL 前置（/etc/wsl.conf systemd＋linger）→
+裝 gh＋`gh auth login`→ clone 備份repo 才拿得到文件→ hermes-agent 本體（upstream_url
+＋installed_commit，commit 不在 upstream 時以 changed_files.txt 為準）→ git 層還原
+（rsync --delete）→ **對話快照覆蓋先於啟動服務**（停 gateway、清 state.db-wal/-shm）→
+Ed 重建 .env → systemd enable（不 --now，catchup timer 验证过后才start）→ 驗證清單
+→ 確認前暂停 hermes-home-sync（否则半成品狀態被推上repo）→ 向 Ed 報到問現行任務狀態。
 
 ## 大資料層（D 碟，Ed 手動備份）
 
@@ -74,7 +84,10 @@ config/env-var-names.txt）→ systemd → gh device flow 重登 → 驗證清�
   先 .part 再 gzip -t 驗證；成功靜默、失敗才輸出→TG（deliver telegram）。
   快照全在同一顆 D 碟：D 若與 C 同顆硬碟＝同陪葬，異地靠 Ed 手動備份。
   池含來源已下架的歷史物件，「可重建」只對現存資料成立——D 碟池備份別省。
-- 调 Ed 備 D 碟：cron h-data-backup-reminder 週一 09:00→TG Home。
+- 任務資料池鏡像：`/mnt/d/h-data/task-data-mirror/`（h_state_snapshot.sh 每日增量
+  rsync 各任務目錄的 jsonl/db/sqlite/pkl/xlsx——append 型歷史，來源下架後重抓救不回，
+  git 層有意不收這些檔，此鏡像是唯一保護）。
+- 调 Ed 備 D 碟：cron h-data-backup-reminder 週一 09:00→TG Home（含快照新鮮度 >26h ⚠️）。
 
 ## 新裝東西後
 
