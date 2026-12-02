@@ -1,6 +1,6 @@
 WSL 預設 DNS（Windows host resolver 172.22.160.1）會間歇失效造成全域 name resolution 掛掉；公網 DNS 正常、無 root 改不了 resolv.conf。因應：curl 加 --doh-url https://1.1.1.1/dns-query（cnyes-news-search 腳本已內建 fallback）。通常幾分鐘後自行恢復。
 §
-瑞昱盤中追蹤器：scripts/realtek_track.py＋cron `realtek-track`(31eb5ab94783，*/5 10-13 週一至五，no_agent watchdog)。推播與否由 macro/realtek_track_until.txt（ISO 截止時間）控制：過期即靜音、改時間即重新武裝。去重檔 macro/realtek_seen.json。盤中無個股法人即時資料（證交所僅盤後公告個股法人），近似值只有大盤級法人即時數。
+盤中個股追蹤器（12/02 起由瑞昱改追光聖6442）：scripts/stock_track.py＋cron stock-track(31eb5ab94783,*/1 9-13,no_agent)。換股只改 macro/track_config.json（代碼/Yahoo symbol/MIS ex/買賣區門檻/新聞關鍵字）；推播閘門 macro/track_until.txt（ISO 過期靜音、改時間重武裝）；去重/狀態/ticks＝track_seen_6442.json、track_push_state_6442.json、track_ticks_6442_<date>.csv。配套通用腳本 stock_minutes.py(13:40 存檔)、stock_auction_log.py(13:24 撮合記錄)同讀設定檔；realtek_* 檔案保留為歷史。盤中無個股法人即時資料（證交所僅盤後公告個股法人）。
 §
 Yahoo 台股即時盤延遲 15-20 分（授權延遲）。真即時用證交所 MIS JSON：mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2379.tw&json=1&delay=0，需 Referer: mis.twse.com.tw/stock/fibest.jsp；欄位 y 昨收/o開/h/l z 最新/v 張數/b,a 買賣一/t 時間。realtek_track.py 已改用此源＋推播閘門(價動≥0.8%或狀態變或新聞才推，9分心跳)。
 §

@@ -115,6 +115,23 @@ Closes #42"
 
 Options: `--draft`, `--reviewer user1,user2`, `--label "enhancement"`, `--base develop`
 
+### Create-or-Update on a Reused Branch (automation scripts)
+
+Scripts that repeatedly push the same sync branch must detect the existing open
+PR before creating one — `gh pr view` has **no `--head` flag**, so a
+`gh pr view --head … || gh pr create …` guard silently falls through to
+`pr create` and dies with "a pull request for branch … already exists". Detect
+by head ref, then edit the body file instead:
+
+```bash
+EXISTING=$(gh pr list --repo "$REPO" --head "$BRANCH" --json number,url --jq '.[0].number // ""')
+if [ -n "$EXISTING" ]; then
+  gh pr edit "$EXISTING" --repo "$REPO" --body-file "$BODY_FILE"
+else
+  gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
+fi
+```
+
 **With git + curl:**
 
 ```bash

@@ -29,9 +29,9 @@ def intraday_quote(c, cache={}):
     if k in cache: return cache[k]
     r = yahoo(ysym(c), "1d", "5m")
     q = r["indicators"]["quote"][0]
-    closes = [x for x in q["close"] if x is not None]
-    vols = [x for x in q["volume"] if x is not None]
-    price = closes[-1] if closes else r["meta"].get("regularMarketPrice")
+    closes = [x for x in (q.get("close") or []) if x is not None]
+    vols = [x for x in (q.get("volume") or []) if x is not None]
+    price = closes[-1] if closes else (r.get("meta") or {}).get("regularMarketPrice")
     cum_vol = sum(vols) if vols else None
     cache[k] = (price, cum_vol)
     return cache[k]
@@ -177,7 +177,10 @@ def main():
     for c in [x for x in conds if x["mode"] == mode]:
         key = c["id"] + ":" + today
         if key in seen: continue
-        results = [check_one(ch, c) for ch in c["checks"]]
+        try:
+            results = [check_one(ch, c) for ch in c["checks"]]
+        except Exception:
+            continue  # 單檔資料源異常 → 跳過此條件，不讓整輪掛掉
         if any(ok is None for ok, _ in results):
             continue  # 資料未到位 → 不告警也不記，下次再看
         if all(ok for ok, _ in results):

@@ -23,7 +23,7 @@ metadata:
 - 排程：`condition-watch` 盤中 `0,30 9-13 * * 1-5`（腳本內再 gate 9:00-13:35）；`condition-postclose` `0,30 18-19 * * 1-5`（gate 17:45-20:00）。時區 Asia/Taipei。
 
 ## 盤中高頻快照推播（「每 N 分鐘回報到某時刻」類需求）
-- 可跑範例：profile `scripts/realtek_track.py`（個股盤中快照：現值/日高低/買賣一/量能節奏/MA20/大盤 ^TWII/條件狀態/國內外新增新聞去重）。
+- 可跑範例：profile `scripts/stock_track.py`（通用盤中快照追蹤器：股票/門檻/新聞關鍵字全讀 `macro/track_config.json`＝代碼、Yahoo symbol、MIS ex(tse/otc)、buy_zone/confirm/sell_zone、news_zh/news_en——換股只改這個 JSON，腳本與 cron 不用動；內容：現值/日高低/買賣一/量能节奏/MA20/大盤 ^TWII/條件狀態/國內外新增新聞去重）。固定股舊版 realtek_track.py 保留為歷史。
 - **即時價源用證交所 MIS JSON，不用 Yahoo**：Yahoo 對 .TW 有固定 15–20 分鐘授權延遲（無法調），使用者會抱怨「落差太大」。MIS（證交所自價量站背後端點，即時差幾秒）：
   `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_<code>.tw&json=1&delay=0`，**必要 Referer 標頭** `https://mis.twse.com.tw/stock/fibest.jsp`。回傳 `msgArray[0]`：`y`昨收 `o`開 `h`/`l`日高低 `z`最新價（休市/無成交時為 `"-"`，退回 `trade.z` 最近成交）`v`成交量(張，×1000=股) `b`/`a`買賣一(底線分隔字串，split('_')[0]) `t`最新時間HHMMSS。上市用 `tse_<code>.tw`；指數 ex_ch 碼不穩，大盤仍走 Yahoo ^TWII。MIS 掛掉才退回 Yahoo 並在訊息標註「Yahoo(延遲15-20分)」讓使用者辨識。
 - **變動觸發推播（避免高頻洗版）**：排程 `*/2`（可縮至 `*/1`）只當心跳器，推不推由腳本閘門決定——比對 state 檔 `macro/<name>_push_state.json`（last_price/last_ts/cond）：價動 ≥0.8%、條件狀態字串改變、或有新新聞 → 推；否則距上次推送 ≥9 分鐘推一次「心跳」；其餘輸出空＝靜默。訊息頭帶觸發原因（較上推+x.x%／狀態 A→B／新訊／心跳）。
@@ -37,7 +37,7 @@ metadata:
 - **收盤撮合量用 tick 差精確記錄**：13:25 前最後一筆 tick 與 13:30:20 後第一筆 tick 的 MIS 累計股數差＝撮合量；13:30 後 MIS `z`＝正式收盤價。收盤後輪次寫入 `macro/realtek_auction_<date>.csv`（撮合價／撮合量／連續段最後價與時間＋備註欄），並在收盤推播加一行撮合摘要。誤差必標：最後 tick 至 13:25:00 間的連續成交會併入撮合量（每分鐘排程下誤差上限約 1 分鐘的量）。無 tick 檔（如追溯舊日）才退回 MIS `v`×1000 − Σ 分時棒 推算並標「推算」。此差值占全日量 10–18% 屬常態；占比異常放大 → 走下方「收盤撮合爆量排查」。
 - **算量能佔比的分母用全日官方量**（Yahoo 日線或 MIS），勿用分時棒合計（不完整會灌水所有占比，且需隔天發現後公開更正）。
 - **來源單位先交叉驗證再入庫**：新資料源先與另一來源同時點比對（MIS `v` 為張：與 Yahoo 分時累計差約 ±3%（延遲差）驗證成立），確認單位與口徑後才寫進推播與存檔——錯單位會污染全部歷史。
-- **逐分鐘量能存檔**：`scripts/realtek_minutes.py`（cron `realtek-minutes`，`40 13 * * 1-5`，no_agent＋deliver local，stdout 空＝不推播）抓 Yahoo `range=5d&interval=1m` 按日寫 `macro/realtek_minutes_<date>.csv`（time/OHLC/volume，一次回填 5 個交易日）。Yahoo 1m 盤中延遲 15–20 分但收盤後可取完整當日曲線，盤後存檔不受阻。
+- **逐分鐘量能存檔**：`scripts/stock_minutes.py`（cron `stock-minutes`，`40 13 * * 1-5`，no_agent＋deliver local，stdout 空＝不推播；股票讀 track_config.json）抓 Yahoo `range=5d&interval=1m` 按日寫 `macro/track_minutes_<code>_<date>.csv`（time/OHLC/volume，一次回填 5 個交易日）。Yahoo 1m 盤中延遲 15–20 分但收盤後可取完整當日曲線，盤後存檔不受阻。
 - **盤中 tick 存檔**：追蹤腳本每輪把 MIS 現價/累計股數/買賣一附寫 `macro/realtek_ticks_<date>.csv`（不推播）；累計值相減即得各時段量能，與 1m 曲線互為對照。使用者要求「間隔儘量縮短」時排程改 `*/1`（cron 最小粒度），推播閘門設計不變不會洗版；存檔間隔=排程間隔。
 - **收盤撮合爆量排查（依序）**：1) 先查該日是否為指數調整生效日——MSCI 季調「all changes implemented as of the close of the effective date」，被動基金必須在收盤撮合一次調倉（生效日見 MSCI 公告 ir.msci.com／app2.msci.com 季調 PDF）；注意即使個股不在增剔除名單，權重被稀釋的成分股（如權重大增的權值股排擠其他持股）也會被機械性帶賣，特徵＝量爆但撮合價只小幅偏離連續段尾價。2) 查當日大額成交（協商）公告。3) 連漲段後的法人獲利調節為並列假設。結論一律等 18:00 後法人買賣超到數檢核：排一次性 cron（`schedule='YYYY-MM-DDT19:20:00+08:00'` ISO 單一觸發、`catch_up=true` 關機補跑、deliver origin、prompt 自含全部背景＋自訂判定門檻並標註非投資建議，例：外資賣超≥2,000 張＝與被動調倉吻合度高、<500 張＝大額成交/避單待查；資料未到數就明說，不编數）。**使用者中途提前要求檢核時：先 remove 那個一次性 cron 再手跑分析，否則幾分鐘後重複推播同一件事。**
 - **檢核交付階段解讀紀律**：法人買賣超是「全日淨額、不含成交時段」→ 撮合參與者身分公開資料無法證明，報告必寫此死角；法人淨賣量 < 撮合量時不得歸因單一方。外資淨買不排斥「被動賣＋主動買更大」重疊，不得據淨額宣布被動假設成立與否；判定與預設假設相反時直接宣布「不成立」並改列新賣方線索（例：投信連賣＋單日最重＋賣向占比高＝獲利調節形態），勿圓故事。大額成交（協商）明細無可抓公開端點，作為資料缺口寫進報告。收尾必附次日驗證規則（助理自訂門檻寫進報告）：量能回正常＋收盤回到連續段尾價之上＝一次性調檔結案；續爆量＋跌破當日低點＝改判法人賣壓未結束，用連賣日數延續觀察。上市個股當日法人日報抓法與死路端點清單見 tw-market-flow「當日法人日報：Yahoo 法人頁 curl 直接解析」條。
@@ -61,3 +61,4 @@ metadata:
 - 門檻每日由 1127A 第一份報告刷新（prompt 步驟 2c：與最新 MA5/MA20/低點偏差>3% 就 patch）。
 - 修改 conditions.json 後用暫存檔測 main()（monkeypatch cw.COND/cw.SEEN，`--mode=intraday --force`）驗證觸發與去重，勿動正式 seen 檔。
 - Yahoo chart API 的 `indicators.quote` 是 list（取 [0]）。
+- Yahoo 5m chart 偶發回傳缺 `close` 鍵的 quote dict（限流/空回應）→ 直接 `q["close"]` 會 KeyError 掛掉整輪 no_agent job：一律 `q.get("close") or []` 並退回 `meta.regularMarketPrice`；且 main 迴圈對每條件的 check_one 求值包 try/except（單檔資料源異常跳過該條件，不讓其他股票告警一起死）。實測踩坑：2026-12-02 09:00 整輪 condition-watch 因單檔異常報 error。
