@@ -217,6 +217,12 @@ with open(csvp, 'w', newline='', encoding='utf-8-sig') as f:
                     st.get(rec['key'], {}).get('date', '')])
 
 tot = len(rows)
+# Ed 12-03：下架重掛全量刊登頁快照入存檔目錄（報告只列2頁、其餘存這裡供後續參考）
+try:
+    import shutil
+    shutil.copyfile(D + 'watch_status.json', ARCH + 'watch_status-' + today + '.json')
+except Exception as e:
+    print('WARN watch快照', e)
 have_pdf = pdf_ok + pdf_skip
 print('COVERAGE 頁面快照 %s/%s（本期新渲染 %s、快取沿用 %s、失敗 %s）｜欄位明細 %s/%s｜PTT正文新增 %s' % (
     have_pdf, tot, pdf_ok, pdf_skip, pdf_fail, sum(1 for r in rows if r.get('det')), tot, n2))

@@ -30,7 +30,7 @@
 
 坑：
 - 車位口徑（Ed 12-01 新增）：報告第三節＝1km內銷售中車位（591＋信義雙源，依距離排序，欄位含車型/單價/距離）。591車位＝sale列表 BFF `kind=8`（列表無座標，SSR詳情頁 "latitude"/"longitude" 取座標，勿用BFF detail以免限流）；詳情頁URL與房屋同格式 /home/house/detail/2/<id>.html。信義車位＝Task3信義池 build_purpose=車位，須面積≤30且價≤2000萬前置濾除「含車位價住宅」混入。池3km（park_591_pool.jsonl 座標增量快取；park_sy_detail.jsonl 詳情快取），報告層濾1km；車位件一併進 diff/下架追蹤(watch kind=車)/存檔PDF/index.csv類別=車位。
-- 出租車位口徑（Ed 12-02 新增）：報告第四節＝1km內出租車位，必分三類【坡平｜機械｜平面但入口機械】（t1127lib.park_class：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械＋平面詞並現→平面但入口機械；倉儲→機械）。來源：591＝rent SSR `rent.591.com.tw/list?region=1&section=N&kind=8`（BFF rent 無車位；卡片缺價以詳情 `"price"` 補；詳情「車位類型」欄 ptype 併入分類文本；座標用詳情內嵌 pin 正則）＋信義＝Task3租賃池標題含車位/停車，詳情 houseno 頁 SSR JS 內嵌座標正則 `'12x.x'==''&&'25.x'` 與形態詞 ptxt。池3km park_591rent_pool.jsonl／park_syrent_detail.jsonl，報告濾1km。車租進 diff/下架追蹤(kind=車租)/存檔PDF/index.csv類別=車位出租；價格單位元/月（watch 格式條件：萬 限 '車' in key 且 '租' not in key）。
+- 出租車位口徑（Ed 12-02 新增）：報告第四節＝1km內出租車位，必分三類【坡平｜機械｜平面但入口機械】（t1127lib.park_class：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械＋平面詞並現→平面但入口機械；倉儲→機械）。來源：591＝rent SSR `rent.591.com.tw/list?region=1&section=N&kind=8`（BFF rent 無車位；卡片缺價以詳情 `"price"` 補；詳情「車位類型」欄 ptype 併入分類文本；座標用詳情內嵌 pin 正則）＋信義＝Task3租賃池標題含車位/停車，詳情 houseno 頁 SSR JS 內嵌座標正則 `'12x.x'==''&&'25.x'` 與形態詞 ptxt。池3km park_591rent_pool.jsonl／park_syrent_detail.jsonl，報告濾1km。車租進 diff/下架追蹤(kind=車租)/存檔PDF/index.csv類別=車位出租；價格單位元/月（watch 格式條件：萬 限 '車' in key 且 '租' not in key）。**Ed 12-02 補正：出售與出租車位一律排除純機械車位（坡道機械屬純機械排除；平面但入口機械＝車位本體平面，保留）**，过滤在报告/watch层（池不过滤、池档案不删）；SCOPE 已改 '1km_f2-4_suite_dist_nomech' 自动重设基线，机械件不会被误报下架。
 - 本機 WSL 原無中文字型 → headless PDF 中文全部空白（Ed 12-01 發現）。解法＝使用者層級安裝 Noto Sans TC（~/.local/share/fonts/，jsDelivr googlefonts/noto-cjk SubsetOTF/TC，免 sudo）；驗證方式＝pypdf 抽取應有正常 CJK 且無 \x00 洞。若 PDF 又出現中文空白，先 fc-list :lang=zh 檢查。
 - 本機 WSL 系統 DNS 掛掉 → t1127lib.dohpatch()（requests 走 DoH JSON）；測試 DNS 死活必用真實公域名，localhost 走 /etc/hosts 會誤判正常。
 - 列表坪數不可靠：銷售以詳情頁 hid_area 權狀坪收口；租金以詳情頁坪數。
@@ -56,3 +56,16 @@
 - 出租只列**套房**（獨立套房／分租套房），**雅房排除**；掛牌清單**依距離排序**（非租金）。Ed 11-28 定案，scope=1km_f2-4_suite_dist。
 - 591 銷售連結正典（Ed 11-28 指正）：https://sale.591.com.tw/home/house/detail/2/<id>.html（禁 buy.591.com.tw/<id>-house-all-sale.html）。
 - 下架偵測：BFF sale/detail 回 ware 空（address/area=None）＝掛牌已下架；fetch 快取 qztry=1 且 addr/qz 皆空即剔除，報告【與上期比較】單列。report1127a.py 已內建。
+
+## 報告分類口徑（Ed 12-03）
+- **下架重掛：正文列 1 頁＋附錄全清單**（Ed 12-03 最新指令，取代舊「列2頁」版）：每件下架有重掛正文只列 1 個「→ 現刊登」正常格式行（取掛牌代碼最大者＝現主刊登，補池內坪/單價/樓層，行末標「（下架過）」）；全部刊登頁面列於檔尾「附錄三 下架標的完整刊登清單」；全量資料另存 `archive/watch_status-<date>.json` 每日快照。
+- **已下架件必附快照**：下架未見重掛＋追蹤中舊件每行末標「｜快照=/mnt/d/h-data/1127a-archive/pdf/<鍵安全化>__<YYYYMMDD>.pdf」（取最新日期檔；safe=re.sub('[^0-9A-Za-z_-]','_',key)，無檔標「尚無（本期起補檔）」）。
+- **信義現價每期覆核**：`refresh_sinyi_price.py`（pipeline 於 fill_sale_shape 後、watch 前，timeout 900）——fetch_sinyi/fetch_park_sinyi 詳情快取只补不刷新致價格凍結（事故：5152MB 池 2480 萬、實際 2450 萬）。對 sale_sinyi＋park_sinyi 全 code curl 詳情頁，現價 token＝JSON `"price":24500000`（元）或文字「總價2450萬」；有變更新總價萬＋重算單價＋標價格覆核日；404/已售出→移出池（watch 自然走下架偵測）；429/短頁(<50KB)→retry 保留現值絕不當下架；每 50 件增量落盤。
+- **多套房收租型（四-A節）**：銷售公寓中「標題/描述套房≥3 間」或「衛浴≥3」者從第一、二節抽出，另列「四-A、公寓銷售—多套房收租型」，行內標套房/格局（例：套房4間・衛浴4、格局6房6衛）。判別欄位：591＝BFF sale/detail `ware.room`（房/套房數）＋`ware.toilet`（衛浴數）＋標題描述「X套房」regex（`fill_sale_shape.py` 增量緩存 `sale_shape.jsonl`，pipeline 於 fill_rent_floor 後跑，2.6s/件、429 退避 240s）；信義＝池內「格局」欄 regex `(\d+)衛`。591 件格局同步入 index.csv 格局欄（X房X衛）。split 僅在顯示層，sale591/saleSY 原陣列與 ITEMS、watch key 不動。
+- 驗證（12-03）：第一節 61→55＋四-A 12 件（591 6＋信義 6；例 合江街55巷 套房4間・衛浴4、龍江路223巷 6房6衛、信義龍江路 8房1廳8衛）；重掛 77 件有>2頁標註、快照 153KB 在 ARCH（單件最多 22 頁全留）；diff 0 無基線擾動。
+
+## 車位第三來源（Ed 12-02 選「1＋3」）
+- 來源1＝**停車市場 ohmi.com.tw**（Shopify 站，全站約992品/車位580，出租多）。bot 牆：products.json、product.js、/search 頁結果、predictive suggest 全封（429/417），**只放 sitemap／collection 頁／瀏覽器詳情**。正解＝`fetch_park_ohmi.py`：curl 抓 `sitemap_products_1.xml?from=1&to=99999999`（全站ID＋image:title）→ 標題含「車位」初篩 → Playwright 開 collection 頁過牆後 **page 內 fetch('/products/<id>') 同源抓詳情**（每筆 sleep 350ms）→ 欄位在 **og:description 站方結構化表單**（`出租人…停車場位置 台北市X區NN街…車位種類 平面式…`）：地址=停車場位置、形態=車位種類、售租=出租人/租金詞 vs 所有權人/出售詞。**theme 層 `"price"` 直接是「元」**（非分；>3000萬才視為分補正）。定位走 geo()（街級常落 Nominatim）。輸出 park_ohmi.json（售）＋park_ohmi_rent.json（租）池3km；報告第八~十節／第四節併入；純機械同規則報告層排除。
+- 來源3＝**PTT home-sale**（`fetch_park_ptt_rent.py`）：PTT **無 home-rent 板**（404），租車位文在 **home-sale 板**（[租/台北/…]或[問]）。首頁 index.html 對非PCU IP 只回1篇（快取異常），**自 index1.html 起掃 20 頁**；標題含「車位」→ 內文解析地址/月租/形態 → 門牌庫定位 → park_ptt_rent.json 池3km。近期240篇可能零車位文（車位文稀疏，正常）；另外各區板（中山/大同…）交易公告文的**推文**有車位出租（地址＋$月租），屬後續擴點。
+- 接入點：pipeline fetch 清單、report（ohmi車/ohmi車租/PTT車租 三個 src＋第十節 park_block＋parkR_all）、watch（三個新 key 前綴＋純機械排除）、archive 免改（PTT url 自動進正文檔、快照走通用渲染、index 類別 車位/車位出租）。
+- 驗證（12-02）：report 跑通 `ohmi車 0｜車租(排純機械) 17`、watch registry 3427；ohmi 15件樣本 3 筆進池（月租/分類/地址/距離齊全，例：大同萬全街坡平6000元 2448m）。

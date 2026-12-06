@@ -171,7 +171,7 @@
     "patch_count": 81,
     "patch_generation": 81,
     "pinned": false,
-    "state": "active",
+    "state": "stale",
     "use_count": 66,
     "view_count": 44
   },
@@ -187,7 +187,7 @@
     "patch_count": 157,
     "patch_generation": 157,
     "pinned": false,
-    "state": "active",
+    "state": "stale",
     "use_count": 127,
     "view_count": 127
   },
@@ -203,7 +203,7 @@
     "patch_count": 22,
     "patch_generation": 22,
     "pinned": false,
-    "state": "active",
+    "state": "stale",
     "use_count": 11,
     "view_count": 11
   },
