@@ -81,7 +81,16 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 車位不是 category，是 kind=8：BFF `web/sale/list` 傳 `{'type':2,'kind':8,'regionid':1,'section':N,'firstRow':off,'shType':'list'}`（Referer sale.591.com.tw；列表欄位同房屋：price=總價萬、area=坪、carttype/cartmodel=坡道/塔式/平面＋車型）。詳情頁與房屋同路徑 `sale.591.com.tw/home/house/detail/2/<id>.html`；座標用 SSR 詳情頁 regex `"latitude":`/`"longitude":`（免 BFF detail 限流）。信義車位＝Task3 信義池 `build_purpose=='車位'` 但混入「含車位價住宅」，須面積≤30且價≤2000萬前置濾除，再抓 buy/house/<code> 詳情確認。
 
 ### 591／信義 出租車位（12-02 驗證）
-出租車位 BFF rent/list 無資料，正源＝rent SSR 列表 `rent.591.com.tw/list?region=1&section=N&kind=8&page=P`（分頁卡片 split `<div class="item" data-id="`；卡片常缺價→詳情頁 `rent.591.com.tw/<id>` JS `"price":(\d+)` 補；詳情「車位類型」欄（機械層/平面…）regex `車位類型[^一-龥]{0,8}([一-龥]{2,12})` 是形態最可靠訊號；座標＝詳情頁 unicode-escape 後 `"地址","2x.xxxx","12x.xxxx"` 三連組正則）。信義租賃池無 build_purpose=車位 結構欄，靠標題含『車位/停車』篩選，詳情 `www.sinyi.com.tw/rent/houseno/<code>` 無 __NEXT_DATA__——座標埋在 SSR JS：`'(12x\.\d+)'\s*==\s*''[^']*'(2x\.\d+)'`，形態詞（坡道機械/坡道平面/機械/塔/平面/坡道）直接在 HTML 文字中找。車位形態三類判定（坡平｜機械｜平面但入口機械）文字優先序：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械詞＋平面詞並現→平面但入口機械；倉儲式→機械；單機械→機械；單平面/坡道→坡平；餘未標。
+出租車位 BFF rent/list 無資料，正源＝rent SSR 列表 `rent.591.com.tw/list?region=1&section=N&kind=8&page=P`（分頁卡片 split `<div class="item" data-id="`；卡片常缺價→詳情頁 `rent.591.com.tw/<id>` JS `"price":(\d+)` 補；詳情「車位類型」欄（機械層/平面…）regex `車位類型[^一-龥]{0,8}([一-龥]{2,12})` 是形態最可靠訊號；座標＝詳情頁 unicode-escape 後 `"地址","2x.xxxx","12x.xxxx"` 三連組正則）。信義租賃池無 build_purpose=車位 結構欄，靠標題含『車位/停車』篩選，詳情 `www.sinyi.com.tw/rent/houseno/<code>` 無 __NEXT_DATA__——座標埋在 SSR JS：`'(12x\.\d+)'\s*==\s*''[^']*'(2x\.\d+)'`，形態詞（坡道機械/坡道平面/機械/塔/平面/坡道）直接在 HTML 文字中找。車位形態三類判定（坡平｜機械｜平面但入口機械）文字優先序：坡道機械/坡機→機械；坡道平面/坡平→坡平；機械詞＋平面詞並現→平面但入口機械；倉儲式→機械；單機械→機械；單平面/坡道→坡平；餘未標。Ed 12-02 口徑：出售與出租車位報告一律排除純機械車位（坡道機械屬之；「平面但入口機械」車位本體平面保留），排除在報告/追蹤層做、池不過濾不刪。
+
+### 車位其他來源評估（擴源調查正典結果，接線前照抄免重測）
+- **停車市場 ohmi.com.tw**（車位專門平台，Shopify，出租＋出售都有、形態詞在標題）：`/collections/<handle>` 與 `products.json` 回 429（bot 牆），但 **`/search?q=<市><區>` HTML 回 200、每頁 ~44 products**。Shopify 搜尋是逐字詞組比對商品標題（標題＝地段名）——query 摻「車位」兩字必回 0，必須用「台北市中山區」純地段詞組；混 Times/全時連鎖商用停車場，按關鍵字剔除；詳情頁僅地址無座標 → 定位走 DoorDB。
+- **永慶車位列表**：`buy.yungching.com.tw/list/<市>_車位`（建物類型直接寫在路徑，中文 URL-encode）用**永慶房屋腳本同款 Googlebot UA** 即 200，物件卡帶「坡道平面/坡道機械」結構化文字；`rent.yungching.com.tw` 連 bot UA 都回 202 空 body（租賃側另有 challenge）→ 永慶出租端要真實瀏覽器分頁。
+- **台灣幸福租 rent.twhg.com.tw**：房屋類型確有「車位」（meta keywords 含租車位），但站體是 SPA——任何列表路徑猜測都 fallback 回同一 369KB 首頁空壳、表單控件不在主 DOM，API 未逆出（成本最高，列備選）。
+- **PTT**：全站搜尋 RSS `/search/RSS.xml?q=` 回 404；找板上手動挂牌（含車位月租文）走版面 RSS `bbs/<版>/index.RSS.xml` 全掃＋標題篩。
+- 樂屋 rakuya.com.tw：requests 403、headless 瀏覽器卡「Just a moment」——一律走本技能 Crawlee escape hatch。
+- 測站前先驗域名：thegroup.com.tw、ehouse.tw、buy.newhouse.com.tw 皆 NXDOMAIN（憑記憶打域名必錯，見 Pitfalls）。
+- **curl `--doh-url 1.1.1.1` 連續請求會被 DoH 限流（429＋body `local_rate_limited`）**：批量抓取用 requests＋t1127lib `dohpatch()`，curl 只用於單次探測。
 
 ### Fallback：瀏覽器 SPA（BFF API 不可用時；verified 2026-10-28, 高雄市 38 區）
 - sale.591.com.tw is a SPA; URL params that WORK: `regionid` (17=高雄), `section=<區id>` (全 591 共用 id 系：台南 206-242、高雄 243-282；重建法見 references/591-rent-scan.md『Section-id 全城市映射』), `price=<min>_<max>` (萬, e.g. 0_500, 500_1000, 1000_1500, 1500_2000, 2000_3000), `firstRow=30` (REQUIRED for page>1 to differ — without it every page shows page 1), `page=N`. Sort params do nothing; no price-sort UI.
@@ -313,3 +322,16 @@ Two parts per 房屋 row:
 2. **5km招租量** (供給端): rent_scrape.py scrapes rent.591.com.tw district list pages (2,831 KS active listings → rent_pool.json) → geocode every unique 路段 (rent_geo_b.py Photon+bbox, ~20min for 1318 roads) → haversine ≤5km count split 整層/套房/雅房 (lay/txt keywords). Plus **區租賃成交近12月** (需求端) from rent pkl. Report both; 「5km內無在售租盤」 is a valid finding (大樹/阿蓮) = rental market absent; 供給高+成交低 (梓官 126/44) = oversupply warning. Land rows get supply+heat only (no rent refs).
 Caveats to state: 租賃實價坪數=登記面積, 月租總額比每坪可靠; 招租量=在售供給、成交=需求; distance straight-line. Full 591-rent + MOI rent endpoints recipe — also the recipe for ad-hoc 租屋 requests (card-pool 車位 determination, `距{站名}{N}公尺` landmark-proximity selection, tiered A/B/C delivery): `references/591-rent-scan.md`。
 **租賃門牌級定位池正典（距離圈類需求，如「附近2km同型5筆參考租金」）**＝`~/.hermes/cache/geo_pool/ks_rent.pkl`，由官方 plvr DownloadSeason 季檔（免登入、僅近3年、字母每feed不同）經 `~/Task3/scripts/tsmc5/rent_ks_lvr2.py` 重建——舊 `/mnt/d/h-data/lvr-cache` 字母csv 與 `lvr_rent_ks.pkl`（路段級欄位）不可用於距離圈；細節與靜默零池坑見 `references/moi-real-price-open-data.md`『租賃全量』段。
+
+## 車位第三來源：停车市场 ohmi＋PTT home-sale（Ed 12-02 選「1+3」）
+- **ohmi.com.tw**（Shopify，車位約580/全站992品，出租多）bot 牆正解：products.json、product.js、/search 頁結果、predictive suggest 全封（429／417 `Unsupported buyer locale`）；**只放 sitemap／collection 頁／瀏覽器詳情**。鏈＝curl `sitemap_products_1.xml?from=1&to=99999999`（全站 ID＋image:title）→標題含「車位」初篩→Playwright 開 collection 頁過牆後**在 page 內 fetch('/products/<id>') 同源抓詳情 HTML**（sleep 350ms/筆）→欄位在 **og:description 站方結構化表單**（`出租人…停车场位置 台北市X區NN街…車位種類 平面式…`）：地址=停車場位置、形態=車位種類、租=出租人/租金詞 vs 售=所有權人/出售詞。**theme 層 `"price":` 直接是「元」**（非分；>3000萬才視為分補正）；月租 1000~30000、售價 ≥30萬。地址常僅街級（Nominatim ±150m，1km 報告層留意邊界件）。腳本 `~/Task1127A/scripts/fetch_park_ohmi.py` → park_ohmi.json（售）/park_ohmi_rent.json（租）池3km。
+- **PTT**：**無 home-rent 板**（404），租車位文在 **home-sale 板**（[租/台北/…]、[問]）；`index.html` 對非 PCU IP 只回 1 篇（快取異常），**自 index1.html 起掃 20 頁**；標題含「車位」→內文解析地址/月租/形態→門牌庫定位→park_ptt_rent.json 池3km。車位文稀疏（近 400 篇可能 0 筆＝正常，勿當 bug 亂放寬篩選）；**各區板（中山/大同…）交易公告文的推文**有地址＋$月租車位出租（`site:ptt.cc <區> 車位 出租` 可挖）＝推文 Mining 擴點。`fetch_park_ptt_rent.py`。
+- 新來源接入四點＝pipeline fetch 清單、report（新 src＋park_block 節＋parkR_all 併入）、watch（新 key 前綴＋純機械排除同規則）、archive 免改（PTT url 自動進正文檔）。新池檔 report 用 `ld()` 缺檔回 [] 天然容錯，可先接鏈再等抓池。
+
+## 1127A 報告分類口徑（Ed 12-03）
+- 下架重掛（Ed 12-03 定稿）：正文每件只列 1 行「→ 現刊登」正常格式（取掛牌代碼最大者＝現主刊登，從池 join 补坪/單價/樓層，行末標「（下架過）」）；全部刊登頁面列檔尾「附錄三 下架標的完整刊登清單」；全量另存 ARCH `watch_status-<date>.json` 每日快照。
+- 已下架件（未見重掛＋追蹤中）每行末必附快照完整路徑：glob ARCH `pdf/<safe>__*.pdf` 取最新日期檔（safe=re.sub('[^0-9A-Za-z_-]','_',key)），無檔標尚無。
+- **來源池詳情快取只补不刷新＝價格凍結**（事故：信義 5152MB 池 2480、實際 2450）。每期覆核正解＝`refresh_sinyi_price.py`：全 code curl 詳情，現價 token＝`"price":24500000`（元）或「總價2450萬」；404/已售出→移出池（watch 自然接住）；429/短頁(<50KB)→retry 保留現值絕不當下架；每 50 件增量落盤防 timeout。其他來源同理：凡池欄位來自可復用快取者，都要配覆核腳本進 pipeline。
+- 銷售公寓「套房≥3 間 或 衛浴≥3」→ 從銷售章抽出另列獨立節。判別欄位：591＝BFF sale/detail `ware.room`（房/套房數）＋`ware.toilet`（衛浴數）＋標題/描述「X套房」regex；信義＝池「格局」欄 regex `(\d+)衛`。增量緩存 `fill_sale_shape.py`→`sale_shape.jsonl`（≤1.2km、2.6s/件、連續 3 次 429 休息 240s、增量跳已完成 id；實測 204 件成功 186、失敗者下期自動補）。
+- **章節拆分類需求只在顯示層 split，原資料陣列、ITEMS、watch key 一律不動**（動了＝watch 全池誤報下架＋archive 類別漂移）；拆完自驗「各節件數相加＝拆分前總數」＋diff 0。
+- 591 池無格局欄：回填後同步寫入 index.csv 格局欄「X房X衛」供存檔層篩選；信義池格局欄自帶（8房1廳8衛 之類）直接 regex。

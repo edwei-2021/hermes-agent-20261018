@@ -5,12 +5,16 @@ GRP=telegram:-1004465846558
 cd ~/Task1127A/scripts || exit 1
 mkdir -p ~/Task1127A/data
 ~/.hermes/scripts/runlog.sh 1127A start "定期掃描" 2>/dev/null
-for s in fetch_591_sale fetch_591_rent fetch_sinyi fetch_yungcing_sale fetch_ptt_sale fetch_lvr_rent fetch_park_591 fetch_park_sinyi fetch_park_591_rent fetch_park_sinyi_rent; do
+for s in fetch_591_sale fetch_591_rent fetch_sinyi fetch_yungcing_sale fetch_ptt_sale fetch_lvr_rent fetch_park_591 fetch_park_sinyi fetch_park_591_rent fetch_park_sinyi_rent fetch_park_ohmi fetch_park_ptt_rent; do
   echo "=== $s $(date '+%m-%d %H:%M:%S')"
   timeout 5400 "$PY" "$s.py" 2>&1 | tail -n 2 || echo "$s FAILED(續用舊檔)"
 done
 echo "=== fill_rent_floor $(date '+%m-%d %H:%M:%S')"
 timeout 3000 "$PY" fill_rent_floor.py 2>&1 | tail -n 1 || echo "fill_rent_floor FAILED(續用舊檔)"
+echo "=== fill_sale_shape $(date '+%m-%d %H:%M:%S')"
+timeout 1500 "$PY" fill_sale_shape.py 2>&1 | tail -n 1 || echo "fill_sale_shape FAILED(續用舊檔)"
+echo "=== refresh_sinyi_price $(date '+%m-%d %H:%M:%S')"
+timeout 900 "$PY" refresh_sinyi_price.py 2>&1 | tail -n 2 || echo "refresh_sinyi_price FAILED(續用舊價)"
 echo "=== watch_1127a $(date '+%m-%d %H:%M:%S')"
 timeout 2400 "$PY" watch_1127a.py 2>&1 | tail -n 2 || echo "watch_1127a FAILED(續用舊檔)"
 OUT=$("$PY" report1127a.py 2>&1)
@@ -18,7 +22,7 @@ echo "$OUT"
 FN=$(echo "$OUT" | grep '^MEDIA:' | cut -d: -f2-)
 SUM=$(echo "$OUT" | grep -v '^MEDIA:' | grep -v '^REPORT')
 if [ -n "$FN" ] && [ -f "$FN" ]; then
-  hermes send -t "$GRP" "$(printf '任務1127A 定期掃描完成（合江街55巷31號1公里｜公寓≥15坪・2-4樓銷售＋≤10坪套房出租・僅套房依距離排序＋銷售中車位＋出租車位・坡平/機械/平面但入口機械三類）\n%s\n完整清單附檔\nMEDIA:%s' "$SUM" "$FN")" -q
+  hermes send -t "$GRP" "$(printf '任務1127A 定期掃描完成（合江街55巷31號1公里｜公寓≥15坪・2-4樓銷售＋≤10坪套房出租・僅套房依距離排序＋銷售中車位＋出租車位・坡平/平面但入口機械、已排除純機械車位）\n%s\n完整清單附檔\nMEDIA:%s' "$SUM" "$FN")" -q
 fi
 # KML 地圖兩檔（銷售／出租分開，每筆含每坪單價＋排行）
 KMLOUT=$("$PY" kml1127a.py 2>&1)

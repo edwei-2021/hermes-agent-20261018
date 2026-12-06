@@ -6,7 +6,7 @@
 # 產出 data/watch_status.json 供 report1127a 出【下架與重掛追蹤】節。
 import os, re, json, time, glob, sys
 sys.path.insert(0, os.path.expanduser('~/Task1127A/scripts'))
-from t1127lib import D, dohpatch, http_get
+from t1127lib import D, dohpatch, http_get, park_class
 
 TODAY = time.strftime('%Y-%m-%d')
 WLF = D + 'watchlist.jsonl'
@@ -130,22 +130,49 @@ for r in ld('sale_ptt.json') + ld('sale_ptt_supp.json'):
     cur[k] = {'src': 'PTT售', 'id': k.split(':', 1)[1], 'kind': '售', 'url': r.get('url', ''),
               'addr': r.get('地址') or '', 'price': r.get('總價萬'), 'p': phys(r.get('地址'), area_of(r), r.get('樓層'))}
 for r in ld('park_591.json'):
+    if park_class(str(r.get('標題') or '') + ' ' + str(r.get('車型') or '')) == '機械':
+        continue  # Ed 12-02：純機械車位排除
     k = '591車:' + str(r['id'])
     cur[k] = {'src': '591車', 'id': str(r['id']), 'kind': '車', 'url': url591sale(r['id']),
               'addr': r.get('地址') or '', 'price': r.get('總價萬'), 'p': phys(r.get('地址'), r.get('坪'), '')}
 for r in ld('park_sinyi.json'):
+    if park_class(str(r.get('標題') or '') + ' ' + str(r.get('車型') or '')) == '機械':
+        continue
     k = '信義車:' + str(r['code'])
     cur[k] = {'src': '信義車', 'id': str(r['code']), 'kind': '車',
               'url': 'https://www.sinyi.com.tw/buy/house/%s' % r['code'],
               'addr': r.get('地址') or '', 'price': r.get('總價萬'), 'p': phys(r.get('地址'), r.get('坪'), '')}
 for r in ld('park_591_rent.json'):
+    if r.get('分類') == '機械':
+        continue  # Ed 12-02：純機械車位排除
     k = '591車租:' + str(r['id'])
     cur[k] = {'src': '591車租', 'id': str(r['id']), 'kind': '車租', 'url': f"https://rent.591.com.tw/{r['id']}",
               'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
 for r in ld('park_sinyi_rent.json'):
+    if r.get('分類') == '機械':
+        continue
     k = '信義車租:' + str(r['code'])
     cur[k] = {'src': '信義車租', 'id': str(r['code']), 'kind': '車租',
               'url': 'https://www.sinyi.com.tw/rent/houseno/%s' % r['code'],
+              'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
+# Ed 12-02 三來源1+3：ohmi＋PTT 車位（純機械同規則排除）
+for r in ld('park_ohmi.json'):
+    if r.get('分類') == '機械':
+        continue
+    k = 'ohmi車:' + str(r['id'])
+    cur[k] = {'src': 'ohmi車', 'id': str(r['id']), 'kind': '車', 'url': r.get('url', ''),
+              'addr': r.get('地址') or '', 'price': r.get('總價萬'), 'p': phys(r.get('地址'), r.get('坪'), '')}
+for r in ld('park_ohmi_rent.json'):
+    if r.get('分類') == '機械':
+        continue
+    k = 'ohmi車租:' + str(r['id'])
+    cur[k] = {'src': 'ohmi車租', 'id': str(r['id']), 'kind': '車租', 'url': r.get('url', ''),
+              'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
+for r in ld('park_ptt_rent.json'):
+    if r.get('分類') == '機械':
+        continue
+    k = 'PTT車租:' + re.sub(r'\W', '', str(r.get('url')))[-24:]
+    cur[k] = {'src': 'PTT車租', 'id': k.split(':', 1)[1], 'kind': '車租', 'url': r.get('url', ''),
               'addr': r.get('地址') or '', 'price': r.get('月租'), 'p': phys(r.get('地址'), r.get('坪'), '')}
 for r in ld('rent_591.json') + ld('rent_591_nopin.json'):
     k = '591租:' + str(r['id'])

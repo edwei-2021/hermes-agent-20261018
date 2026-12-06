@@ -1,17 +1,17 @@
 {
-  "updated_at": "2026-12-02T11:29:46.023916",
+  "updated_at": "2026-12-06T12:55:46.525584",
   "platforms": {
     "telegram": [
-      {
-        "id": "6492216968",
-        "name": "Ed Wei",
-        "type": "dm",
-        "thread_id": null
-      },
       {
         "id": "-1004465846558",
         "name": "購買物品及房地產諮詢",
         "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "6492216968",
+        "name": "Ed Wei",
+        "type": "dm",
         "thread_id": null
       },
       {
