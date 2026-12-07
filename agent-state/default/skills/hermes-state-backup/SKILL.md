@@ -36,6 +36,7 @@ metadata:
   用 `git restore --source=… --staged --worktree`；回滾後先停 sync cron＋live 端
   `rsync --delete`，否則下次同步把回滾抵銷。每週提醒附未合併 PR 清單。
 - 排程：cron `hermes-home-sync`（87c94ccd04a8，週一 03:30 no_agent），有 push 才報 TG Home。
+- **歸屬（12-06 sysops 拆分後）**：home-sync、狀態快照、D 碟備份提醒、1206B 等系統層排程正典在 `~/.hermes/profiles/sysops`（cron jobs.json＋`scripts/`）；default 同名腳本已凍結勿改。衛星 cron 於 gateway 重啟後才受服務，交付以 prompt 內 `hermes send`（default 憑證）投 TG Home。
 - 工作 clone：`~/hermes-agent-20261018`（scratch 會被清，勿放 scratch）。
 - **工作區文件会被 sync 抹掉**：sync 收尾 `checkout main + reset --hard origin/main`，
   大量刪除守衛中止時也 `git checkout -- agent-state`——未 commit 的 RESTORE/ROLLBACK

@@ -153,7 +153,11 @@ category: productivity
 - 信義租房列表頁是 SPA（SSR 無 /rent/house/ 連結）→ 信義租賃走 Task3 XML 全市池；housedb 信義種子只加 buy `{page}` 路徑分頁。
 - `parsers/s591.py::_enrich_union` 租屋/車位補欄全部「缺才補」：租屋類型只認掛牌編號 R/Q **之後** 的 hero 徽章（詳情表格「租屋類型」常誤填，原值留 `rent_kind_table`；編號前的導覽選單自帶整層住家/獨立套房…目錄詞，禁全文搜；錨點正規式 `\b` 在中文後不成立，用 `(?<![0-9A-Za-z])[RQ]\d{7,9}`）；車位頁無地圖 iframe，座標唯一來源＝SSR 內嵌 `"latitude":` 或站點三元組 `"站名","25.x","121.x"`。
 - 展開坑（成本高）：`expand_seeds` 在 fetch 迴圈**之前**跑、**不吃 `--max-minutes`**——新加種子後首輪光展開列表頁就可能數小時。外層 timeout 必須是「展開＋max-minutes 總和」以上的硬上限；首輪展開期間絕不 kill：被打斷的種子展開進度不落佇列，下輪整顆種子從頭展開，耗時直接作廢。
+- **提速走多工作程併行，不是縮延遲**（Ed 12-06 夜修：目標改 ≥800頁/時且**寧慢勿撞**；單程 3–6s 只有 400）：`pick_next(claim=True)` 條件 UPDATE 搶佔＋認領立即 commit（SPA 渲染 5–7s 持 WAL 寫鎖會把所有程鎖死 busy timeout）；鎖檔以 `HOUSEDB_WORKER` 分流；認領回傳把原 status 覆寫回 dict（否則 gone 二次確認誤判）；遺留 leased 60 分自動回收。PR#16 main=9b49e74；5 程延遲 1,2 實測 ≈1,180 頁/時、失敗 0。
+- **延遲下限（教訓 12-06）**：delay 0.5,1.5 會觸發 591 自我冷卻（crawl 宣布 ~2h 禁打，實測 20:40→02:27 才准續跑）；安全檔=WORKERS=4、delay 1,2（≈1,000+/h）。冷卻未結束前絕不硬起跑。關機夜續跑：`~/.hermes/scripts/housedb_resume_0230.sh`（nohup 分離式，可掛一次性 cron 開機補跑）；回填期間老規 1127A kick cron 要 pause 免雙撞 591。
+- `pgrep -f`/`pkill -f` 樣串會比中自己的 shell cmdline（命令內容含同字串）→ self-kill；用 `[p]ython3` 中括號擋或直接 kill pid。
 - 停程序坑：`pkill -f <腳本名>` 會連自終端指令（指令行含同字串）一起打死——先 pgrep 定位 python PID 再 `kill -INT`（SIGINT 走 finally 釋放 CrawlLock；SIGTERM 留下鎖檔要等 LOCK_STALE_HOURS=3h 下輪才進得去，且 crawl_run 殘留 running 需手動改 aborted）。foreground nohup 被 gateway 擋 → 常駐迴圈直接以 terminal background=true＋persist_on_release=true 跑腳本。
 - 回填腳本正典：`~/.hermes/scripts/housedb_union_backfill.sh`（delay 3,6 照 cron；核心四區 priority=9 先入庫；日誌 /mnt/d/h-data/housedb/backfill-union.log，收尾 BACKFILL_UNION_DONE；與 03:00 每日 cron 靠 CrawlLock 互斥，回填期間 cron 輪次印 locked 屬正常、不必停 cron）。
+- 「工作排程 0:30 前結束」用時間窗守門實作，不靠人記：cron 00:25 no_agent 跑 `~/.hermes/scripts/housedb_guard_1206b.sh`——pgrep 定位回填工程序（`[b]` 中括號樣式防自比中）、TERM 讓 worker 的 finally 正常釋放鎖與 leased、佇列已 checkpoint 隔天續跑零損失；工作程有界運算（展開 30–90 分）收工自然退出，長爬由外層 timeout 兜底。
 - 591 出售可點連結正解（報告/TXT/KML/housedb 輸出全適用）＝`https://sale.591.com.tw/home/house/detail/2/<id>.html`；`/list/<id>` 打不開、禁用於交付。
 

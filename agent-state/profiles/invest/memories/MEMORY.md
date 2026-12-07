@@ -4,10 +4,10 @@ WSL 預設 DNS（Windows host resolver 172.22.160.1）會間歇失效造成全�
 §
 Yahoo 台股即時盤延遲 15-20 分（授權延遲）。真即時用證交所 MIS JSON：mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2379.tw&json=1&delay=0，需 Referer: mis.twse.com.tw/stock/fibest.jsp；欄位 y 昨收/o開/h/l z 最新/v＝千股(非張！3136→313.6萬股)/b,a 買賣一/t 時間。realtek_track.py 已改用此源＋推播閘門(價動≥0.8%或狀態變或新聞才推，9分心跳)。
 §
-個股法人日報最快來源＝Yahoo股市 institutional-trading 頁，且它是伺服器端渲染——curl 抓 HTML 即可解析（免瀏覽器、免 JS）：按 <li class="List(n)"> 切列取 span 序列[名稱,買進,賣出,淨額,連N買(累計)]，剝 tag 後 regex 資料時間。condition_watch.py 已內建 yahoo_inst()＋check 型別 foreign_net_today/tuit_net_today/dealer_net_today/inst_net_today（單位張、可負、資料日期≠今日回 None，op 含 <=），上市上櫃通用，實測 ~15 點前已到數。官方 T86/MI_0045/webquery 端點 404 或 DNS 掛；blave/nstock/tradingnote 快取常滯後 2-6 天。
+個股法人日報最快源＝Yahoo institutional-trading 頁（伺服器端渲染，curl HTML 可解析）；condition_watch.py 內建 yahoo_inst()＋check 型別 foreign/tuit/dealer/inst_net_today（單位張、可負、資料日≠今日回 None）。實測 ~15 點前到數；官方 T86/MI_0045 端點 404/DNS 掛，blave/nstock 快取滯後2-6天。
 §
-瑞昱11/30收盤撮合檢核定案：買盤必屬法人（散戶毛額買上限<撮合量），MSCI被動賣假設不成立；外資連買vs投信連賣拉鋸。
+台股收盤競價13:25-13:30單價撮合：僅揭露模擬價＋模擬5檔(～15秒)，13:30後不留逐筆不揭露買賣方；法人日報＝全日淨額→撮合參與者不可得（11/30瑞昱3,616張案：買盤必屬法人、MSCI被動賣不成立）。競價量估算＝MIS全日(v千股,13:30值)－Yahoo盤中5m加總（Yahoo 13:30棒量=0）。
 §
-台股收盤競價13:25-13:30僅揭露模擬成交價+模擬5檔價量(約15秒一次)，13:30撮合後不留逐筆、不揭露買賣方；法人日報為全日淨額無時段資訊→撮合參與者身分公開資料不可得。使用者曾以此挑戰『被吸收』結論，回覆需機制+算術收斂並標明資訊邊界。
+1201A 回測資料庫：data/market_data.db（SQLite），說明 data/README_1201A.md，腳本 scripts/market_db.py。Cron：1201A-db-tw 14:10＋1201A-db-us 09:10 週一至五（script-only，local）。邊界：Yahoo 1m 僅回看~8天；台指期貨免費源無歷史/分鐘級，fut_daily 自2026-11-30累計；櫃買指數用 006208.TW 代理。法人數據不在庫(存 macro/inst_*.json)。
 §
-1201A 回測資料庫：data/market_data.db（SQLite，含 ghbt_* 表），腳本 scripts/market_db.py，說明 data/README_1201A.md。ghbt_*＝GitHub edwei-2021/taiwan-equity-backtest-data 快照併入(merge_ghbt.py 冪等，.zst 留 data/ghbt_snapshot/)：長史日線/量能/除息/掛牌退市/EPS 用 ghbt_（2004→未調整含退市，截止11/27，之後用 bars；Yahoo 量偏低、6442 Yahoo價已後復權×0.9856）。法人數據不在庫(存 macro/inst_*.json)。Cron：1201A-db-tw 14:10＋1201A-db-us 09:10 週一至五（no_agent script-only，deliver local）。邊界：Yahoo 1m 僅回看~8天故逐日累計；台指期貨免費源（TAIFEX OpenAPI 免金鑰但零參數、舊HTML端點忽略date參數會污染資料）無歷史/分鐘級，fut_daily 自 2026-11-30 累計；櫃買指數用 006208.TW 代理。
+1206A 加密貨幣（12/06起長跑，說停才停）：scripts/crypto_report.py＋cron 66ccdc42e9b1(*/5,no_agent,origin)。閘門：距上次推播基準|Δ|≥0.5%→立即推（註明基準價）且基準重設；未觸發靜音，連續4次≈20分心跳但基準不重設（累計偏離續測，狀態 macro/crypto_push_state.json）。截止 macro/crypto_until.txt＝2030。動能讀 crypto_hist.json 時間戳視窗；MA源 Binance klines；全同向才給方向。

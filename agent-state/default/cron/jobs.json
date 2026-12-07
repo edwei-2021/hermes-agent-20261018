@@ -67,123 +67,6 @@
       "failure_deliver": "telegram:6492216968"
     },
     {
-      "id": "b83ede961078",
-      "name": "line-watchdog-telegram",
-      "prompt": "(script-only watchdog)",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "line_health_check.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "interval",
-        "minutes": 30,
-        "display": "every 30m"
-      },
-      "schedule_display": "every 30m",
-      "repeat": {
-        "times": null,
-        "completed": 1131
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-10-28T13:47:19.246642+08:00",
-      "next_run_at": "2026-12-06T13:20:35.385519+08:00",
-      "last_run_at": "2026-12-06T12:50:35.385519+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:6492216968",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "6492216968",
-        "chat_name": "Ed Wei",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "last_dispatch": {
-        "scheduled_at": "2026-12-06T12:49:52.489090+08:00",
-        "dispatched_at": "2026-12-06T12:50:28.895063+08:00",
-        "lateness_seconds": 36.4,
-        "kind": "on_time"
-      },
-      "fire_claim": null
-    },
-    {
-      "id": "9f2abc16bf7d",
-      "name": "strata-usage-attribution",
-      "prompt": "(script-only GPU attribution logger)",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "strata_usage_watch.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "interval",
-        "minutes": 5,
-        "display": "every 5m"
-      },
-      "schedule_display": "every 5m",
-      "repeat": {
-        "times": null,
-        "completed": 5523
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-10-30T09:00:48.478510+08:00",
-      "next_run_at": "2026-12-06T13:01:39.405949+08:00",
-      "last_run_at": "2026-12-06T12:56:39.405949+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": {
-        "at": "2026-11-26T01:26:04.855545+08:00",
-        "detail": "Restart-safe cron worker exited with status -15 after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.; worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
-      },
-      "failure_streak": 0,
-      "deliver": "telegram:6492216968",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "6492216968",
-        "chat_name": "Ed Wei",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "last_dispatch": {
-        "scheduled_at": "2026-12-06T12:55:34.379400+08:00",
-        "dispatched_at": "2026-12-06T12:56:35.174377+08:00",
-        "lateness_seconds": 60.8,
-        "kind": "on_time"
-      },
-      "fire_claim": null
-    },
-    {
       "id": "79abde9af435",
       "name": "ur-lvr-pool-fresh-watch",
       "prompt": "資料池新鮮度檢查（no_agent 看門狗，指令無作用，stdout 由腳本決定）",
@@ -263,15 +146,15 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2165
+        "completed": 2283
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-21T16:09:47.020221+08:00",
-      "next_run_at": "2026-12-06T13:02:40.723995+08:00",
-      "last_run_at": "2026-12-06T12:57:40.723995+08:00",
+      "next_run_at": "2026-12-07T08:24:22.370850+08:00",
+      "last_run_at": "2026-12-07T00:05:16.039529+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -294,9 +177,9 @@
       "workdir": null,
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-06T12:57:34.982674+08:00",
-        "dispatched_at": "2026-12-06T12:57:36.319907+08:00",
-        "lateness_seconds": 1.3,
+        "scheduled_at": "2026-12-07T00:04:13.103380+08:00",
+        "dispatched_at": "2026-12-07T00:05:09.173864+08:00",
+        "lateness_seconds": 56.1,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -324,15 +207,15 @@
       "schedule_display": "20 9,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 28
+        "completed": 29
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-22T15:05:42.311534+08:00",
-      "next_run_at": "2026-12-06T21:20:00+08:00",
-      "last_run_at": "2026-12-06T09:25:59.415603+08:00",
+      "next_run_at": "2026-12-07T09:20:00+08:00",
+      "last_run_at": "2026-12-06T21:26:57.953365+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -351,9 +234,9 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-06T09:20:00+08:00",
-        "dispatched_at": "2026-12-06T09:20:38.558355+08:00",
-        "lateness_seconds": 38.6,
+        "scheduled_at": "2026-12-06T21:20:00+08:00",
+        "dispatched_at": "2026-12-06T21:20:58.315258+08:00",
+        "lateness_seconds": 58.3,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -383,9 +266,9 @@
         "times": null,
         "completed": 3
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-06T23:47:04.831146+08:00",
       "paused_reason": null,
       "created_at": "2026-11-27T20:20:46.703319+08:00",
       "next_run_at": "2026-12-07T14:00:00+08:00",
@@ -416,163 +299,6 @@
       "fire_claim": null
     },
     {
-      "id": "87c94ccd04a8",
-      "name": "hermes-home-sync",
-      "prompt": "（script-only 狀態備份同步：hermes_home_sync.sh 自己決定輸出，有推送才通知，勿再加評論）",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "hermes_home_sync.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "cron",
-        "expr": "30 3 * * 1",
-        "display": "30 3 * * 1"
-      },
-      "schedule_display": "30 3 * * 1",
-      "repeat": {
-        "times": null,
-        "completed": 0
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-01T22:06:26.570028+08:00",
-      "next_run_at": "2026-12-07T03:30:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:6492216968",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "6492216968",
-        "chat_name": "Ed Wei",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null
-    },
-    {
-      "id": "c0a2cd607307",
-      "name": "h-state-snapshot-daily",
-      "prompt": "（script-only：对话状态每日快照到 /mnt/d/h-data，正常静默，异常才输出）",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "h_state_snapshot.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "cron",
-        "expr": "10 4 * * *",
-        "display": "10 4 * * *"
-      },
-      "schedule_display": "10 4 * * *",
-      "repeat": {
-        "times": null,
-        "completed": 5
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-01T22:55:44.181171+08:00",
-      "next_run_at": "2026-12-07T04:10:00+08:00",
-      "last_run_at": "2026-12-06T08:17:10.813600+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:6492216968",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "6492216968",
-        "chat_name": "Ed Wei",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "last_dispatch": {
-        "scheduled_at": "2026-12-06T04:10:00+08:00",
-        "dispatched_at": "2026-12-06T08:12:49.930645+08:00",
-        "lateness_seconds": 14569.9,
-        "kind": "catch_up"
-      },
-      "fire_claim": null
-    },
-    {
-      "id": "f39e90283f1d",
-      "name": "h-data-backup-reminder",
-      "prompt": "（script-only 调 Ed 备 D 碟，stdout 即提醒内容，勿再加评论）",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "h_backup_reminder.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "cron",
-        "expr": "0 9 * * 1",
-        "display": "0 9 * * 1"
-      },
-      "schedule_display": "0 9 * * 1",
-      "repeat": {
-        "times": null,
-        "completed": 0
-      },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-01T22:55:44.509180+08:00",
-      "next_run_at": "2026-12-07T09:00:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:6492216968",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "6492216968",
-        "chat_name": "Ed Wei",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null
-    },
-    {
       "id": "909f1ba72af8",
       "name": "housedb-daily-crawl",
       "prompt": "housedb 每日增量擷取（腳本型任務，無須模型處理）",
@@ -595,16 +321,16 @@
       "schedule_display": "0 15 * * *",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 1
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.659231+08:00",
-      "next_run_at": "2026-12-06T15:00:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-07T15:00:00+08:00",
+      "last_run_at": "2026-12-06T15:27:33.395345+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -622,7 +348,14 @@
       "enabled_toolsets": null,
       "workdir": null,
       "timezone": "Asia/Taipei",
-      "catch_up": false
+      "catch_up": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-06T15:00:00+08:00",
+        "dispatched_at": "2026-12-06T15:00:14.813020+08:00",
+        "lateness_seconds": 14.8,
+        "kind": "on_time"
+      },
+      "fire_claim": null
     },
     {
       "id": "d4d055a96ce0",
@@ -684,5 +417,5 @@
       "fire_claim": null
     }
   ],
-  "updated_at": "2026-12-06T12:57:40.725461+08:00"
+  "updated_at": "2026-12-07T08:19:23.575816+08:00"
 }

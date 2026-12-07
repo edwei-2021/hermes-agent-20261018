@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+# 1206A 加密貨幣每5分鐘檢查：BTC/ETH 現價＋機械式動能統計（script-only，stdout 非空即推播）。
+# 推送閘門（與上次「已推播」報告比基準價）：|Δ|≥0.5% 立即推播並註明觸發、基準重設；
+# 未達則靜音，連續 4 次檢查（≈20分）未觸發才發一次定期回報（心跳不重設基準）。
+# 每則推播附 1 小時 ±0.5% 先觸邊界的歷史頻率預估；預估滿 1 小時後的 tick 自動發「預測檢核」。
+# 靜音條件：macro/crypto_until.txt（ISO 時間）過期或不存在 → 輸出空。
+# 價格源：CoinGecko 主、Binance 備（區間/K線一律 Binance）；DNS 掛時走 --doh-url。
+# 「預測」僅為公開統計的機械判讀（歷史頻率＝過去樣本發生比率，非機率保證），非投資建議。
+import subprocess, json, os, datetime
+
+HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+M = os.path.join(HOME, "macro")
+HIST = os.path.join(M, "crypto_hist.json")
+UNTIL = os.path.join(M, "crypto_until.txt")
+STATE = os.path.join(M, "crypto_push_state.json")
+PRED = os.path.join(M, "crypto_pred.json")
+THRESH = 0.5   # %
+MAX_SILENT = 4  # 連續未觸發次數上限（4×5分≈20分）
+BAND = 0.5     # 觸達預估的上下帶寬 %
+CST = datetime.timezone(datetime.timedelta(hours=8))
+now = datetime.datetime.now(CST)
+nowts = now.timestamp()
+nowms = int(nowts * 1000)
+
+
+def curl(u):
+    r = subprocess.run(["curl", "-sSL", "--doh-url", "https://1.1.1.1/dns-query",
+                        "-m", "12", "-A", "Mozilla/5.0", u], capture_output=True, text=True)
+    return r.stdout
+
+
+def get_prices():
+    try:
+        j = json.loads(curl("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true"))
+        btc, eth = j["bitcoin"]["usd"], j["ethereum"]["usd"]
+        b24, e24 = j["bitcoin"].get("usd_24h_change"), j["ethereum"].get("usd_24h_change")
+        if btc and eth:
+            return btc, eth, b24, e24
+    except Exception:
+        pass
+    try:
+        j = json.loads(curl('https://api.binance.com/api/v3/ticker/24hr?symbols=["BTCUSDT","ETHUSDT"]'))
+        d = {x["symbol"]: x for x in j}
+        return (float(d["BTCUSDT"]["lastPrice"]), float(d["ETHUSDT"]["lastPrice"]),
+                float(d["BTCUSDT"]["priceChangePercent"]), float(d["ETHUSDT"]["priceChangePercent"]))
+    except Exception:
+        return None
+
+
+def binance_range(sym):
+    try:
+        j = json.loads(curl("https://api.binance.com/api/v3/ticker/24hr?symbol=" + sym))
+        return float(j["highPrice"]), float(j["lowPrice"])
+    except Exception:
+        return None, None
+
+
+def klines(sym, interval, limit):
+    try:
+        k = json.loads(curl("https://api.binance.com/api/v3/klines?symbol=%s&interval=%s&limit=%d" % (sym, interval, limit)))
+        return [float(x[4]) for x in k]  # 收盤序列（含當根未完成K）
+    except Exception:
+        return []
+
+
+def klines_full(sym, interval, limit):
+    try:
+        return json.loads(curl("https://api.binance.com/api/v3/klines?symbol=%s&interval=%s&limit=%d" % (sym, interval, limit)))
+    except Exception:
+        return []
+
+
+def klines_ms(sym, start_ms, end_ms):
+    """1 分鐘 K 時間範圍擷取（自動分页）。"""
+    out, cur = [], start_ms
+    for _ in range(12):
+        try:
+            k = json.loads(curl("https://api.binance.com/api/v3/klines?symbol=%s&interval=1m&startTime=%d&endTime=%d&limit=1000" % (sym, cur, end_ms)))
+        except Exception:
+            break
+        if not k:
+            break
+        out += k
+        cur = int(k[-1][0]) + 60000
+        if len(k) < 1000:
+            break
+    return out
+
+
+def ma(vals, n):
+    return sum(vals[-n:]) / n if len(vals) >= n else None
+
+
+def first_touch(bars, base, band, horizon=60):
+    """逐分鐘看 base±band% 先碰哪邊；同根K兩邊都碰以收盤歸屬。回傳 (up/dn/none, 觸發ms)。"""
+    up_p, dn_p = base * (1 + band / 100.0), base * (1 - band / 100.0)
+    for b in bars[:horizon]:
+        hu, hd = float(b[2]) >= up_p, float(b[3]) <= dn_p
+        if hu and hd:
+            return ("up" if float(b[4]) >= base else "dn"), int(b[0])
+        if hu:
+            return "up", int(b[0])
+        if hd:
+            return "dn", int(b[0])
+    return "none", None
+
+
+def touch_probs(sym, band=BAND, minutes_back=2 * 1440):
+    """近 2 日 1 分棒：任意時刻起 60 分鐘內 ±band% 先觸邊界的歷史頻率。"""
+    end = nowms - 60000
+    bars = klines_ms(sym, end - (minutes_back + 61) * 60000, end)
+    if len(bars) < 700:
+        return None
+    cnt = {"up": 0, "dn": 0, "none": 0}
+    for i in range(len(bars) - 61):
+        r, _ = first_touch(bars[i + 1:i + 61], float(bars[i][4]), band, 60)
+        cnt[r] += 1
+    n = sum(cnt.values())
+    p = {k: 100.0 * v / n for k, v in cnt.items()}
+    p["n"] = n
+    return p
+
+
+# 截止檢查
+try:
+    until = datetime.datetime.fromisoformat(open(UNTIL).read().strip())
+    if now > until:
+        raise SystemExit(0)
+except FileNotFoundError:
+    raise SystemExit(0)
+except SystemExit:
+    raise
+except Exception:
+    pass
+
+p = get_prices()
+if not p:
+    print("⚠ 1206A 抓價失敗（CoinGecko/Binance 皆無回應）")
+    raise SystemExit(0)
+btc, eth, b24, e24 = p
+
+hist = {}
+try:
+    hist = json.load(open(HIST))
+except Exception:
+    pass
+hist = {k: v for k, v in hist.items() if nowts - float(k) <= 24.6 * 3600}
+hist[str(int(nowts))] = [btc, eth]
+json.dump(hist, open(HIST, "w"))
+
+# ── 推送閘門 ──────────────────────────────────────────────
+st = None
+try:
+    st = json.load(open(STATE))
+except Exception:
+    pass
+reason = ""
+gate_push = False
+if st and st.get("btc") and st.get("eth"):
+    db = 100.0 * (btc - st["btc"]) / st["btc"]
+    de = 100.0 * (eth - st["eth"]) / st["eth"]
+    base_desc = "BTC $%s／ETH $%s @%s" % (format(int(st["btc"]), ","), format(int(st["eth"]), ","), st.get("ts", "?"))
+    if abs(db) >= THRESH or abs(de) >= THRESH:
+        who = []
+        if abs(db) >= THRESH:
+            who.append("BTC %+.2f%%" % db)
+        if abs(de) >= THRESH:
+            who.append("ETH %+.2f%%" % de)
+        reason = "⚡ 觸發：現值超過上次報告基準（%s）的%.1f%%（%s）。基準改以本次價格重算差異。" % (base_desc, THRESH, "／".join(who))
+        json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
+        gate_push = True
+    else:
+        skips = int(st.get("skips", 0)) + 1
+        if skips < MAX_SILENT:
+            st["skips"] = skips
+            json.dump(st, open(STATE, "w"))
+            # 靜音 tick：不組報告，但仍要跑下方的預測檢核
+        else:
+            reason = "🕒 未達%.1f%%門檻，連續第%d次檢查定期回報（上次報告基準 %s；BTC %+.2f%%／ETH %+.2f%%）。基準未觸發不重設，維持 %s。" % (
+                THRESH, skips, base_desc, db, de, base_desc)
+            st["skips"] = 0  # 心跳僅重置計數；基準價與基準時間不變
+            json.dump(st, open(STATE, "w"))
+            gate_push = True
+else:
+    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每4次檢查≈20分鐘回報一次，基準不重設）" % THRESH
+    json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
+    gate_push = True
+
+# ── 預測檢核（滿 1 小時的預估，用真實 1 分棒逐分鐘驗先觸邊界）────────
+preds = []
+try:
+    preds = json.load(open(PRED))
+except Exception:
+    pass
+zh = {"up": "先上觸+%.1f%%" % BAND, "dn": "先下觸-%.1f%%" % BAND, "none": "兩邊皆未觸"}
+check_lines = []
+preds_dirty = False
+for rec in preds:
+    if rec.get("done") or nowts < rec["ts_num"] + 3660:
+        continue
+    vl = ["✅ 1206A 預測檢核｜預估點 %s，滿1小時實際走法 vs 預估機率" % rec["ts"]]
+    nok = 0
+    for name in ("BTC", "ETH"):
+        base, pr = rec["prices"][name], rec["probs"][name]
+        bars = klines_ms(name + "USDT", int(rec["ts_num"] * 1000) + 60000, int(rec["ts_num"] * 1000) + 3720000)
+        actual, tms = first_touch(bars, base, BAND, 60)
+        dom = max(("up", "dn", "none"), key=lambda k: pr[k])
+        good = actual == dom
+        nok += 1 if good else 0
+        when = "（%s 觸發）" % datetime.datetime.fromtimestamp(tms / 1000, CST).strftime("%H:%M") if tms else ""
+        vl.append("%s 基準$%s：預估 上先%.0f%%／下先%.0f%%／未觸%.0f%% → 實際%s%s %s" % (
+            name, format(int(base), ","), pr["up"], pr["dn"], pr["none"], zh[actual], when,
+            "✓命中" if good else "✗未中（預估偏向%s）" % zh[dom]))
+    vl.append("本次檢核 %d/%d 命中（命中率以長期累積為準，單次不具統計意義）" % (nok, 2))
+    check_lines.append("\n".join(vl))
+    rec["done"] = True
+    preds_dirty = True
+preds = [r for r in preds if nowts - r["ts_num"] < 6 * 3600]
+
+# ── 組裝報告 ──────────────────────────────────────────────
+def chg(idx, mins, cur):
+    best = None
+    for k, v in hist.items():
+        age = nowts - float(k)
+        if age >= mins * 60 and (best is None or age < best[0]):
+            best = (age, v[idx])
+    if best and best[1]:
+        return 100.0 * (cur - best[1]) / best[1]
+    return None
+
+
+def arrow(x):
+    if x is None:
+        return "—"
+    return ("↑" if x > 0 else "↓" if x < 0 else "→") + ("%+.2f%%" % x if abs(x) < 100 else "%+.0f%%" % x)
+
+
+def verdict(chs):
+    seen = [c for c in chs if c is not None]
+    if not seen:
+        return "資料累積中"
+    up = sum(1 for c in seen if c > 0.05)
+    dn = sum(1 for c in seen if c < -0.05)
+    if up == len(seen) and len(seen) >= 3:
+        return "動能全同向向上（慣性偏多）"
+    if dn == len(seen) and len(seen) >= 3:
+        return "動能全同向向下（慣性偏空）"
+    if up > dn:
+        return "短線偏多、週期間分歧"
+    if dn > up:
+        return "短線偏空、週期間分歧"
+    return "橫盤分歧（無方向慣性）"
+
+
+out_blocks = []
+if gate_push:
+    lines = ["🔁 1206A 加密貨幣｜%s" % now.strftime("%m/%d %H:%M"), reason]
+    for name, cur, c24, idx, sym in (("BTC", btc, b24, 0, "BTCUSDT"), ("ETH", eth, e24, 1, "ETHUSDT")):
+        c5, c60, c240 = chg(idx, 5, cur), chg(idx, 60, cur), chg(idx, 240, cur)
+        hi, lo = binance_range(sym)
+        rng = ""
+        if hi and lo and hi > lo:
+            pct = 100.0 * (cur - lo) / (hi - lo)
+            rng = "｜24h區間 %.0f–%.0f 現值居%d%%位" % (lo, hi, pct)
+        lines.append("%s $%s（5分 %s｜1時 %s｜4時 %s｜24時 %s）%s" % (
+            name, format(int(cur), ","), arrow(c5), arrow(c60), arrow(c240), arrow(c24), rng))
+        kb = klines_full(sym, "5m", 288)
+        if kb:
+            segs = []
+            for lab, n, showp in (("10分", 2, False), ("1時", 12, True), ("4時", 48, True), ("24時", 288, True)):
+                s = kb[-n:]
+                h = max(float(b[2]) for b in s)
+                l = min(float(b[3]) for b in s)
+                pos = "(%d%%)" % (100.0 * (cur - l) / (h - l)) if h > l else ""
+                segs.append("%s 高%s/低%s%s" % (lab, format(int(h), ","), format(int(l), ","), pos if showp else ""))
+            lines.append("  區間高低(5分K) " + "｜".join(segs))
+        k5 = klines(sym, "5m", 30)
+        m3, m5, m10, m20 = ma(k5, 3), ma(k5, 5), ma(k5, 10), ma(k5, 20)
+        if m3:
+            align = "多頭排列" if (m5 and m20 and m3 > m5 > m20 and cur > m3) else \
+                    "空頭排列" if (m5 and m20 and m3 < m5 < m20 and cur < m3) else "均線糾結/過渡"
+            lines.append("  MA(5m棒) MA3 %s｜MA5 %s｜MA10 %s｜MA20 %s → %s" % (
+                format(int(m3), ","), format(int(m5), ",") if m5 else "—",
+                format(int(m10), ",") if m10 else "—",
+                format(int(m20), ",") if m20 else "—", align))
+        k1h = klines(sym, "1h", 25)
+        h5, h20 = ma(k1h, 5), ma(k1h, 20)
+        if h20:
+            lines.append("  MA(1h棒) MA5 %s｜MA20 %s（現值%s MA20 %+.2f%%）" % (
+                format(int(h5), ",") if h5 else "—", format(int(h20), ","),
+                "上" if cur >= h20 else "下", 100.0 * (cur - h20) / h20))
+        k1d = klines(sym, "1d", 25)
+        d5, d10, d20 = ma(k1d, 5), ma(k1d, 10), ma(k1d, 20)
+        if d5:
+            above = sum(1 for m in (d5, d10, d20) if m and cur >= m)
+            lines.append("  MA(日棒*) MA5 %s｜MA10 %s｜MA20 %s（現值站上%d/3條）" % (
+                format(int(d5), ","),
+                format(int(d10), ",") if d10 else "—",
+                format(int(d20), ",") if d20 else "—", above))
+        lines.append("  %s" % verdict([c5, c60, c240, c24]))
+    try:
+        j = json.loads(curl("https://api.binance.com/api/v3/ticker/24hr?symbol=ETHBTC"))
+        lines.append("ETH/BTC %.4f（24時 %+.2f%%）" % (float(j["lastPrice"]), float(j["priceChangePercent"])))
+    except Exception:
+        pass
+    # 1 小時 ±0.5% 觸達預估（歷史頻率）＋登記待檢核
+    probs, plines = {}, []
+    for name, cur, sym in (("BTC", btc, "BTCUSDT"), ("ETH", eth, "ETHUSDT")):
+        tp = touch_probs(sym)
+        if tp:
+            probs[name] = tp
+            plines.append("%s 上先%.0f%%／下先%.0f%%／兩邊未觸%.0f%%" % (name, tp["up"], tp["dn"], tp["none"]))
+    if plines:
+        lines.append("⏱ 未來1小時觸達預估（以本次現價為基準 ±0.5%，看先碰哪邊；近2日1分棒歷史頻率，非機率保證）：")
+        lines.append("  " + "｜".join(plines))
+        preds.append({"ts": now.strftime("%m/%d %H:%M"), "ts_num": nowts,
+                      "prices": {"BTC": btc, "ETH": eth}, "probs": probs, "done": False})
+        preds = [r for r in preds if nowts - r["ts_num"] < 6 * 3600]
+        json.dump(preds, open(PRED, "w"))
+        preds_dirty = False
+    lines.append("（動能＝變化%，全同向才給方向；日棒*含今日未完成K；均線源 Binance K線；非投資建議）")
+    out_blocks.append("\n".join(lines))
+
+if preds_dirty:
+    json.dump(preds, open(PRED, "w"))
+if check_lines:
+    out_blocks = check_lines + out_blocks  # 檢核放前面
+
+if out_blocks:
+    print("\n\n".join(out_blocks))
