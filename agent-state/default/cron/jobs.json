@@ -146,15 +146,15 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2283
+        "completed": 2294
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-21T16:09:47.020221+08:00",
-      "next_run_at": "2026-12-07T08:24:22.370850+08:00",
-      "last_run_at": "2026-12-07T00:05:16.039529+08:00",
+      "next_run_at": "2026-12-07T09:22:27.368521+08:00",
+      "last_run_at": "2026-12-07T09:17:27.368521+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -177,9 +177,9 @@
       "workdir": null,
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T00:04:13.103380+08:00",
-        "dispatched_at": "2026-12-07T00:05:09.173864+08:00",
-        "lateness_seconds": 56.1,
+        "scheduled_at": "2026-12-07T09:17:10.181860+08:00",
+        "dispatched_at": "2026-12-07T09:17:21.682490+08:00",
+        "lateness_seconds": 11.5,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -380,15 +380,15 @@
       "schedule_display": "30 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 3
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.983339+08:00",
-      "next_run_at": "2026-12-07T08:30:00+08:00",
-      "last_run_at": "2026-12-06T08:30:37.092603+08:00",
+      "next_run_at": "2026-12-08T08:30:00+08:00",
+      "last_run_at": "2026-12-07T08:32:26.592634+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -409,13 +409,13 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-06T08:30:00+08:00",
-        "dispatched_at": "2026-12-06T08:30:09.830775+08:00",
-        "lateness_seconds": 9.8,
+        "scheduled_at": "2026-12-07T08:30:00+08:00",
+        "dispatched_at": "2026-12-07T08:30:55.337626+08:00",
+        "lateness_seconds": 55.3,
         "kind": "on_time"
       },
       "fire_claim": null
     }
   ],
-  "updated_at": "2026-12-07T08:19:23.575816+08:00"
+  "updated_at": "2026-12-07T09:17:27.370810+08:00"
 }
