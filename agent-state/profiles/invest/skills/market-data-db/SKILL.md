@@ -44,6 +44,13 @@ metadata:
 - 抓取一律 `curl -sSL --doh-url https://1.1.1.1/dns-query`（WSL DNS 間歇失效的常駐 fallback）。
 - Yahoo 為授權快照非逐筆撮合級，回測需知差；逐筆級只對盤中即時源可得（見 stocks / condition-watch）。
 
+## ghbt_* 官方系長史表（2026-12-02 自 edwei-2021/taiwan-equity-backtest-data Release 併入）
+- 重建/更新：下載新 Release 的 taiwan_backtest.sqlite3.zst→解壓核 SHA→跑 `scripts/merge_ghbt.py`（冪等，先 DROP 再建）。上游每週二 10:37 台北自動出新 Release
+- 個股**長史日線一律用 ghbt_daily_prices**（2004→、未調整、含退市、OHLC 可 NULL＝無有效棒）；TAIEX 用 ghbt_market_index_daily（1999→，上游月報有時間差，近期缺口用 bars ^TWII）；除權息/減資/掛牌/退市/EPS/估值=P/E/PB 用對應 ghbt_ 表
+- **成交量以 ghbt 為準**：Yahoo 系統性偏低（2330 中位 0.913、2379 0.985）；**Yahoo 1d 收盤可能已被後復權調整**（6442 2022 前＝官方×0.9856，2379/2330 無）——跨股票/含除息事件回測勿用 bars 1d
+- ghbt 資料截止日見 ghbt_meta；銜接策略：≤快照日 用 ghbt、之後用 bars
+- **查 watchlist 外任意個股長史**：`ghbt_daily_prices WHERE symbol='<四碼純代號>'`（無板別後綴、無市場欄可辨上市上櫃）；量能欄是 **`volume_shares`（股）**，無 `volume` 欄。快照日之後要自行用 Yahoo chart 拼接，板別後綴先試错再試對（見 stock-deep-analysis 板別坑）
+
 ## 回填後的驗證（每次都要跑）
 1. `market_db.py status`：各 symbol × interval 筆數、1m min/max 範圍、fut_daily 日期範圍。
 2. 交叉對照：TX 近月結算 vs ^TWII 收盤同量級；fut_daily 出假日期、跨日同值即污染訊號。

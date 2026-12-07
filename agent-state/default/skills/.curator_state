@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/kevin/.hermes/logs/curator/20261125-134520",
-  "last_run_at": "2026-11-25T13:45:20.821653+00:00",
-  "last_run_duration_seconds": 3.699228,
-  "last_run_summary": "auto: 2 archived; llm: skipped (consolidation off)",
+  "last_report_path": "/home/kevin/.hermes/logs/curator/20261202-134650",
+  "last_run_at": "2026-12-02T13:46:50.760880+00:00",
+  "last_run_duration_seconds": 2.134463,
+  "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
   "last_run_summary_shown_at": "2026-11-11T12:40:36.884352+00:00",
   "paused": false,
-  "run_count": 5
+  "run_count": 6
 }

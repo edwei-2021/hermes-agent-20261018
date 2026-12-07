@@ -31,6 +31,7 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
 
 - **Schedules:** duration (`"30m"`, `"2h"`), "every" phrase
   (`"every monday 9am"`), 5-field cron (`"0 9 * * *"`), or ISO timestamp.
+- **Cron state is per-profile and the `cronjob` tool only sees the CURRENT profile's jobs** — updating another profile's job id fails with "Job with ID or name not found". Edit cross-profile via CLI with the satellite home pinned: `HERMES_HOME=~/.hermes/profiles/<p> hermes cron edit <id> --prompt '<full text>'` (`cron edit` replaces the whole prompt — extract the current one from the profile's `cron/jobs.json`, apply the edit, pass it back; long prompts via a Python `subprocess.run([...])` arg list, never shell quoting; there is no `--prompt-file`).
 - **Per-job knobs:** `skills`, `model`/`provider` override, `script`
   (pre-run data collection; `no_agent=True` makes the script the whole
   job), `context_from` (chain job A's output into job B), `workdir`
