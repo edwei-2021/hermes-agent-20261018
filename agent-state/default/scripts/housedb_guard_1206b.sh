@@ -5,8 +5,8 @@
 LOG=/mnt/d/h-data/housedb/backfill-union.log
 while true; do
   h=$(date +%H); m=$(date +%M); v=$((10#$h*60+10#$m))
-  # 收尾窗＝00:25–09:59（含跨過 01:00 的補停）；夜間啟動時（20 點後）v>599 不触发
-  if [ "$v" -ge 25 ] && [ "$v" -le 599 ]; then break; fi
+  # 收尾窗＝00:25–01:29（含跨過 01:00 还没關機的補停）；白天/晚间啟動不触发
+  if [ "$v" -ge 25 ] && [ "$v" -le 89 ]; then break; fi
   sleep 30
 done
 echo "1206B guard: stop backfill $(date '+%F %T')" >> "$LOG"

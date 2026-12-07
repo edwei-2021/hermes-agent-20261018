@@ -92,5 +92,8 @@ Ed 重建 .env → systemd enable（不 --now，catchup timer 验证过后才sta
 
 ## 新裝東西後
 
-新 skill/profile/系統服務：確認在同步範圍内（profiles 目錄清單是 glob 自動涵蓋；
-systemd unit 名字必須 hermes-* 才會被 `cp hermes-*` 收進去），然後跑一次同步腳本。
+新 skill/profile/系統服務：確認在同步範圍内，然後跑一次同步腳本。
+profiles 收錄清單在 hermes_home_sync.sh 曾是硬編名單（12-06 建 sysops 後 12-07
+才發現漏收，已改 glob `~/.hermes/profiles/*/`）；教訓：新建 profile 後務必驗
+`ls agent-state/profiles/` 有它，別信清單自動涵蓋。systemd unit 名字必須
+hermes-* 才會被 `cp hermes-*` 收進去。

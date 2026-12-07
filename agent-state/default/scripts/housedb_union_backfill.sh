@@ -26,13 +26,21 @@ WHERE status='pending' AND priority < 9 AND (
 conn.commit()
 PY
   # expand_seeds 不在 max-minutes 預算內；timeout 為硬上限（12h）。
+  t0=$(date +%s)
   for w in $(seq 1 "$WORKERS"); do
     HOUSEDB_WORKER=$w PYTHONPATH=. timeout 43200 python3 -m housedb \
       --db "$DB" --data-dir /mnt/d/h-data/housedb \
       crawl --max-pages 20000 --max-minutes 300 --delay 1,2 \
       >> "/mnt/d/h-data/housedb/backfill-union.w$w.log" 2>&1 &
+    sleep 20   # 錯峰啟動：開機即 4 Chromium 同 launch 會把 playwright driver 打掛（12-07 實測 Connection closed while reading from the driver）
   done
   wait
+  # 崩壞斷路器：一輪不到 2 分鐘＝崩壞空轉，休息 10 分鐘再戰，絕不連續重啟撞 591 防呆
+  dur=$(( $(date +%s) - t0 ))
+  if [ "$dur" -lt 120 ]; then
+    echo "round too short (${dur}s) — crash circuit-breaker, sleep 600" >> "/mnt/d/h-data/housedb/backfill-union.log"
+    sleep 600
+  fi
   pend=$(python3 -c "
 import sqlite3; c=sqlite3.connect('$DB')
 print(c.execute(\"SELECT COUNT(*) FROM crawl_queue WHERE status='pending'\").fetchone()[0])")

@@ -36,6 +36,11 @@ description: 循環掃描 finicator 綜合壓力指數。Use when asked 綜合�
   - 內容=fini_scan 完整輸出＋watchlist.json 個股統計；勿與 fini-pulse 重複刪除（pulse 是網頁資料源）
   - 報告長度與執行時間隨 watchlist 檔數線性成長；若 8:40 那輪常趕不上 8:50，先提早觸發時間，再考慮改精簡表格版（prompt 已內建「超時先推已完成部分」）
 - `risk-alert` c7d4cb6a32c0：每小時 10 分，script-only
+
+### 手動執行 1127A（使用者在群組要求手動跑盤前/收盤掃描）
+- 完整程序以排程 prompt 為準：讀 `~/.hermes/profiles/invest/cron/jobs.json`（cronjob_manage list 會截斷 prompt，jobs.json 才是全文），照 prompt 步驟逐項執行（fini_scan → price_zones → 櫃買個股 `tw_market_flow.py --stock`，上市標缺口 → conditions.json 逐條比對最新 MA5/MA20，偏差>3% 才 patch 更新，報告末行說明）。
+- 手動跑完必防重複推播：先 cronjob_manage pause 該排程（要在下次觸發前暫停），再 create 一個一次性 agent 作業（schedule 限當天日期，如 `35 14 7 12 *`）prompt 寫「resume 原作業＋delete 本作業」自我清理；create 的欄位名是 `prompt`，不是 instructions。
+- 報告須含：大盤法人＋成交量金額、每檔「公司名+股號」、買進/賣出/失效區（趁跌分批／確認再買兩式）、結尾標「規則化推導非投資建議」。
 - cron 腳本入口：`~/.hermes/profiles/invest/scripts/fini_scan.py`（launcher，真身在 skill）
 
 ## 來源鏈（每檔主+備）
