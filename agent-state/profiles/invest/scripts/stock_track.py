@@ -4,7 +4,7 @@
 # 每分鐘排程呼叫；任一檔價動≥0.8%／條件狀態改變／有新聞 → 推整則（含全部檔快照）；
 # 否則每≥9分鐘心跳一次；其餘輸出空＝不推播。
 # 截止時間 macro/track_until.txt（ISO）；過期/盤外/週末輸出空。
-import subprocess, json, os, re, html, csv, datetime, urllib.parse
+import subprocess, json, os, re, html, csv, datetime, urllib.parse, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M = os.path.join(HOME, "macro")
@@ -134,10 +134,14 @@ def main():
         st_prev = {}
 
     snaps, news, new_seen = {}, [], set()
+    news_tick = now.minute % 5 == 0  # 12 檔全查太頻繁：新聞每 5 分鐘查乙次（seen 去重）
     for s in STOCKS:
         sn = snap_one(s, now)
         if sn:
             snaps[s["code"]] = sn
+        time.sleep(0.6)  # MIS 逐檔查詢間隔，避免短間隔連查限流
+        if not news_tick:
+            continue
         for tag, q in (("📰", s.get("news_zh")), ("🌍", s.get("news_en"))):
             if not q:
                 continue

@@ -1,0 +1,13 @@
+rendered 20/233 (ok 20 fail 0)
+rendered 40/233 (ok 40 fail 0)
+rendered 60/233 (ok 60 fail 0)
+fail 591租:22044026 Command '['/home/kevin/.cache/ms-playwright/chromi
+rendered 80/233 (ok 80 fail 0)
+rendered 100/233 (ok 100 fail 0)
+rendered 120/233 (ok 120 fail 0)
+rendered 140/233 (ok 140 fail 0)
+rendered 160/233 (ok 160 fail 0)
+rendered 180/233 (ok 180 fail 0)
+rendered 200/233 (ok 200 fail 0)
+rendered 220/233 (ok 220 fail 0)
+RENDERCOUNT ok 233 fail 0 

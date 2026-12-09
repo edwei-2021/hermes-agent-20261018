@@ -43,6 +43,7 @@ metadata:
   編輯都會回舊版。改完根目錄文件先確認 sync 已把它 commit 進分支再跑；跑完要看新版
   用 `git checkout origin/agent-state-sync -- agent-state/RESTORE.md agent-state/ROLLBACK.md`。
 - 偵測既有 PR 用 `gh pr list --repo R --head <branch> --json number,url`（`gh pr view` 沒有 `--head`，會靜默走到 pr create 撞「already exists」）。
+- **合併前必驗 PR head 內容，不信本地記憶**：曾發生 sysops 拆分落地程序用內嵌模板重寫 run_*.sh，把先前 sed 的改道（TG Home 目標）蓋回舊值→快照带舊值進 PR；`git show <PRhead>:<path>` 抽验關鍵行才合併。同理本機改檔若遇上可能的遷移/部署重跑，隔日要再 grep 一次現行檔。
 - 掃描器附大量刪除防呆：單次將刪 >200 檔即中止（來源目錄意外為空／掛載丟失時救你）；
   全歷史重掃用 `gitleaks detect --log-opts="--all"`，結果只認路徑含 `agent-state/` 的
   命中（hermes-agent 上游測試假鑰會命中上千條，先過濾再判讀）。

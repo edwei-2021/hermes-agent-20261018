@@ -6,7 +6,7 @@ LINE 群組 C3201eb06f757ac043500590b43cb4ddd = 購物/房地產研究室（唯�
 §
 Gateway 自動開機；全量重啟只從 Ed 終端機（優雅 SIGUSR1 defer）。LINE webhook→:8646；診斷 journalctl -u hermes-line-tunnel。
 §
-通知路由（Ed 11-01）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 全部回報改發 TG Home=TG群 -1004465846558（Ed 12-06，run_*.sh＋tgwrap 預設＋1206B prompt 已改，舊值 6492216968=DM 禁用）。系統類已遷 sysops profile（12-06）。
+通知路由（Ed 11-01）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 管家類只發 TG Home DM 6492216968，禁進房地產群 -1004465846558。**根因正典（12-09 二修定案）**：真正泄漏源=profiles/sysops/scripts/tgwrap.sh 預設 target=房地產群（11-23 遺留）繞過 deliver 直接 hermes send——已改預設=DM 6492216968，五支 sysops 常駐腳本一次全修；scanner/watchdog 的 tgwrap 預設群ID屬正用勿動；jobs.json deliver 欄亦已全 DM。系統類已遷 sysops profile（12-06）。
 §
 遮罩層把檔內 `XXX_TOKEN=值`、`XXX_SECRET=值` 改寫成 ***（write_file/patch/sed 都中）→密鑰先寫純值檔再引用，驗證只用 len/sha。
 §
@@ -20,7 +20,7 @@ Ed 規則(10-31,11-02修)：每任務在 ~ 自建子目錄存檔案（掃描產�
 §
 共同任務目錄：~/共同任務A（fab_bounds 界域正典，3b_run 讀此路徑）＋~/CommonTasks（僅README）。
 §
-TG 群「購買物品及房地產諮詢」=-1004465846558（bot 需群管理員）；「珈珈 Hermes 用」=-1003948519228；投資理財／財務群=-1004346540275（Ed 11-28建→invest）。白名單=Ed＋珈珈魏 8639944567。
+TG 群「購買物品及房地產諮詢」=-1004465846558（bot 需群管理員）；「珈珈 Hermes 用」=-1003948519228；投資理財／財務群=-1004346540275（Ed 11-28建→invest）；「加密貨幣投資」=-1005640616257（Ed 12-07：所有crypto相關活動/任務一律在此群做——監控到價提醒、日/週摘要、幣研究鏈上、組合追蹤；範圍只限BTC/ETH）。1206A-crypto-5m已遷default（job 5ebf1de2c9b2，script shim ~/.hermes/scripts/crypto_report.py→正典腳本/狀態仍在invest/macro；satellite無TG token、投遞需default原生）；舊invest job已刪。白名單=Ed＋珈珈魏 8639944567。
 §
 執行賬：runlog.sh <任務名> start/end →data/runlog.jsonl；來路不明檔查 runlog＋sessions.json。
 §
@@ -46,4 +46,4 @@ Ed規則(11-11):每日首次對話及關機前 date 查日期時間。
 §
 任務housedb(12-06):repo edwei-2021/hermes-housedb(私＋~/HouseDB/proto)；DB /mnt/d/h-data/housedb/houses.db；cron crawl03:00＋digest08:30→TG購買群；5A∪1127A聯集種子52(九區全價帶售/套房/車位,PR#15)回填中；細則skill housedb-pipeline
 §
-Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner cron sinyi-pool-daily 02:30；3A/3B/3C產出→~/HousePurchase）。任務1二手機車 cron mt07-mt10-daily-scan 18:00 ⚠11-03暫停待Ed通知resume。5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C watch_165110/048892/jin90 cron 12:30/19:30→TG群，拍定/承受須問Ed是否停追（watchdog/scripts）。1114D listing-watch-1114d 09:20（591 21123431/21099548春暉新世界，至賣出、僅變更）。規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。
+Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner cron sinyi-pool-daily 02:30；3A/3B/3C產出→~/HousePurchase）。任務1二手機車 cron mt07-mt10-daily-scan 18:00 ⚠11-03暫停待Ed通知resume。5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C watch_165110/048892/jin90 cron 12:30/19:30→TG群，拍定/承受須問Ed是否停追（watchdog/scripts）。1114D listing-watch-1114d 09:20（591 21123431/21099548春暉新世界，至賣出、僅變更）。規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否；常駐守門12-07取消→停工時機由Ed主動告知)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。

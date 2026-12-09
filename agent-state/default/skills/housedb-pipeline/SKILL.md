@@ -52,6 +52,15 @@ category: productivity
 - 相簿 lazy-load 坑（PR#9，main=28e3cc4）：591 詳情頁只捲 1 次相簿不進 `_images`、事後用 ctx.request 補抓會被 CDN 403/404；正解＝詳情頁 `scrolls=2`（fetch_many 與 crawl 皆改）。`fetch_photos` 候選窗口＝`max(2*max_photos,12)`：封面 URL 間歇性 404，窗口太窄會整頁掛零。
 - ingest 摘要 `photos` 欄語意＝**新增 photo 列數**，同圖重複（回抓同一刊登）會報 0 但 link/封面仍在——排查「看不到照片」先查 `listing_photo JOIN photo WHERE stored=1`，彙報数字會誤導。
 
+## 撞寫風暴根因鏈（Ed 12-09 指正、H 查證）
+591 BFF 展開會摻進失效假 houseid（id≥24.9M 全號段，任何網址格式回「頁面不存在」；12-06～08 混入 1,706 筆）→ 抓失敗標 suspect、而 suspect 的 next_attempt_at 寫死 2020 代表立即可再認領、無退避 → 4 worker 認領→失敗→再標記無限循環，熱點 SQL＝`UPDATE crawl_queue … WHERE status IN ('pending','suspect')` → /mnt/d 9p 上 SQLite 鎖風暴（12-07～09 共 28 次）→ worker 陣亡→輪次過短→斷路器。教訓：排程鎖風暴先查「誰在重複寫」（資料污染×無退避重試），別只歸因併行度/檔案系統；隔離手段＝dead_id_honeypot 標記（12-09 已隔 1,290）；待辦＝suspect 指數退避＋展開入口 id 閘門。
+
+## 591 冷卻阶梯與空轉防護（12-09 定案，PR#19）
+- 429 冷卻阶梯＝crawl_state.consecutive_blocks 計數：第 1 次 2h、第 2 次 6h、第 3 次連擊 24h（cooldown_until 存 crawl_state）；**worker 崩潰不歸零計數**——12-09 早 07:57:51 那發 429 就是「12-08 三連擊＋22:02 蜜罐暴崩未歸零＋開機 2.5 分即打」湊成第 3 擊。重啟前必查 consecutive_blocks 與 cooldown_until；退避風暴後的補抓延遲會把全佇列推到下午＝開工 83 秒空輪誤判崩潰連環。
+- 修法（PR#19 已併 main）：`crawl.pick_next` 增 `_pick_due()` idle fallback（全未到期時補抓距上次嘗試 >`HOUSEDB_IDLE_FALLBACK_GAP_MIN`(15) 分的最早退避件、due 優先不變）；回填腳本短輪 <120s 改「2 分鐘短睡速查、連 3 次才升格 sleep 600」；回填 delay 基準 1,2→2,3。
+- 冷卻自動續跑正典＝cron `housedb-cooldown-resume`（471a5443bb2d，每日 08:00 台北、no_agent、catch_up=true 關機錯過開機補跑）跑 `~/.hermes/scripts/housedb_resume_after_cooldown.sh`（動態讀 cooldown_until＋8 分緩衝、空 stdout=靜默）。舊一次性排程已退役。
+- 投遞兩重坑（Ed 12-09 「沒看到報告」實查）：①`hermes send -f PATH` ＝「把檔案內容當訊息本體」，**不是附件**；positional 訊息存在時 -f 被忽略→只送出說明文字，附件必須用訊息內 `MEDIA:<path>` 語法；②投遞段必須帶 `--json` 並驗 `"message_id"` 才算送達（單看 stdout "sent" 會假成功），另 KML 實際輸出名＝`任務1127A-合江街1km-銷售公寓/套房出租-$DATE.kml`（改投遞段必對照 kml1127a.py 實際產名）。run_1127a_{final,interim}.sh 已改 sendf() 正解。
+
 ## 交付與排程
 - 每日摘要 → TG 群「購買物品及房地產諮詢」-1004465846558（delivery 依慣例走 default 憑證 tgwrap/hermes send）。
 - 排程遵循 Ed 規則：新請求＞排程、排程可讓路；與既有 02:30 sinyi-pool-daily 錯峰。
@@ -140,7 +149,11 @@ category: productivity
 - `parsers/s591.py::_enrich_union` 全部「缺才補」：rent_kind 只搜掛牌編號 R/Q **之後** 1200 字（編號前導覽選單自帶「整層住家/獨立套房/…」目錄詞會誤染；`\b` 在中文後不成立，錨點用 `(?<![0-9A-Za-z])[RQ]\d{7,9}`）；詳情表格「租屋類型」常誤填，hero 徽章為準（原值留 `rent_kind_table`）；車位頁無地圖 iframe，座標唯一來源＝SSR 內嵌 JSON `"latitude":..` 或站點三元組。
 - 信義租房列表頁是 SPA（SSR 無 /rent/house/ 連結）→ 信義租賃走 Task3 XML 全市池；housedb 只加 buy `{page}` 路徑分頁種子。
 - 回填 `~/.hermes/scripts/housedb_union_backfill.sh`：delay 3,6 照 cron；**expand_seeds 不在 max-minutes 預算內**（52 種子首輪展開可達數小時）→ timeout 須為硬上限（12h）且展開期間別 kill（bff 展開無游標，殺了整種子重來）；展開在輪內完成時輪首 priority 提升會扑空，事後手動 UPDATE priority=9（寫入撞展開事務會等鎖，busy_timeout 用 240s）。
-- 1127A 資料層切換计划＝`hub1127a.py` 橋接 housedb→報告鏈輸入檔（det_591/rent_pins/rent_floor/sale_shape/park_*），下架與換牌重掛直接用 housedb 生命週期＋軟去重，非 591 來源（永慶/PTT/ohmi/信義池/LVR）不動。
+- 1127A 資料層切換**已上線（12-08）**＝`~/Task1127A/scripts/hub1127a.py`：讀 housedb（唯讀 URI）匯出報告鏈全部 591 輸入檔（sale_591/det_591/sale_shape/rent_591/rent_591_nopin/rent_pins/rent_floor/park_591/park_591_rent），非 591 來源（永慶/PTT/ohmi/信義池/LVR）由 fetcher 現抓、hub 不動。
+- hub 四個必要回填（缺了會漏件，實測已修）：①地址取「舊層 vs 路段級」較長者（housedb 只到路段、舊池有巷級）；②`property.floor` 要在 SELECT 取別名 pfloor，直接 r['floor'] 會 IndexError；③rent_kind 缺（union parser 之前抓的租盤）→ 本地讀 raw_page gzip text 重套 hero 徽章 regex；④無座標租盤走 geo_door→geo_osm 定位（地址去重快取、OSM 上限 400），成功者進正式池、仍無解留 nopin 附錄。
+- 下架偵測改用 housedb 生命週期：舊池有但 is_active=0 → 在 det_591.jsonl 寫 addr 空單列，report1127a.py 既有邏輯即剔除＋進「下架單列」。
+- `t1127lib.py` 的 D 已可被 `TASK1127A_DATA` 環境變數覆寫＝用影子目錄（copy data/*.json,*.jsonl 過去）做端到端測試，避免污染正式 state.json（增刪價差基線）。
+- 收尾鏈：`run_1127a_final.sh`＝data 備份→9 支非591 fetcher 重抓（timeout 900、失敗沿用舊檔）→hub→report1127a→kml1127a→hermes send -f 投 TXT＋2 KML 到 TG 購買群；觸發者 `run_1127a_watch.sh`＝5 分鐘輪詢 p9 pending+leased，**連續兩輪 0** 才跑（避開輪次切換空窗誤判）。日誌 /mnt/d/h-data/housedb/1127a-{watch,final}.log；完成訊號 1127A_FINAL_SENT。坑：報告鏈舊 venv 已不在（run1127a.sh 的 PY 指向失效 managed venv）→收尾鏈直接用系統 python3（有 requests）。切換前備份＝~/Task1127A/data_bak_pre_hub_1208。
 
 ## 去重審核交付 Ed 的慣例
 - 請 Ed 裁決 pair 時一律直接附每筆刊登的完整掛牌 URL（他要開網頁比對，只給判讀摘要會被退件）＋一句證據判讀與建議。
@@ -155,10 +168,29 @@ category: productivity
 - 展開坑（成本高）：`expand_seeds` 在 fetch 迴圈**之前**跑、**不吃 `--max-minutes`**——新加種子後首輪光展開列表頁就可能數小時。外層 timeout 必須是「展開＋max-minutes 總和」以上的硬上限；首輪展開期間絕不 kill：被打斷的種子展開進度不落佇列，下輪整顆種子從頭展開，耗時直接作廢。
 - **提速走多工作程併行，不是縮延遲**（Ed 12-06 夜修：目標改 ≥800頁/時且**寧慢勿撞**；單程 3–6s 只有 400）：`pick_next(claim=True)` 條件 UPDATE 搶佔＋認領立即 commit（SPA 渲染 5–7s 持 WAL 寫鎖會把所有程鎖死 busy timeout）；鎖檔以 `HOUSEDB_WORKER` 分流；認領回傳把原 status 覆寫回 dict（否則 gone 二次確認誤判）；遺留 leased 60 分自動回收。PR#16 main=9b49e74；5 程延遲 1,2 實測 ≈1,180 頁/時、失敗 0。
 - **延遲下限（教訓 12-06）**：delay 0.5,1.5 會觸發 591 自我冷卻（crawl 宣布 ~2h 禁打，實測 20:40→02:27 才准續跑）；安全檔=WORKERS=4、delay 1,2（≈1,000+/h）。冷卻未結束前絕不硬起跑。關機夜續跑：`~/.hermes/scripts/housedb_resume_0230.sh`（nohup 分離式，可掛一次性 cron 開機補跑）；回填期間老規 1127A kick cron 要 pause 免雙撞 591。
-- **教訓(12-07 上午)**：①一次性 cron 排程落在關機時段、觸發時已過 grace(120s)→被「已刪除（未執行）」，開機後必須主動補跑；②1206B 守門腳本視窗誤用 v≤599 會把 08:25–08:59 也算進去誤殺白天回填——正窗＝00:25–01:29（v=分鐘數 25..89）；③`Connection closed while reading from the driver` 多為 SIGTERM 殺程或瀏覽器併發過高副產品，**崩後快速重啟風暴會二次觸發 591 防呆（本次換到 24h 冷卻 12/08 08:49）**——重啟前先 `grep 冷卻中` 查 worker log、確認 scanloop 瀏覽器負載，並用錯峰啟動（每 worker 相隔 20s）；④等冷卻用常駐 script（sleep 到時點再跑、配 persist_on_release）比一次性 cron 穩（免 grace 盲區）＝`housedb_resume_after_cooldown.sh`。
+- 併行開機撞鎖兩段修（12-08，PR#17/#18，main e4c9082）：①種子展開只由 HOUSEDB_WORKER=1（或獨跑）做——多工同展開會重複抓列表頁且 1 號工展開提交流水把 2–4 號工 connect 冪等寫入餓死到 busy_timeout 上限崩潰；②connect 的 schema_meta 冪等寫入撞鎖時跳過；③工作程 HOUSEDB_BUSY_TIMEOUT=600000。注意展開進行中 2–4 號工 claim 會被餓著等待＝正常，展開完（種子 last_run_at 全新鮮）即全速；勿誤判為掛死而重啟（重啟風暴＝591 冷卻老路）。
+- 教訓：pgrep -c/-f 找 `python3 -m housedb` 必用括號模式 `[p]ython3`，且 timeout 包裝器会让 -f 匹配數翻倍（4 工顯示 8）。
+- **教訓(12-07 上午)**：①一次性 cron 排程落在關機時段、觸發時已過 grace(120s)→被「已刪除（未執行）」，開機後必須主動補跑；②1206B 守門腳本視窗誤用 v≤599 會把 08:25–08:59 也算進去誤殺白天回填——**此常駐守門已依 Ed 指示（12-07）退役，不再掛；停工時機改由 Ed 主動告知**（腳本 housedb_guard_1206b.sh 保留備查，若日後重用必須修窗＝00:25–01:29）；③`Connection closed while reading from the driver` 多為 SIGTERM 殺程或瀏覽器併發過高副產品，**崩後快速重啟風暴會二次觸發 591 防呆（本次換到 24h 冷卻 12/08 08:49）**——重啟前先 `grep 冷卻中` 查 worker log、確認 scanloop 瀏覽器負載，並用錯峰啟動（每 worker 相隔 20s）；④等冷卻用常駐 script（sleep 到時點再跑、配 persist_on_release）比一次性 cron 穩（免 grace 盲區）＝`housedb_resume_after_cooldown.sh`。
 - `pgrep -f`/`pkill -f` 樣串會比中自己的 shell cmdline（命令內容含同字串）→ self-kill；用 `[p]ython3` 中括號擋或直接 kill pid。
 - 停程序坑：`pkill -f <腳本名>` 會連自終端指令（指令行含同字串）一起打死——先 pgrep 定位 python PID 再 `kill -INT`（SIGINT 走 finally 釋放 CrawlLock；SIGTERM 留下鎖檔要等 LOCK_STALE_HOURS=3h 下輪才進得去，且 crawl_run 殘留 running 需手動改 aborted）。foreground nohup 被 gateway 擋 → 常駐迴圈直接以 terminal background=true＋persist_on_release=true 跑腳本。
 - 回填腳本正典：`~/.hermes/scripts/housedb_union_backfill.sh`（delay 3,6 照 cron；核心四區 priority=9 先入庫；日誌 /mnt/d/h-data/housedb/backfill-union.log，收尾 BACKFILL_UNION_DONE；與 03:00 每日 cron 靠 CrawlLock 互斥，回填期間 cron 輪次印 locked 屬正常、不必停 cron）。
 - 「工作排程 0:30 前結束」用時間窗守門實作，不靠人記：cron 00:25 no_agent 跑 `~/.hermes/scripts/housedb_guard_1206b.sh`——pgrep 定位回填工程序（`[b]` 中括號樣式防自比中）、TERM 讓 worker 的 finally 正常釋放鎖與 leased、佇列已 checkpoint 隔天續跑零損失；工作程有界運算（展開 30–90 分）收工自然退出，長爬由外層 timeout 兜底。
 - 591 出售可點連結正解（報告/TXT/KML/housedb 輸出全適用）＝`https://sale.591.com.tw/home/house/detail/2/<id>.html`；`/list/<id>` 打不開、禁用於交付。
+
+## 車位節口徑與座標教訓（12-09 定案，PR#20 main=555ad66）
+- 591 車位 kind 只認結構信號（`parsers/s591.py`）：①出售規格表專用欄「車位坪數／車位種類」②麵包屑類型槽「○○區 車位 (掛牌編號|萬)」③normalize 已判車位。**禁標題/hero 關鍵字**——仲介寫「三車位名邸」類房屋曾被誤染 761/877 筆進車位池（Ed 12-09 指正）。改口徑後全庫重標＝`housedb reparse`（wrapper `~/.hermes/scripts/housedb_reparse_1209.sh`，~8 分，純本地）。
+- reparse 只更新 `listing.kind`；`property.kind` 要另以 SQL 修（無任何車位刊登的 property→改回住宅）。
+- 信義車位層混「含車位價」房屋：`report1127a._house_not_park` 以單價欄註記分流（真車位＝「此物件為車位」；房屋＝「含車位(及加蓋)詳洽」）＋標題格局詞（\d房/廳、套房、住宅、透天、店面）＋>25坪兜底；信義車租同套。
+- 車位售價 ≤400 萬（Ed 12-09）：報告層 `_park_price_ok` 套 park591/parkSY/parkOH，缺價保留。
+- **座標**：housedb 大量 import 使 1,645 個 property 共用同一回退中心點（25.0564617,121.5281307，距合江街中心恆 1235m）→ 591 車位 1km 節假性 0 件、住宅節也漏。回填＝PhaseA 用 `det_591.jsonl` v8 pins 按 sid 直修 DB（234 個）＋hub 繼承舊車位池座標（`data_bak_pre_hub_1208/park_591*.json` 110＋196 全有校過 pin，fallback 才頂替）。OSM 對台北巷級地址定位成功率 3/87＝不可用；純路段地址（無巷號）不定位，留 fallback 由 1km 閘自然排除＝寧缺勿錯。
+- 最終版守門（12-10）：one-shot cron 12:30/15:30/18:30（c8e449d668b3/8970f81dd137/24a5350b0fc9）no_agent 跑 `~/.hermes/scripts/run_1127a_final_guard.sh`＝p9 pending+failed≤80 才跑收尾鏈；marker `~/Task1127A/data/final_sent_$DATE.flag` 防一日雙送。
+- 純本地重產（不碰 591 站）＝`~/Task1127A/scripts/run_1127a_v2_regen.sh`：hub→還原 1208 基線 state.json（diff 基準）→report→kml→MEDIA: 投遞；改 caption 即可重送新版。
+- patch 慣例坑（本日兩發）：old_string 跨多行且含尾線時，new_string 忘記原樣帶回尾線會弄丟 `parkR591`/`parkOH` 載入列→patch 後必 read_file 覆核該區塊。
+
+## 永慶修好＋實價登錄節（12-09 同日二修）
+- **永慶售恆 0 件真相**：fetcher 原打 `newhouse_filter`（新成屋頁、0 公寓）。正解＝各區 `/list/台北市-<區>_c/公寓_kw`（關鍵字頁、混少量非公寓由下游類型過濾兜底）＋`?page=N` 分頁（≥20 卡續抓）；錨點位移**不可跨頁混用**，逐頁切 block。robots 僅封 Feed/api，一般+Googlebot UA 皆通。修後 3km 公寓 66 件。
+- **1127A 第五節 實價登錄**（Ed 12-09 指定）：`fetch_lvr_apt.py`＝正典 season 池 12 季 `a_lvr_land_a.csv`（臺北市成屋買賣；第2列為英文對照列必跳）× 建物型態 startswith 公寓 × 交易標的含建物 × 近一年（民國日期=(西元-1911)）× 案號跨季去重 × 定位後≤1km。單價萬/坪＝單價元平方公尺×3.30578/1e4。
+- **實價門牌定位**：`geo_door` 常 miss（DB hao 為純數字、實價常記「258巷20號」而 DB 只收雙號/鄰號）→ fetch 內建 `geo_door2`＝同(code,road,巷,弄)最近號插補（gap≤6 直用、≤20 兜底，來源標「門牌庫近號」），優於 OSM 路段插值；不用 Nominatim。KML 錢幣圖示層（`placemark_lvr`，Folder 掛銷售 KML）。
+- 新池已登記 pool_registry：`tp_doorplate_202612`（data.taipei 民政局門牌位置數值 119MB，供 db 重建；查詢庫仍用 door_taipei.db）、`lvr_apt_1k`（STALE 條件＝115S4 公告約 1 月中）。
+- **591 租賃假價陷阱（12-09，Ed 指正 22369687=888 實為 16,800）**：fill_common 欄位標籤「租金」會中招行銷文案「租金包含網路,另有額外費用888元/月」→ 138/1771 筆收價＝管理費/附加費。正典=`s591._rent_price`：規格表「租金」獨立標籤行＋純數字值 > hero 窗（排除管理費/清潔費/服務費/費用/附加前導）> og desc；改後必 reparse 全庫＋hub 重建＋報告重產。偵測式：`listing_snapshot.price<3000 且 source=591 rent` 應為 0（車位租另論）。
 

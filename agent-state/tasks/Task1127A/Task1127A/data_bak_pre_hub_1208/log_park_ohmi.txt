@@ -1,0 +1,87 @@
+sitemap 全站 992
+車位件 580 北市標題 75
+進度 40 580 售 0 租 7
+進度 80 580 售 0 租 17
+進度 120 580 售 0 租 26
+進度 160 580 售 0 租 29
+進度 200 580 售 0 租 33
+進度 240 580 售 0 租 40
+進度 280 580 售 0 租 42
+進度 320 580 售 0 租 58
+進度 360 580 售 0 租 64
+進度 400 580 售 0 租 64
+進度 440 580 售 0 租 67
+進度 480 580 售 0 租 73
+進度 520 580 售 0 租 89
+進度 560 580 售 0 租 93
+Traceback (most recent call last):
+  File "/home/kevin/Task1127A/scripts/fetch_park_ohmi.py", line 166, in <module>
+    main()
+    ~~~~^^
+  File "/home/kevin/Task1127A/scripts/fetch_park_ohmi.py", line 159, in main
+    save_json('park_ohmi.json', sorted(s, key=lambda x: x['距離m']) + supp)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/kevin/Task1127A/scripts/t1127lib.py", line 173, in save_json
+    json.dump(obj, open(path, 'w', encoding='utf-8'), indent=1)
+                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: expected str, bytes or os.PathLike object, not list
+sitemap 全站 992
+車位件 580 北市標題 75
+進度 40 580 售 0 租 7
+Traceback (most recent call last):
+  File "/home/kevin/Task1127A/scripts/fetch_park_ohmi.py", line 175, in <module>
+    main()
+    ~~~~^^
+  File "/home/kevin/Task1127A/scripts/fetch_park_ohmi.py", line 164, in main
+    sale, rent = asyncio.run(run(order))
+                 ~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/kevin/.hermes/tools/python-3.14.9+20261021-linux-x64/lib/python3.14/asyncio/runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/kevin/.hermes/tools/python-3.14.9+20261021-linux-x64/lib/python3.14/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kevin/.hermes/tools/python-3.14.9+20261021-linux-x64/lib/python3.14/asyncio/base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/kevin/Task1127A/scripts/fetch_park_ohmi.py", line 97, in run
+    open(D + 'park_ohmi_resume.json', 'w', encoding='utf-8'))
+         ^
+NameError: name 'D' is not defined. Did you mean: 'd'?
+sitemap 全站 992
+車位件 580 北市標題 75
+續跑載入 售 0 租 7
+進度 40 573 售 0 租 10
+進度 80 573 售 0 租 18
+進度 120 573 售 0 租 27
+進度 160 573 售 0 租 30
+進度 200 573 售 0 租 37
+進度 240 573 售 0 租 41
+進度 280 573 售 0 租 43
+進度 320 573 售 0 租 61
+進度 360 573 售 0 租 64
+進度 400 573 售 0 租 66
+進度 440 573 售 0 租 67
+進度 480 573 售 0 租 77
+進度 520 573 售 0 租 92
+進度 560 573 售 0 租 93
+ohmi車位 售池 0 租池 94 未定位補充 0
+OHMI_DONE
+sitemap 全站 992
+車位件 580 北市標題 75
+進度 40 580 售 0 租 7
+進度 80 580 售 0 租 16
+進度 120 580 售 0 租 23
+進度 160 580 售 0 租 26
+進度 200 580 售 0 租 29
+進度 240 580 售 0 租 36
+進度 280 580 售 0 租 38
+進度 320 580 售 0 租 54
+進度 360 580 售 0 租 60
+進度 400 580 售 0 租 60
+進度 440 580 售 0 租 63
+進度 480 580 售 0 租 69
+進度 520 580 售 0 租 85
+進度 560 580 售 0 租 88
+ohmi車位 售池 0 租池 89 未定位補充 0
+OHMI_DONE
