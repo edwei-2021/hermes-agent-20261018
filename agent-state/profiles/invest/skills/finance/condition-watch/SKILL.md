@@ -23,6 +23,7 @@ metadata:
 - 排程：`condition-watch` 盤中 `0,30 9-13 * * 1-5`（腳本內再 gate 9:00-13:35）；`condition-postclose` `0,30 18-19 * * 1-5`（gate 17:45-20:00）。時區 Asia/Taipei。
 
 ## 盤中高頻快照推播（「每 N 分鐘回報到某時刻」類需求）
+- **交易類警報必須在響起當下可執行（執行時段閘門，先於一切信號設計）**：推播前檢查「使用者收到通知的時刻，該標的是否仍可下單、且當日內仍留有獲利回補時間窗」。信訊號時段與可執行時段錯位＝警報變噪音：例上櫃股(TPEx)放空僅下午盤可下單，盤中高點回落類信號多發生在上午，響起時跌段已走完、13:00 後只剩 30 分鐘回補窗 → 對放空當沖根本不可執行，這種監控不得交付。輪詢頻率不可粗於信號速度（每小時排程抓不到盤中反轉，會落在兩次輪詢之間）。設計前先確認標的的可交易時段＋回補窗；不可行就直接告知使用者無法照-request做，勿硬建。使用者否決某監控方案時全拆（cron+腳本+狀態檔），記憶記「勿重建」，勿自行重建。
 - 可跑範例：profile `scripts/stock_track.py`（**多檔**盤中快照追蹤器：股票清單讀 `macro/track_config.json`＝`{"stocks":[{code,name,yahoo,ex(tse|otc),buy_zone,confirm(可null),sell_zone,news_zh,news_en}]}`——換股/加減檔只改這個 JSON，腳本與 cron 不用動；內容：現值/日高低/買賣一/量能节奏/MA20/大盤 ^TWII/條件狀態/國內外新增新聞去重）。推播語意：任一檔觸發即推**整則含全部檔快照**；去重/狀態檔＝`macro/track_seen_multi.json`、`track_push_state_multi.json`（state 逐檔存 last_price/cond，頂層 `_ts`）。固定股舊版 realtek_* 腳本與狀態檔保留為歷史。
 - **即時價源用證交所 MIS JSON，不用 Yahoo**：Yahoo 對 .TW 有固定 15–20 分鐘授權延遲（無法調），使用者會抱怨「落差太大」。MIS（證交所自價量站背後端點，即時差幾秒）：
   `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_<code>.tw&json=1&delay=0`，**必要 Referer 標頭** `https://mis.twse.com.tw/stock/fibest.jsp`。回傳 `msgArray[0]`：`y`昨收 `o`開 `h`/`l`日高低 `z`最新價（為 `"-"` 時退回 `trade.z` 最近成交——上櫃 otc 盤中也常見 `z="-"`，退回是必須的不是只在休市）`v`成交量(張，×1000=股) `b`/`a`買賣一(底線分隔字串，split('_')[0]) `t`最新時間HHMMSS。上市 `tse_<code>.tw`、上櫃同端點 `otc_<code>.tw`（欄位全同，v 亦張）；**ex_ch 逗號串多檔實測回空 msgArray——多檔必須逐檔 curl**（每分鐘×N 檔沒問題）。指數 ex_ch 碼不穩，大盤仍走 Yahoo ^TWII。MIS 掛掉才退回 Yahoo 並在訊息標註「Yahoo(延遲15-20分)」讓使用者辨識。

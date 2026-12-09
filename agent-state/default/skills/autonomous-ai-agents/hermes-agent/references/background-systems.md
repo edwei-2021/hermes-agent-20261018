@@ -41,7 +41,26 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   `~/.hermes/scripts/`. Passing `~/.hermes/scripts/foo.py` or an
   absolute path fails with "Script file not found" even when the file
   exists; do not chase the path, just strip it to the filename.
-  CLI: `hermes cron create '<cron>' --name <n> --script foo.py --deliver <target> --no-agent`.
+  CLI: `hermes cron create '<cron>' '<prompt>' --name <n> --script foo.py --deliver <target> --no-agent`
+  — on `create`, schedule and prompt are **positional**; `--schedule`/`--prompt`
+  exist only on `edit` and are rejected by `create`.
+- **Credentialless satellite profiles cannot deliver to arbitrary chats.**
+  A satellite (no platform token) delivery to `telegram:<chat_id>` fails
+  closed with `platform 'telegram' not configured/enabled` unless the
+  primary's `profile_routes` maps that exact chat to the satellite — an
+  explicit deliver target does NOT borrow the primary's adapter for new
+  chats. Fix: recreate the job under the PRIMARY (default) profile, which
+  delivers natively. If the canonical script/state live in the satellite,
+  put a thin shim under `~/.hermes/scripts/` that `subprocess.run`s the
+  satellite script by absolute path and forwards stdout (scripts that
+  resolve data paths via `dirname(dirname(__file__))` must keep running
+  from their original location or they silently rebase their state dir).
+- **Verifying a no-agent script job's delivery:** empty stdout = silent
+  tick (no message sent) yet `last_status=ok`, so one ok tick does not
+  prove the chat is reachable — wait for a tick with non-empty output,
+  or send a one-shot `hermes send -t <platform>:<chat_id>` through the
+  owning profile to prove the route. Read `last_status` /
+  `last_delivery_error` from that profile's `cron/jobs.json`.
 - **A pause stops FUTURE fires, not the in-flight one.** A job whose
   scheduled fire lands moments before the pause takes effect starts and
   runs to completion, and its delivery still arrives. When pausing a job

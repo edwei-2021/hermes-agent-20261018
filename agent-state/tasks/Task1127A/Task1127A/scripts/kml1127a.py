@@ -166,6 +166,7 @@ def style_block(n):
         s += '<Style id="rankmid"><IconStyle><Icon><href>%s</href></Icon></IconStyle>%s</Style>' % (ICONS['mid'], BAL)
         s += '<Style id="rankbot"><IconStyle><Icon><href>%s</href></Icon></IconStyle>%s</Style>' % (ICONS['bot'], BAL)
     s += '<Style id="center"><IconStyle><scale>1.3</scale><Icon><href>http://maps.google.com/mapfiles/kml/paddle/blu-circle.png</href></Icon></IconStyle></Style>'
+    s += '<Style id="lvr"><IconStyle><Icon><href>http://maps.google.com/mapfiles/kml/shapes/money.png</href></Icon></IconStyle>%s</Style>' % BAL
     return s
 
 def pick_style(rank, n):
@@ -217,6 +218,17 @@ def placemark_rent(x, n):
            '<Point><coordinates>%s,%s,0</coordinates></Point></Placemark>' % (
                esc(name), desc, st, x['xy'][1], x['xy'][0])
 
+def placemark_lvr(x):
+    desc = ('實價登錄（公寓買賣・內政部成屋申報）<br>日期：%s<br>地址：%s<br>樓層：%s（共%s層）<br>'
+            '總價：%s萬｜每坪：%s萬/坪<br>格局：%s｜距中心：%sm<br>案號：%s') % (
+        esc(x.get('日期')), esc(x.get('地址')), esc(x.get('樓層') or '?'), esc(x.get('總樓層') or '?'),
+        esc(x.get('總價萬') or '?'), esc(x.get('每坪萬') or '?'), esc(x.get('格局') or ''),
+        esc(x.get('距離m')), esc(x.get('案號')))
+    return '<Placemark><name>實價 %s %s萬</name><description><![CDATA[%s]]></description><styleUrl>#lvr</styleUrl>' \
+           '<Point><coordinates>%s,%s,0</coordinates></Point></Placemark>' % (
+               esc((x.get('日期') or '').replace('/', '.')), esc(x.get('總價萬') or '?'), desc,
+               esc(x.get('經度')), esc(x.get('緯度')))
+
 def kml_wrap(name, desc, body, n):
     head = ('<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
             '<name>%s</name><description>%s</description>%s%s'
@@ -225,20 +237,23 @@ def kml_wrap(name, desc, body, n):
             ) % (esc(name), esc(desc), style_block(n), rank_num_style(n), CENTER[1], CENTER[0])
     return head + body + '</Document></kml>'
 
-def render(rows, builder, path, name, desc):
+def render(rows, builder, path, name, desc, extra=''):
     n = max([x['rank'] for x in rows if x.get('rank')], default=0)
     nopos = [x for x in rows if not x['xy']]
     placemarks = [builder(x, n) for x in rows if x['xy']]
-    open(path, 'w', encoding='utf-8').write(kml_wrap(name, desc, ''.join(placemarks), n))
+    open(path, 'w', encoding='utf-8').write(kml_wrap(name, desc, ''.join(placemarks) + extra, n))
     return len(placemarks), len(nopos), n
 
 today = time.strftime('%Y-%m-%d')
 sale_rows, sale_n = build_sale()
 rent_rows, rent_n = build_rent()
+lvra_k = [x for x in ld('lvr_apt_1k.json', []) if x.get('經度')]
+lvr_folder = ('<Folder><name>實價登錄・公寓買賣（近1年・1km・%d件）</name>%s</Folder>' % (len(lvra_k), ''.join(placemark_lvr(x) for x in lvra_k))) if lvra_k else ''
 fs = os.path.expanduser(f'~/Task1127A/任務1127A-合江街1km-銷售公寓-{today}.kml')
 fr = os.path.expanduser(f'~/Task1127A/任務1127A-合江街1km-套房出租-{today}.kml')
 c1, m1, n1 = render(sale_rows, placemark_sale, fs, f'任務1127A 銷售公寓（1km・2至4樓）{today}',
-                    '每坪單價排行 1＝每坪最低；綠色前1/3、黃色中間、紅色後1/3，1-10名以編號標示；資料截至最後掃描日')
+                    '每坪單價排行 1＝每坪最低；綠色前1/3、黃色中間、紅色後1/3，1-10名以編號標示；錢幣圖示＝實價登錄公寓買賣（近1年）；資料截至最後掃描日',
+                    extra=lvr_folder)
 c2, m2, n2 = render(rent_rows, placemark_rent, fr, f'任務1127A 套房出租（1km・≤10坪）{today}',
                     '每坪月租排行 1＝每坪最低；配色同上；資料截至最後掃描日')
 print('KML售', c1, '件（可排', n1, '，無座標略過', m1, '）', fs)
