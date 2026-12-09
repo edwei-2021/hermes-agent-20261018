@@ -36,10 +36,37 @@ for _r in park591 + parkSY:
 # Ed 12-02：排除純機械車位（坡道機械屬之；平面但入口機械的車位本體是平面，保留）
 park591 = [r for r in park591 if r['分類'] != '機械']
 parkSY = [r for r in parkSY if r['分類'] != '機械']
+# 12-09 修：信義車位層混入「含車位價」的房屋（如1998萬精裝兩房加車位）——
+# 真車位頁單價欄註「此物件為車位」；註「含車位(及加蓋)詳洽」或標題帶坪數格局者踢出。
+import re as _re_np
+def _house_not_park(r):
+    t = str(r.get('標題') or '')
+    up = str(r.get('單價') or '')
+    if '此物件為車位' in up:
+        return False
+    if '含車位' in up:
+        return True
+    if _re_np.search(r'[兩一二三四五六1-6]\s*[房廳]|套房|住宅|透天|店面', t):
+        return True
+    try:
+        return float(r.get('坪')) > 25
+    except (TypeError, ValueError):
+        return False
+parkSY = [r for r in parkSY if not _house_not_park(r)]
+# Ed 12-09：車位售價上限 400 萬（排除停車塔/整層車位交易等超大標的）
+def _park_price_ok(r):
+    try:
+        return float(r.get('總價萬')) <= 400
+    except (TypeError, ValueError):
+        return True
+park591 = [r for r in park591 if _park_price_ok(r)]
+parkSY = [r for r in parkSY if _park_price_ok(r)]
 parkR591 = [r for r in ld('park_591_rent.json') if r.get('分類') != '機械']
 parkRSY = [r for r in ld('park_sinyi_rent.json') if r.get('分類') != '機械']
+parkRSY = [r for r in parkRSY if not _house_not_park(r)]
 # Ed 12-02 三來源方案1+3：停車市場 ohmi（售+租）＋ PTT home-sale 車位出租（純機械同規則排除）
 parkOH = [r for r in ld('park_ohmi.json') if r.get('分類') != '機械']
+parkOH = [r for r in parkOH if _park_price_ok(r)]
 parkROH = [r for r in ld('park_ohmi_rent.json') if r.get('分類') != '機械']
 parkRPTT = [r for r in ld('park_ptt_rent.json') if r.get('分類') != '機械']
 for _r in parkOH + parkROH + parkRPTT:
@@ -360,6 +387,34 @@ if not parkR_all:
     L.append('（本期1公里內查無車位出租掛牌）')
     L.append('')
 
+# ── 第五節 實價登錄（公寓買賣・近一年・1km）Ed 12-09 新增 ──
+lvra = ld('lvr_apt_1k.json')
+L.append('═══ 第五節 實價登錄（公寓買賣・1公里內・近一年・內政部案號）═══')
+L.append('')
+if lvra:
+    _ups = sorted(x['每坪萬'] for x in lvra if x.get('每坪萬'))
+    if _ups:
+        L.append('摘要：%d 件｜每坪中位數 %s萬/坪｜區間 %s～%s萬/坪（成屋買賣、含所有樓層）' % (
+            len(lvra), _ups[len(_ups) // 2], _ups[0], _ups[-1]))
+    import datetime as _dt
+    _nowy = _dt.date.today().year
+    for x in lvra:
+        _ay = ''
+        _cy = (x.get('屋齡年') or '')[:3]
+        if _cy.isdigit() and len(_cy) == 3:
+            _ay = '｜屋齡%d年' % (_nowy - (int(_cy) + 1911))
+        L.append('  ' + str(x.get('日期')) + '｜' + str(x.get('總價萬') or '?') + '萬｜' +
+                 str(x.get('每坪萬') or '?') + '萬/坪｜' + (x.get('區') or '') + (x.get('地址') or '').replace('臺北市', '') +
+                 '｜' + (x.get('樓層') or '?') + ('(共%s層)' % x['總樓層'] if x.get('總樓層') else '') +
+                 '｜' + (x.get('格局') or '') + _ay +
+                 '｜距中心' + str(x.get('距離m')) + 'm' +
+                 ('｜備註:' + x['備註'].rstrip('；;') if x.get('備註') else '') +
+                 '｜案號 ' + str(x.get('案號')))
+    L.append('')
+else:
+    L.append('（近一年查無1公里內公寓買賣實價登錄）')
+    L.append('')
+
 L.append('═══ 附錄 ═══')
 if nopin591:
     L.append('附錄一 591出租無pin件（' + str(len(nopin591)) + ' 件，平台未提供座標，僅備查）')
@@ -380,7 +435,7 @@ try:
         L.append('')
 except Exception:
     pass
-L.append('方法說明：本期口徑＝半徑1公里、銷售公寓限2/3/4樓（樓層未知排除）、無座標件排除；坪數以詳情頁權狀坪數為正典（列表僅參考）；距離以物件實際座標（591詳情pin／信義detailData／門牌庫實測／OSM），禁行政區中心近似；永慶僅各區列表前32筆；PTT為個人發文自報條件；門牌定位用民政局門牌庫（中心真值校±3m）。')
+L.append('方法說明：本期口徑＝半徑1公里、銷售公寓限2/3/4樓（樓層未知排除）、無座標件排除；坪數以詳情頁權狀坪數為正典（列表僅參考）；距離以物件實際座標（591詳情pin／信義detailData／門牌庫實測／OSM），禁行政區中心近似；永慶為各區「公寓_kw」關鍵字頁全分頁；PTT為個人發文自報條件；門牌定位用民政局門牌庫（中心真值校±3m）；實價登錄節＝內政部買賣申報季檔（成屋、建物型態＝公寓、近一年、門牌庫定位≤1km、同一案號跨季去重）。')
 txt = '\n'.join(L) + '\n'
 fn = os.path.expanduser(f'~/Task1127A/任務1127A-合江街1km-公寓2至4樓銷售與套房租金-{today}.txt')
 open(fn, 'w', encoding='utf-8').write(txt)

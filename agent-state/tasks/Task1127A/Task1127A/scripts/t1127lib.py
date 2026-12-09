@@ -2,7 +2,9 @@
 import os, re, sys, json, time, math, socket, sqlite3, subprocess, unicodedata
 
 PY = sys.executable
-D = os.path.expanduser('~/Task1127A/data/')
+D = os.environ.get('TASK1127A_DATA') or os.path.expanduser('~/Task1127A/data/')
+if not D.endswith('/'):
+    D += '/'
 os.makedirs(D, exist_ok=True)
 CLAT, CLNG = 25.056948, 121.540387  # 合江街55巷31號 OSM正典
 R = 3000
@@ -81,7 +83,9 @@ RE_ADDR = re.compile(r'(台?北市)?\s*([一-龥]{2,3}區)?\s*([一-龥0-9\-之]
 
 def geo_door(addr):
     dmap, idx = door_idx()
-    a = N(addr).replace(' ', '')
+    # 12-09 修：RE_ADDR 的「台?北市」不認「臺」→「臺北市X區Y路」路名組會吞掉市區字必 MISS。
+    # 一律先 臺→台 正規化再解析。
+    a = N(addr).replace(' ', '').replace('臺', '台')
     m = RE_ADDR.search(a)
     if not m:
         return None

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 1206A 加密貨幣每5分鐘檢查：BTC/ETH 現價＋機械式動能統計（script-only，stdout 非空即推播）。
 # 推送閘門（與上次「已推播」報告比基準價）：|Δ|≥0.5% 立即推播並註明觸發、基準重設；
-# 未達則靜音，連續 4 次檢查（≈20分）未觸發才發一次定期回報（心跳不重設基準）。
+# 未達則靜音，連續 8 次檢查（≈40分）未觸發才發一次定期回報（心跳不重設基準）。
 # 每則推播附 1 小時 ±0.5% 先觸邊界的歷史頻率預估；預估滿 1 小時後的 tick 自動發「預測檢核」。
 # 靜音條件：macro/crypto_until.txt（ISO 時間）過期或不存在 → 輸出空。
 # 價格源：CoinGecko 主、Binance 備（區間/K線一律 Binance）；DNS 掛時走 --doh-url。
@@ -15,7 +15,7 @@ UNTIL = os.path.join(M, "crypto_until.txt")
 STATE = os.path.join(M, "crypto_push_state.json")
 PRED = os.path.join(M, "crypto_pred.json")
 THRESH = 0.5   # %
-MAX_SILENT = 4  # 連續未觸發次數上限（4×5分≈20分）
+MAX_SILENT = 8  # 連續未觸發次數上限（8×5分≈40分）
 BAND = 0.5     # 觸達預估的上下帶寬 %
 CST = datetime.timezone(datetime.timedelta(hours=8))
 now = datetime.datetime.now(CST)
@@ -182,7 +182,7 @@ if st and st.get("btc") and st.get("eth"):
             json.dump(st, open(STATE, "w"))
             gate_push = True
 else:
-    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每4次檢查≈20分鐘回報一次，基準不重設）" % THRESH
+    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每8次檢查≈40分鐘回報一次，基準不重設）" % THRESH
     json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
     gate_push = True
 
