@@ -126,7 +126,7 @@ loginctl enable-linger "$USER" 2>/dev/null || echo "⚠ 手動執行：loginctl 
 
 log "6 密鑰（不進 git，必須人工）"
 echo "依 $S/config/env-var-names.txt 名稱清單，將各值放入："
-echo "  ~/.hermes/.env（主）＋ ~/.hermes/profiles/{invest,reporter,rewriter,scanner,watchdog}/.env"
+echo "  ~/.hermes/.env（主）＋ ~/.hermes/profiles/{invest,reporter,rewriter,scanner,watchdog,sysops}/.env"
 echo "  TG bot token ×5、LINE channel access token、LINE token 檔 → ~/.hermes/line-token.json"
 echo "  GitHub：建議建 fine-grained PAT（僅限 $REPO、無 Administration）後 gh auth login"
 ask "密鑰已放好，繼續？" || echo "可稍後補放再執行第 8 節"
@@ -148,7 +148,7 @@ systemctl --user start hermes-gateway.service 2>/dev/null || echo "⚠ 啟動失
 sleep 5
 if systemctl --user is-active --quiet hermes-gateway.service; then
   echo "gateway ✓"
-  hermes send -t "telegram:6492216968" "新機復原完成測試" 2>/dev/null \
+  hermes send -t "telegram:-1004465846558" "新機復原完成測試" 2>/dev/null \
     && echo "hermes send ✓（TG Home 應收到）" || echo "⚠ hermes send 失敗，查 token / PATH"
 else
   echo "⚠ gateway 未起，排查後重跑本節"
