@@ -1,0 +1,42 @@
+調價 5152MB 2480 → 2450
+下架移出 sale_sinyi.json 1174VB 3180
+下架移出 sale_sinyi.json 5065BB 2980
+調價 56320G 2240 → 2200
+調價 9821RH 1960 → 1888
+調價 0847PD 1580 → 1498
+sale_sinyi.json 覆核進度 60 291
+調價 1115TQ 1498 → 1438
+下架移出 sale_sinyi.json 7381MN 2488
+下架移出 sale_sinyi.json 3881RW 3988
+下架移出 sale_sinyi.json 0591DS 1780
+sale_sinyi.json 覆核進度 120 291
+調價 6770SH 1850 → 1900
+調價 7569FJ 4888 → 4650
+下架移出 sale_sinyi.json 3206VK 3200
+sale_sinyi.json 覆核進度 180 291
+下架移出 sale_sinyi.json 6386FZ 3498
+下架移出 sale_sinyi.json 3252PQ 2700
+調價 0194FF 4788 → 4320
+調價 3634GP 4268 → 3998
+調價 3990NY 3980 → 3860
+sale_sinyi.json 覆核進度 240 291
+調價 1177BV 3700 → 3500
+下架移出 sale_sinyi.json 3955PY 2760
+下架移出 sale_sinyi.json 3507JD 4688
+sale_sinyi.json 共 291 調價 11 下架移出 10 限流保留 0
+park_sinyi.json 覆核進度 60 214
+下架移出 park_sinyi.json 7287BK 290.0
+park_sinyi.json 覆核進度 120 214
+下架移出 park_sinyi.json 8197VZ 91.0
+park_sinyi.json 覆核進度 180 214
+park_sinyi.json 共 214 調價 0 下架移出 2 限流保留 0
+SINYI_REFRESH_DONE
+REPORT /home/kevin/Task1127A/任務1127A-合江街1km-公寓2至4樓銷售與套房租金-2026-12-03.txt
+件數：591售 61 信義售 25 永慶售 0 PTT售 0 ｜591租 145 信義租 0 LVR租近2年 552 ｜591車 8 信義車 24 ohmi車 0 ｜車租(排純機械) 26 （坡平 22 平面入口機械 4 未標 0 ）
+diff 新增 0 下架 2 調價 2
+下架追蹤：有重掛 119 件、未見重掛 95 件（新下架 1／追蹤中 94）、待複核 391 件（明細見報告）
+MEDIA:/home/kevin/Task1127A/任務1127A-合江街1km-公寓2至4樓銷售與套房租金-2026-12-03.txt
+watch: registry 3468 在刊登 2777 下架有重掛 119 下架未見重掛 106 待複核 466
+arch_items: 本期寫入 289 列（新抓591明細 0，明細抓取失敗 0）
+COVERAGE 頁面快照 289/289（本期新渲染 2、快取沿用 287、失敗 0）｜欄位明細 86/289｜PTT正文新增 0
+ARCHDIR /mnt/d/h-data/1127a-archive/

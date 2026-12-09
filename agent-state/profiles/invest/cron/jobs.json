@@ -23,15 +23,15 @@
       "schedule_display": "0 9,13,17,21 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 30
+        "completed": 40
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-25T20:02:30.217687+08:00",
-      "next_run_at": "2026-12-07T13:00:00+08:00",
-      "last_run_at": "2026-12-07T09:03:18.062012+08:00",
+      "next_run_at": "2026-12-09T21:00:00+08:00",
+      "last_run_at": "2026-12-09T17:03:30.711410+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -51,9 +51,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:00:00+08:00",
-        "dispatched_at": "2026-12-07T09:00:22.332549+08:00",
-        "lateness_seconds": 22.3,
+        "scheduled_at": "2026-12-09T17:00:00+08:00",
+        "dispatched_at": "2026-12-09T17:00:27.959402+08:00",
+        "lateness_seconds": 28.0,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -145,15 +145,15 @@
       "schedule_display": "10 * * * *",
       "repeat": {
         "times": null,
-        "completed": 176
+        "completed": 220
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-26T17:08:27.505620+08:00",
-      "next_run_at": "2026-12-07T10:10:00+08:00",
-      "last_run_at": "2026-12-07T09:11:31.131250+08:00",
+      "next_run_at": "2026-12-09T19:10:00+08:00",
+      "last_run_at": "2026-12-09T18:11:04.085037+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -174,9 +174,9 @@
       "timezone": "Asia/Taipei",
       "fire_claim": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:10:00+08:00",
-        "dispatched_at": "2026-12-07T09:10:59.014511+08:00",
-        "lateness_seconds": 59.0,
+        "scheduled_at": "2026-12-09T18:10:00+08:00",
+        "dispatched_at": "2026-12-09T18:10:28.367174+08:00",
+        "lateness_seconds": 28.4,
         "kind": "on_time"
       }
     },
@@ -203,20 +203,23 @@
       "schedule_display": "0 7 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 6
+        "completed": 8
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T09:24:05.928183+08:00",
-      "next_run_at": "2026-12-08T07:00:00+08:00",
-      "last_run_at": "2026-12-07T08:22:54.425855+08:00",
+      "next_run_at": "2026-12-10T07:00:00+08:00",
+      "last_run_at": "2026-12-09T08:03:42.933286+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-08T08:58:37.257762+08:00",
+        "detail": "GatewayClientError: Gateway connection failed; no local fallback"
+      },
       "failure_streak": 0,
       "deliver": "origin",
       "origin": {
@@ -235,14 +238,14 @@
       "timezone": "Asia/Taipei",
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T07:00:00+08:00",
-        "dispatched_at": "2026-12-07T08:19:26.484086+08:00",
-        "lateness_seconds": 4766.5,
+        "scheduled_at": "2026-12-09T07:00:00+08:00",
+        "dispatched_at": "2026-12-09T07:49:33.191676+08:00",
+        "lateness_seconds": 2973.2,
         "kind": "late"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "c321e2c5faf74f329093405e255e0f89"
+        "df3702474fd84a53b4407aca41ecebc9"
       ]
     },
     {
@@ -268,15 +271,15 @@
       "schedule_display": "40 8 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 5
+        "completed": 8
       },
-      "enabled": false,
-      "state": "paused",
-      "paused_at": "2026-12-07T08:37:57.453697+08:00",
-      "paused_reason": "12/07 盘前扫描已按用户要求手动执行并将推送，避免 08:40 重复推送",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
       "created_at": "2026-11-27T09:24:06.411890+08:00",
-      "next_run_at": "2026-12-07T08:40:00+08:00",
-      "last_run_at": "2026-12-04T09:07:24.434613+08:00",
+      "next_run_at": "2026-12-10T08:40:00+08:00",
+      "last_run_at": "2026-12-09T08:49:30.508064+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -299,14 +302,14 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T08:40:00+08:00",
-        "dispatched_at": "2026-12-04T08:55:46.484896+08:00",
-        "lateness_seconds": 946.5,
-        "kind": "late"
+        "scheduled_at": "2026-12-09T08:40:00+08:00",
+        "dispatched_at": "2026-12-09T08:40:51.731351+08:00",
+        "lateness_seconds": 51.7,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "971c18c2ce0d446093196537e852728a"
+        "1f798ffeb69c46c6b85e897b5ee08afa"
       ]
     },
     {
@@ -332,15 +335,15 @@
       "schedule_display": "50 13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 5
+        "completed": 8
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T09:24:06.936503+08:00",
-      "next_run_at": "2026-12-07T13:50:00+08:00",
-      "last_run_at": "2026-12-04T13:58:29.035076+08:00",
+      "next_run_at": "2026-12-10T13:50:00+08:00",
+      "last_run_at": "2026-12-09T14:13:50.936142+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -363,14 +366,14 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T13:50:00+08:00",
-        "dispatched_at": "2026-12-04T13:50:27.738510+08:00",
-        "lateness_seconds": 27.7,
+        "scheduled_at": "2026-12-09T13:50:00+08:00",
+        "dispatched_at": "2026-12-09T13:50:09.086608+08:00",
+        "lateness_seconds": 9.1,
         "kind": "on_time"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "3f52f45c13f748a9943704716b17b915"
+        "513d37a71f2240559df6a015ce2315ea"
       ]
     },
     {
@@ -396,15 +399,15 @@
       "schedule_display": "0,30 9-13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 50
+        "completed": 79
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T17:53:57.843649+08:00",
-      "next_run_at": "2026-12-07T09:30:00+08:00",
-      "last_run_at": "2026-12-07T09:00:37.026017+08:00",
+      "next_run_at": "2026-12-10T09:00:00+08:00",
+      "last_run_at": "2026-12-09T13:30:53.266367+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -430,9 +433,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:00:00+08:00",
-        "dispatched_at": "2026-12-07T09:00:22.332549+08:00",
-        "lateness_seconds": 22.3,
+        "scheduled_at": "2026-12-09T13:30:00+08:00",
+        "dispatched_at": "2026-12-09T13:30:46.918208+08:00",
+        "lateness_seconds": 46.9,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -460,15 +463,15 @@
       "schedule_display": "0,30 18-19 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 24
+        "completed": 34
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T17:54:11.181083+08:00",
-      "next_run_at": "2026-12-07T18:00:00+08:00",
-      "last_run_at": "2026-12-04T19:30:54.728339+08:00",
+      "next_run_at": "2026-12-09T19:00:00+08:00",
+      "last_run_at": "2026-12-09T18:30:54.552498+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -488,9 +491,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T19:30:00+08:00",
-        "dispatched_at": "2026-12-04T19:30:43.295498+08:00",
-        "lateness_seconds": 43.3,
+        "scheduled_at": "2026-12-09T18:30:00+08:00",
+        "dispatched_at": "2026-12-09T18:30:44.178851+08:00",
+        "lateness_seconds": 44.2,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -518,15 +521,15 @@
       "schedule_display": "10 22 * 11,12,1,2,3 * 1-5",
       "repeat": {
         "times": null,
-        "completed": 10
+        "completed": 12
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T21:57:43.288222+08:00",
-      "next_run_at": "2026-12-07T22:10:01+08:00",
-      "last_run_at": "2026-12-06T22:22:10.684060+08:00",
+      "next_run_at": "2026-12-09T22:10:01+08:00",
+      "last_run_at": "2026-12-08T22:20:45.110396+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -549,14 +552,14 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-06T22:10:01+08:00",
-        "dispatched_at": "2026-12-06T22:10:09.192779+08:00",
-        "lateness_seconds": 8.2,
+        "scheduled_at": "2026-12-08T22:10:01+08:00",
+        "dispatched_at": "2026-12-08T22:10:37.982758+08:00",
+        "lateness_seconds": 37.0,
         "kind": "on_time"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "f321745a0bb448d59a604f8335aeb770"
+        "caa8b75506c548e7a5303b47e97ec090"
       ]
     },
     {
@@ -636,15 +639,15 @@
       "schedule_display": "*/1 9-13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 1220
+        "completed": 1937
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T10:52:00.797528+08:00",
-      "next_run_at": "2026-12-07T09:18:00+08:00",
-      "last_run_at": "2026-12-07T09:17:41.320706+08:00",
+      "next_run_at": "2026-12-10T09:00:00+08:00",
+      "last_run_at": "2026-12-09T13:59:25.435400+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -667,9 +670,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:17:00+08:00",
-        "dispatched_at": "2026-12-07T09:17:22.632830+08:00",
-        "lateness_seconds": 22.6,
+        "scheduled_at": "2026-12-09T13:59:00+08:00",
+        "dispatched_at": "2026-12-09T13:59:19.552352+08:00",
+        "lateness_seconds": 19.6,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -697,15 +700,15 @@
       "schedule_display": "40 13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 7
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T14:22:25.870473+08:00",
-      "next_run_at": "2026-12-07T13:40:00+08:00",
-      "last_run_at": "2026-12-04T13:40:22.553749+08:00",
+      "next_run_at": "2026-12-10T13:40:00+08:00",
+      "last_run_at": "2026-12-09T13:41:12.019586+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -725,9 +728,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T13:40:00+08:00",
-        "dispatched_at": "2026-12-04T13:40:15.633910+08:00",
-        "lateness_seconds": 15.6,
+        "scheduled_at": "2026-12-09T13:40:00+08:00",
+        "dispatched_at": "2026-12-09T13:40:59.040095+08:00",
+        "lateness_seconds": 59.0,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -755,15 +758,15 @@
       "schedule_display": "24 13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 7
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T19:43:08.908944+08:00",
-      "next_run_at": "2026-12-07T13:24:00+08:00",
-      "last_run_at": "2026-12-04T13:31:08.792420+08:00",
+      "next_run_at": "2026-12-10T13:24:00+08:00",
+      "last_run_at": "2026-12-09T13:31:11.417587+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -783,69 +786,12 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T13:24:00+08:00",
-        "dispatched_at": "2026-12-04T13:24:57.354438+08:00",
-        "lateness_seconds": 57.4,
+        "scheduled_at": "2026-12-09T13:24:00+08:00",
+        "dispatched_at": "2026-12-09T13:24:38.558248+08:00",
+        "lateness_seconds": 38.6,
         "kind": "on_time"
       },
       "fire_claim": null
-    },
-    {
-      "id": "7f43f53e0f76",
-      "name": "realtek-1130-short-verification",
-      "prompt": "任務（繁體中文，台灣股市用語）：用 11/30 資券數據收口「瑞昱 2379 收盤撮合 3,616 張@736 是否含放空」。\n\n規則背景（勿重查，直接引用）：金管會 115/11/21 宣布自 11/23 起全面禁止平盤以下放空（融券/借券賣出不得低於昨收），證期商避險豁免（来源 https://www.fsc.gov.tw/ch/home.jsp?dataserno=202611210001&dtable=News&id=96&mcustomize=news_view.jsp ）。瑞昱昨收 755、收盤 736 → 依價格限制，收盤撮合 736 原則上不可能成交合規的融券/借券賣出。\n\n窗口上限（助理自算，Yahoo 1 分 K＋MIS）：當日股價≥755 的成交僅存在於 09:00 開盤撮合@758 與 09:04–09:29，09:00–09:29 全部成交量上限 74.35 萬股（743.5 張，其中 Yahoo 價 750–754 的 09:01–09:03 共 16.7 萬股可能不合規）；09:30 後未再回 755。→ 借券賣出余額當日淨增的硬上限 ≤ 743 張，淨增 2,500 張在規則下算術不可能（豁免避險除外）。\n\n基線（11/27）：融券余額 84 張；借券賣出余額 27,197 張（近 40 日單日淨增峰值約 +700）。\n\n步驟：\n1. 開 https://tw.stock.yahoo.com/quote/2379.TW/margin 讀 11/30 當日融券增減/余額與借券賣出增減/余額（確認資料時間）。未到數就回報「尚未到數」結束，不編數。\n2. 判定（門檻助理自訂，報告標註）：\n   - 借券賣出淨增 ≤ +743 張 → 與規則一致；搭配 736<755 的價格禁止，「收盤撮合＝放空」說被結構性排除，撮合賣方為持股者調節（或證期商避險豁免部位，無法外部分辨，需標註）；\n   - 淨增 > +743 張 → 突破規則上限，單獨追查（豁免部位或數據異常），明確點出；\n   - 淨減 ≥ 1,000 張 → 空頭回補為主。\n3. 輸出：【11/30 資券數據】→【判定】→ 附來源 URL。不用綜合分數，不給買賣建議，報告要短。\n注意：curl 加 --doh-url https://1.1.1.1/dns-query；不可使用任何 API token。",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": null,
-      "no_agent": false,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "once",
-        "run_at": "2026-11-30T21:30:00+08:00",
-        "display": "once at 2026-11-30 21:30"
-      },
-      "schedule_display": "once at 2026-11-30 21:30",
-      "repeat": {
-        "times": 1,
-        "completed": 1
-      },
-      "enabled": false,
-      "state": "completed",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-11-30T20:00:54.228077+08:00",
-      "next_run_at": null,
-      "last_run_at": "2026-11-30T21:39:14.947898+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "origin",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "-1004346540275",
-        "chat_name": "投資小組",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "timezone": "Asia/Taipei",
-      "catch_up": true,
-      "run_claim": null,
-      "fire_claim": null,
-      "canonical_completions": [
-        "21154e0b78744e2ea843114ee21db452"
-      ]
     },
     {
       "id": "871a985b043f",
@@ -870,15 +816,15 @@
       "schedule_display": "10 9 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 6
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-01T09:18:43.694710+08:00",
-      "next_run_at": "2026-12-08T09:10:00+08:00",
-      "last_run_at": "2026-12-07T09:14:18.722185+08:00",
+      "next_run_at": "2026-12-10T09:10:00+08:00",
+      "last_run_at": "2026-12-09T09:14:09.457437+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -898,9 +844,9 @@
       "workdir": null,
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:10:00+08:00",
-        "dispatched_at": "2026-12-07T09:10:59.014511+08:00",
-        "lateness_seconds": 59.0,
+        "scheduled_at": "2026-12-09T09:10:00+08:00",
+        "dispatched_at": "2026-12-09T09:10:40.973619+08:00",
+        "lateness_seconds": 41.0,
         "kind": "on_time"
       },
       "fire_claim": null
@@ -928,15 +874,15 @@
       "schedule_display": "10 14 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 7
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-01T09:18:44.115095+08:00",
-      "next_run_at": "2026-12-07T14:10:00+08:00",
-      "last_run_at": "2026-12-04T14:14:19.019314+08:00",
+      "next_run_at": "2026-12-10T14:10:00+08:00",
+      "last_run_at": "2026-12-09T14:14:02.676193+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -956,67 +902,12 @@
       "workdir": null,
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-04T14:10:00+08:00",
-        "dispatched_at": "2026-12-04T14:10:51.790197+08:00",
-        "lateness_seconds": 51.8,
+        "scheduled_at": "2026-12-09T14:10:00+08:00",
+        "dispatched_at": "2026-12-09T14:10:33.741185+08:00",
+        "lateness_seconds": 33.7,
         "kind": "on_time"
       },
       "fire_claim": null
-    },
-    {
-      "id": "a49c4dfd3963",
-      "name": "1201-realtek-postclose",
-      "prompt": "任務：補報瑞昱 2379 的 2026-12-01（今日）三大法人實數並升降級明日買賣區間。步驟：\n1. 用瀏覽器開 https://tw.stock.yahoo.com/quote/2379.TW/institutional-trading ，以 document.body.innerText 取「法人買賣總覽」與「法人逐日買賣超」第一列（資料時間必須=2026/12/01）。若資料時間仍是 2026/11/30，改用 https://mis.twse.com.tw 官方 T86 或富聯網搜尋『外資 買賣超 瑞昱』；若都未到數，回報『法人數尚未公告』並結束，不要編造數字。\n2. 報告：12/1 外資買進/賣出/淨額與連買連賣（是否達成連5買，累計張數）、投信淨額與連賣（是否連9賣，累計）、自營商淨額與連買連賣、三大法人合計、外資持股比例（前日 48.60%）、12/1 成交量與漲跌幅（已知收盤 730、跌 6 元、4,341 張）。\n3. 升降級規則（助理自訂門檻，報告時須標註非投資建議）：\n- 外資淨買（連5買成立）且投信賣超收斂（|淨額|<655 張，即未達今日 -1,311 的一半）→ 升調：買進第一批 718-726 上緣可放大至 718-730，確認再買 742 突破成立性提高。\n- 外資淨買但投信連9賣且 ≥1,000 張 → 維持原區間（買 718-726／707-715；賣 740-750／755-772），並註明調節未結束。\n- 外資轉淨賣（連4買斷）→ 降調：買進兩批整段下移至 707-715／695-705，740-750 改為嚴格減碼帶，失效線 707 改為 700。\n- 投信停賣或轉買 → 註記『連8賣(11/30)後首次收斂』，確認再買 742 門檻可提前於 740 試單。\n4. 檢核昨日設定的 condition-watch 條件（conditions.json 內 2379 項目：如『外資轉買』）是否因今日法人數成立，成立則一併宣告。\n輸出：繁體中文、Telegram 純文字、精簡條列，所有外部數據附來源（Yahoo 法人頁 URL），規則推導標註『助理自訂門檻，非投資建議』。",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": null,
-      "no_agent": false,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "once",
-        "run_at": "2026-12-01T18:15:00+08:00",
-        "display": "once at 2026-12-01 18:15"
-      },
-      "schedule_display": "once at 2026-12-01 18:15",
-      "repeat": {
-        "times": 1,
-        "completed": 1
-      },
-      "enabled": false,
-      "state": "completed",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-01T15:34:57.940777+08:00",
-      "next_run_at": null,
-      "last_run_at": "2026-12-01T18:17:18.736164+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "origin",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "-1004346540275",
-        "chat_name": "投資小組",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "run_claim": null,
-      "fire_claim": null,
-      "canonical_completions": [
-        "ef341b2859704305878458cb813184e9"
-      ]
     },
     {
       "id": "9ea3dd8f7fe3",
@@ -1041,15 +932,15 @@
       "schedule_display": "30 8 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 1
+        "completed": 3
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-05T00:23:17.124161+08:00",
-      "next_run_at": "2026-12-08T08:30:00+08:00",
-      "last_run_at": "2026-12-07T08:31:05.215032+08:00",
+      "next_run_at": "2026-12-10T08:30:00+08:00",
+      "last_run_at": "2026-12-09T08:30:55.677925+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1068,23 +959,23 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T08:30:00+08:00",
-        "dispatched_at": "2026-12-07T08:30:56.696683+08:00",
-        "lateness_seconds": 56.7,
+        "scheduled_at": "2026-12-09T08:30:00+08:00",
+        "dispatched_at": "2026-12-09T08:30:34.512873+08:00",
+        "lateness_seconds": 34.5,
         "kind": "on_time"
       },
       "fire_claim": null
     },
     {
-      "id": "66ccdc42e9b1",
-      "name": "1206A-crypto-5m",
-      "prompt": "1206A 加密貨幣每5分鐘檢查（script-only，0.5%觸發閘門、未觸發每4次≈20分回報，截止 crypto_until.txt）",
+      "id": "4ec032d5ef4b",
+      "name": "us-track-evening",
+      "prompt": "",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "crypto_report.py",
+      "script": "us_track.py",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
@@ -1092,21 +983,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "*/5 * * * *",
-        "display": "*/5 * * * *"
+        "expr": "*/5 21-23 * * 1-5",
+        "display": "*/5 21-23 * * 1-5"
       },
-      "schedule_display": "*/5 * * * *",
+      "schedule_display": "*/5 21-23 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 117
+        "completed": 59
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
-      "created_at": "2026-12-06T14:39:36.889395+08:00",
-      "next_run_at": "2026-12-07T09:20:00+08:00",
-      "last_run_at": "2026-12-07T09:15:20.705027+08:00",
+      "created_at": "2026-12-07T22:04:47.946337+08:00",
+      "next_run_at": "2026-12-09T21:00:00+08:00",
+      "last_run_at": "2026-12-08T23:55:52.566962+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1124,47 +1015,48 @@
       },
       "enabled_toolsets": null,
       "workdir": null,
+      "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-07T09:15:00+08:00",
-        "dispatched_at": "2026-12-07T09:15:13.459286+08:00",
-        "lateness_seconds": 13.5,
+        "scheduled_at": "2026-12-08T23:55:00+08:00",
+        "dispatched_at": "2026-12-08T23:55:17.088828+08:00",
+        "lateness_seconds": 17.1,
         "kind": "on_time"
       },
       "fire_claim": null
     },
     {
-      "id": "8ea1bcf15f22",
-      "name": "1127A-preopen-resume",
-      "prompt": "用 cronjob_manage 工具 resume 作業 e2608ff25dfc（1127A-preopen），確認狀態變 enabled；然後用 cronjob_manage delete 刪除本作業（名 1127A-preopen-resume）。完成後只回一行「已恢復 1127A-preopen 排程」。不要執行其他任務。",
+      "id": "1ce4061a4a25",
+      "name": "us-track-latenight",
+      "prompt": "",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": null,
-      "no_agent": false,
+      "script": "us_track.py",
+      "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
       "monitor_state": null,
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "35 14 7 12 *",
-        "display": "35 14 7 12 *"
+        "expr": "*/5 0-5 * * 2-6",
+        "display": "*/5 0-5 * * 2-6"
       },
-      "schedule_display": "35 14 7 12 *",
+      "schedule_display": "*/5 0-5 * * 2-6",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 13
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
-      "created_at": "2026-12-07T08:38:08.195651+08:00",
-      "next_run_at": "2026-12-07T14:35:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "created_at": "2026-12-07T22:04:49.314769+08:00",
+      "next_run_at": "2026-12-10T00:00:00+08:00",
+      "last_run_at": "2026-12-09T07:49:49.220743+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -1180,8 +1072,16 @@
         "scope_id": null
       },
       "enabled_toolsets": null,
-      "workdir": null
+      "workdir": null,
+      "timezone": "Asia/Taipei",
+      "last_dispatch": {
+        "scheduled_at": "2026-12-09T00:30:00+08:00",
+        "dispatched_at": "2026-12-09T07:49:33.191676+08:00",
+        "lateness_seconds": 26373.2,
+        "kind": "catch_up"
+      },
+      "fire_claim": null
     }
   ],
-  "updated_at": "2026-12-07T09:17:41.370034+08:00"
+  "updated_at": "2026-12-09T18:30:54.585447+08:00"
 }

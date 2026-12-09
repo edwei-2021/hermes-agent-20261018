@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-07T09:16:32.076649",
+  "updated_at": "2026-12-09T18:36:35.008192",
   "platforms": {
     "telegram": [
       {
@@ -11,6 +11,12 @@
       {
         "id": "-1004465846558",
         "name": "購買物品及房地產諮詢",
+        "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "-1005640616257",
+        "name": "加密貨幣投資",
         "type": "group",
         "thread_id": null
       },
