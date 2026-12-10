@@ -77,7 +77,7 @@ fi
 
 # 環境變數名稱清單（只有名稱，值絕不入库；接受 export 前綴，全程 || true 防 pipefail 靜默中止）
 ENVNAMES=$(mktemp)
-{ grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*==)' ~/.hermes/.env 2>/dev/null | sed 's/export //;s/^ *//' || true
+{ grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*=)' ~/.hermes/.env 2>/dev/null | sed 's/export //;s/^ *//' || true
   for f in ~/.hermes/profiles/*/.env; do
     [ -f "$f" ] && { grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*=)' "$f" 2>/dev/null | sed "s/export //;s/^ *//;s|^|$(basename "$(dirname "$f")"):|" || true; }
   done; } | sort -u > "$ENVNAMES"

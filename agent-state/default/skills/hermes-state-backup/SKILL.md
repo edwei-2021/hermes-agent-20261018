@@ -43,10 +43,17 @@ metadata:
   編輯都會回舊版。改完根目錄文件先確認 sync 已把它 commit 進分支再跑；跑完要看新版
   用 `git checkout origin/agent-state-sync -- agent-state/RESTORE.md agent-state/ROLLBACK.md`。
 - 偵測既有 PR 用 `gh pr list --repo R --head <branch> --json number,url`（`gh pr view` 沒有 `--head`，會靜默走到 pr create 撞「already exists」）。
-- **合併前必驗 PR head 內容，不信本地記憶**：曾發生 sysops 拆分落地程序用內嵌模板重寫 run_*.sh，把先前 sed 的改道（TG Home 目標）蓋回舊值→快照带舊值進 PR；`git show <PRhead>:<path>` 抽验關鍵行才合併。同理本機改檔若遇上可能的遷移/部署重跑，隔日要再 grep 一次現行檔。
+- **gh 指令一律帶 `-R edwei-2021/hermes-agent-20261018`**：12-09 實測 `gh pr merge 6` 在 sync clone 目錄內被解析到 **NousResearch/hermes-agent#6**（上游同号 PR，幸已 MERGED 成 noop）；合併後必用 `gh pr view N -R …` 驗 state=MERGED＋mergeCommit oid，再 fetch main 抽驗 head 關鍵行。
+- **合併前必驗 PR head 內容，不信本地記憶**：曾發生 sysops 拆分落地程序用內嵌模板重寫 run_*.sh，把先前 sed 的改道（TG Home 目標）蓋回舊值→快照带舊值進 PR；`git show <PRhead>:<path>` 抽验關鍵行才合併。同理本機改檔若遇上可能的遷移/部署重跑，隔日要再 grep 一次現行檔。若抽驗發現髒值：先修本機→重跑 sync 讓 PR 更新→再驗一次 head，髒 head 不可請 Ed 合併。
+- **改道/交付目標要審四層，缺一層就漏**：(1) 腳本預設值（tgwrap.sh `target=` 行、run_*.sh）(2) cron prompt 內文 (3) job 的 `deliver` 欄 (4) job 的 `failure_deliver` 欄——failure_deliver 在建立 job 時無聲繼承來源對話的 chat id（含 DM），失敗通知會繞過所有腳本修正直達舊目標。查殘留用逐欄掃描：`json.dumps` 每個 job 欄位比對舊 chat id，`origin` 欄屬溯源 metadata 可免（deliver 已明示時）。改欄用 `HERMES_HOME=<profile> hermes cron edit <id> --deliver/--failure-deliver <目標>`；`cron add` 的排程是**位置參數**（`"every 10m"`），無 `--every` 旗標。批次迴圈用明確 `for`，別用 `xargs -n1 -I{}`（互斥、靜默不執行）。
+- **路由標籤必須綁死 chat id**：「TG Home」之類標籤曾被執行者各自解讀（有人認知為 DM、有人為群）導致反覆「修正」回滾——腳本註解與守衛判定一律寫死完整 chat id＋「見 guard 腳本」指引，不用裸標籤。
+- **防回滾守衛模式**（tg-home-guard，sysops cron no_agent 每10m `guard_tg_home.sh`）：腳本預設值可能被部署/其他執行者改回時，加一支守衛 cron——只比對「路由行」（`telegram:` 前綴引用，註解中的說明性數字不算命中）→自動 sed 回正典→把事件帶時間戳寫 `~/.hermes/data/tg_home_guard.log` 供與回寫者對時鐘揪兇。守衛存在≠揪到兇手，日誌是用來關聯 cron runs 時間的證據鏈。
+- **PR 合併只发生在有人在場的對話**：v1.0.0 起无人值守輪次（cron/webhook 起跑）物理禁止 merge PR／push main；sync cron 只推分支＋開 PR 仍合規，合併動作留給 Ed 在聊天中核准。
 - 掃描器附大量刪除防呆：單次將刪 >200 檔即中止（來源目錄意外為空／掛載丟失時救你）；
   全歷史重掃用 `gitleaks detect --log-opts="--all"`，結果只認路徑含 `agent-state/` 的
   命中（hermes-agent 上游測試假鑰會命中上千條，先過濾再判讀）。
+
+- `env-var-names.txt` 每次 sync 由 hermes_home_sync.sh **重新產生**（repo 內手改會被下次 sync 蓋掉）：要修清單必須改正典產生器。12-09 實測根因 bug：主 .env 用 `grep -oP '(?=\s*==)'`（雙等號 lookahead）導致 TELEGRAM_BOT_TOKEN/LINE_CHANNEL_* 等主實例核心密鑰全部漏列——正則要與衛星迴圈同樣用單 `=` lookahead；修後驗法＝產生器輸出數對比 `cut -d= -f1 .env` 實數。
 
 ## 備份範圍（教訓）
 

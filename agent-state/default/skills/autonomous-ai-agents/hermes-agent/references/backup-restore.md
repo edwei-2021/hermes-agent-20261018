@@ -34,6 +34,15 @@ When an upstream constant is hardcoded and you make it env-driven (e.g. scratch 
 - Env changes need a gateway restart; restarting the gateway is blocked from inside a gateway-managed session — run `hermes gateway restart` from the user's own terminal.
 
 ## Running `hermes update` / self-maintenance without dying mid-update
+
+### Pre-upgrade: map release-note breaking changes onto YOUR integrations
+Before checking out any new tag/running update, read the release notes' breaking-changes section and grep your live setup for each category — a generic changelog skim misses what only your wiring trips over:
+- **Webhook/auth schemes** (e.g. v1.0.0 raised `X-Webhook-Signature` to V2+Timestamp and rejects V2-less requests even on loopback) — any custom tunnel/adapter POSTing to the gateway must be checked against the new header requirement BEFORE upgrade or it silently 401s on day one.
+- **Messaging delivery behavior changes** (e.g. TG replies longer than N messages become a single .md file attachment) — check before bulk-report deliveries to group chats change shape; confirm acceptability with the user, don't discover it post-upgrade.
+- **Unattended-turn capability restrictions** (e.g. cron/webhook-initiated turns cannot merge PRs or push to protected branches) — any automation that merges/approves must run in an attended chat; audit cron prompts that scripted `gh pr merge`.
+- **Upstream settings that supersede local patches** — for each local diff, check whether the release added a proper config knob; carry forward only patches still needed, and re-apply + re-verify markers after checkout.
+- Order of operations: breaking-change mapping → full state backup + remote rollback point (see hermes-state-backup) → checkout/`hermes update` → patch re-apply → idle-aware restart → smoke test of every platform/tunnel/cron delivery touched by a flagged change.
+
 - Reporting protocol for maintenance runs (user's standing ask): before starting, send a step table — each step's action, rough ETA, and the exact completion message the user will receive; fire-and-forget chains must end with a scripted `hermes send` reporting ✅/❌ so the user never has to poll.
 - **Never run a long update as a tool-tracked background process** — the process tracker SIGTERMs it when the agent turn closes (`termination_source: agent_close`). Wrap the whole maintenance chain in a script and launch it detached:
   ```bash

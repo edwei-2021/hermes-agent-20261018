@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # 1206A 加密貨幣每5分鐘檢查：BTC/ETH 現價＋機械式動能統計（script-only，stdout 非空即推播）。
 # 推送閘門（與上次「已推播」報告比基準價）：|Δ|≥0.5% 立即推播並註明觸發、基準重設；
-# 未達則靜音，連續 8 次檢查（≈40分）未觸發才發一次定期回報（心跳不重設基準）。
-# 每則推播附 1 小時 ±0.5% 先觸邊界的歷史頻率預估；預估滿 1 小時後的 tick 自動發「預測檢核」。
+# 未達則靜音，連續 4 次檢查（≈20分）未觸發才發一次定期回報（心跳不重設基準）。
+# 每則推播附 60 分鐘 ±0.5% 先觸邊界的歷史頻率預估；每 tick 靜默核對，結果排隊搭下一班報告（20分或0.5%觸發）送達，不單獨推播。
 # 靜音條件：macro/crypto_until.txt（ISO 時間）過期或不存在 → 輸出空。
 # 價格源：CoinGecko 主、Binance 備（區間/K線一律 Binance）；DNS 掛時走 --doh-url。
 # 「預測」僅為公開統計的機械判讀（歷史頻率＝過去樣本發生比率，非機率保證），非投資建議。
@@ -15,7 +15,7 @@ UNTIL = os.path.join(M, "crypto_until.txt")
 STATE = os.path.join(M, "crypto_push_state.json")
 PRED = os.path.join(M, "crypto_pred.json")
 THRESH = 0.5   # %
-MAX_SILENT = 8  # 連續未觸發次數上限（8×5分≈40分）
+MAX_SILENT = 4  # 連續未觸發次數上限（4×5分≈20分）
 BAND = 0.5     # 觸達預估的上下帶寬 %
 CST = datetime.timezone(datetime.timedelta(hours=8))
 now = datetime.datetime.now(CST)
@@ -182,11 +182,13 @@ if st and st.get("btc") and st.get("eth"):
             json.dump(st, open(STATE, "w"))
             gate_push = True
 else:
-    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每8次檢查≈40分鐘回報一次，基準不重設）" % THRESH
+    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每4次檢查≈20分鐘回報一次，基準不重設）" % THRESH
     json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
     gate_push = True
 
-# ── 預測檢核（滿 1 小時的預估，用真實 1 分棒逐分鐘驗先觸邊界）────────
+# ── 預測檢核（60 分鐘窗預估；每 5 分 tick 靜默核對，結果排隊搭下一班報告）───
+CHKQ = os.path.join(M, "crypto_check_q.json")
+STATS = os.path.join(M, "crypto_check_stats.json")
 preds = []
 try:
     preds = json.load(open(PRED))
@@ -194,28 +196,55 @@ except Exception:
     pass
 zh = {"up": "先上觸+%.1f%%" % BAND, "dn": "先下觸-%.1f%%" % BAND, "none": "兩邊皆未觸"}
 check_lines = []
+try:
+    check_lines = json.load(open(CHKQ))
+except Exception:
+    pass
+try:
+    stats = json.load(open(STATS))
+except Exception:
+    stats = {"hit": 0, "total": 0}
 preds_dirty = False
 for rec in preds:
-    if rec.get("done") or nowts < rec["ts_num"] + 3660:
+    if rec.get("done"):
         continue
-    vl = ["✅ 1206A 預測檢核｜預估點 %s，滿1小時實際走法 vs 預估機率" % rec["ts"]]
-    nok = 0
+    res = rec.setdefault("res", {})
+    mature = nowts >= rec["ts_num"] + 3660
+    ready = True
     for name in ("BTC", "ETH"):
-        base, pr = rec["prices"][name], rec["probs"][name]
-        bars = klines_ms(name + "USDT", int(rec["ts_num"] * 1000) + 60000, int(rec["ts_num"] * 1000) + 3720000)
-        actual, tms = first_touch(bars, base, BAND, 60)
+        if res.get(name):
+            continue
+        bars = klines_ms(name + "USDT", int(rec["ts_num"] * 1000) + 60000,
+                         min(nowms, int(rec["ts_num"] * 1000) + 3660000))
+        actual, tms = first_touch(bars, rec["prices"][name], BAND, 60)
+        if actual == "none" and not mature:
+            ready = False
+            continue
+        res[name] = [actual, tms or 0]
+        preds_dirty = True
+    if not ready:
+        continue
+    vl = ["✅ 1206A 預測檢核｜預估點 %s（60分鐘窗）實際走法 vs 預估機率" % rec["ts"]]
+    parts = []
+    for name in ("BTC", "ETH"):
+        pr = rec["probs"][name]
+        actual, tms = res[name]
         dom = max(("up", "dn", "none"), key=lambda k: pr[k])
         good = actual == dom
-        nok += 1 if good else 0
+        stats["total"] += 1
+        stats["hit"] += 1 if good else 0
         when = "（%s 觸發）" % datetime.datetime.fromtimestamp(tms / 1000, CST).strftime("%H:%M") if tms else ""
-        vl.append("%s 基準$%s：預估 上先%.0f%%／下先%.0f%%／未觸%.0f%% → 實際%s%s %s" % (
-            name, format(int(base), ","), pr["up"], pr["dn"], pr["none"], zh[actual], when,
+        parts.append("%s 預估 上先%.0f%%／下先%.0f%%／未觸%.0f%% → 實際%s%s %s" % (
+            name, pr["up"], pr["dn"], pr["none"], zh[actual], when,
             "✓命中" if good else "✗未中（預估偏向%s）" % zh[dom]))
-    vl.append("本次檢核 %d/%d 命中（命中率以長期累積為準，單次不具統計意義）" % (nok, 2))
+    vl.append("；".join(parts))
+    vl.append("累計命中率 %d/%d（%.0f%%）——以長期累積為準，單次不具統計意義" % (
+        stats["hit"], stats["total"], 100.0 * stats["hit"] / stats["total"]))
     check_lines.append("\n".join(vl))
     rec["done"] = True
     preds_dirty = True
 preds = [r for r in preds if nowts - r["ts_num"] < 6 * 3600]
+json.dump(stats, open(STATS, "w"))
 
 # ── 組裝報告 ──────────────────────────────────────────────
 def chg(idx, mins, cur):
@@ -303,7 +332,7 @@ if gate_push:
         lines.append("ETH/BTC %.4f（24時 %+.2f%%）" % (float(j["lastPrice"]), float(j["priceChangePercent"])))
     except Exception:
         pass
-    # 1 小時 ±0.5% 觸達預估（歷史頻率）＋登記待檢核
+    # 60 分鐘 ±0.5% 觸達預估（歷史頻率）＋登記待檢核
     probs, plines = {}, []
     for name, cur, sym in (("BTC", btc, "BTCUSDT"), ("ETH", eth, "ETHUSDT")):
         tp = touch_probs(sym)
@@ -311,7 +340,7 @@ if gate_push:
             probs[name] = tp
             plines.append("%s 上先%.0f%%／下先%.0f%%／兩邊未觸%.0f%%" % (name, tp["up"], tp["dn"], tp["none"]))
     if plines:
-        lines.append("⏱ 未來1小時觸達預估（以本次現價為基準 ±0.5%，看先碰哪邊；近2日1分棒歷史頻率，非機率保證）：")
+        lines.append("⏱ 未來60分鐘觸達預估（以本次現價為基準 ±0.5%，看先碰哪邊；近2日1分棒歷史頻率，非機率保證）：")
         lines.append("  " + "｜".join(plines))
         preds.append({"ts": now.strftime("%m/%d %H:%M"), "ts_num": nowts,
                       "prices": {"BTC": btc, "ETH": eth}, "probs": probs, "done": False})
@@ -323,8 +352,11 @@ if gate_push:
 
 if preds_dirty:
     json.dump(preds, open(PRED, "w"))
-if check_lines:
-    out_blocks = check_lines + out_blocks  # 檢核放前面
+if gate_push and check_lines:
+    out_blocks = check_lines + out_blocks  # 檢核結果搭下一班報告送達
+    json.dump([], open(CHKQ, "w"))
+else:
+    json.dump(check_lines, open(CHKQ, "w"))
 
 if out_blocks:
     print("\n\n".join(out_blocks))
