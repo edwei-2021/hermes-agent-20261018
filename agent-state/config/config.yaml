@@ -1,4 +1,4 @@
-_config_version: 53
+_config_version: 57
 database:
   journal_mode: wal
 runtime:
@@ -7,6 +7,12 @@ attachments:
   storage: hermes-home
 plugins:
   clone_timeout_seconds: 300
+  enabled:
+    - google
+    - hermes-mobile-app-connector
+    - qqbot
+    - weixin
+  disabled: []
 model:
   default: qwen3.8-flash-next-nvfp4-nvfp4
   provider: custom
@@ -191,8 +197,7 @@ stt:
 code_execution:
   timeout: 300
   max_tool_calls: 50
-delegation:
-  max_iterations: 250
+delegation: {}
 display:
   compact: false
   cleanup_progress: false
@@ -291,3 +296,8 @@ profile_routes:
     platform: telegram
     chat_id: '-1004346540275'
     profile: invest
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin
