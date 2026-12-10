@@ -146,15 +146,15 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2763
+        "completed": 2809
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-21T16:09:47.020221+08:00",
-      "next_run_at": "2026-12-09T19:24:53.306495+08:00",
-      "last_run_at": "2026-12-09T19:19:53.306495+08:00",
+      "next_run_at": "2026-12-10T11:16:51.283354+08:00",
+      "last_run_at": "2026-12-10T11:11:51.283354+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -177,12 +177,13 @@
       "workdir": null,
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T19:18:59.748990+08:00",
-        "dispatched_at": "2026-12-09T19:19:49.311126+08:00",
-        "lateness_seconds": 49.6,
+        "scheduled_at": "2026-12-10T11:11:40.253704+08:00",
+        "dispatched_at": "2026-12-10T11:11:43.961268+08:00",
+        "lateness_seconds": 3.7,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "c18f9a09a084",
@@ -207,15 +208,15 @@
       "schedule_display": "20 9,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 34
+        "completed": 36
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-22T15:05:42.311534+08:00",
-      "next_run_at": "2026-12-09T21:20:00+08:00",
-      "last_run_at": "2026-12-09T09:26:09.953844+08:00",
+      "next_run_at": "2026-12-10T21:20:00+08:00",
+      "last_run_at": "2026-12-10T09:45:26.783211+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -234,10 +235,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T09:20:00+08:00",
-        "dispatched_at": "2026-12-09T09:20:56.266206+08:00",
-        "lateness_seconds": 56.3,
-        "kind": "on_time"
+        "scheduled_at": "2026-12-10T09:20:00+08:00",
+        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
+        "lateness_seconds": 1183.2,
+        "kind": "late"
       },
       "fire_claim": null
     },
@@ -380,15 +381,15 @@
       "schedule_display": "30 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 5
+        "completed": 6
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.983339+08:00",
-      "next_run_at": "2026-12-10T08:30:00+08:00",
-      "last_run_at": "2026-12-09T08:31:44.163171+08:00",
+      "next_run_at": "2026-12-11T08:30:00+08:00",
+      "last_run_at": "2026-12-10T09:45:14.313469+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -409,17 +410,17 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T08:30:00+08:00",
-        "dispatched_at": "2026-12-09T08:30:33.157889+08:00",
-        "lateness_seconds": 33.2,
-        "kind": "on_time"
+        "scheduled_at": "2026-12-10T08:30:00+08:00",
+        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
+        "lateness_seconds": 4183.2,
+        "kind": "late"
       },
       "fire_claim": null
     },
     {
       "id": "5ebf1de2c9b2",
       "name": "1206A-crypto-5m",
-      "prompt": "1206A 加密貨幣每5分鐘檢查（script-only，0.5%觸發閘門、未觸發每8次≈40分回報，截止 invest/macro/crypto_until.txt；投遞TG加密貨幣投資群）",
+      "prompt": "1206A 加密貨幣每5分鐘檢查（script-only，0.5%觸發閘門、未觸發每4次≈20分回報；60分鐘觸達預估、檢核結果搭下一班報告不單獨推播；截止 invest/macro/crypto_until.txt；投遞TG加密貨幣投資群）",
       "skills": [],
       "skill": null,
       "model": null,
@@ -439,15 +440,15 @@
       "schedule_display": "*/5 * * * *",
       "repeat": {
         "times": null,
-        "completed": 361
+        "completed": 416
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-07T21:25:28.732341+08:00",
-      "next_run_at": "2026-12-09T19:20:00+08:00",
-      "last_run_at": "2026-12-09T19:15:55.677735+08:00",
+      "next_run_at": "2026-12-10T11:15:00+08:00",
+      "last_run_at": "2026-12-10T11:11:00.455484+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -466,12 +467,13 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T19:15:00+08:00",
-        "dispatched_at": "2026-12-09T19:15:49.427713+08:00",
-        "lateness_seconds": 49.4,
+        "scheduled_at": "2026-12-10T11:10:00+08:00",
+        "dispatched_at": "2026-12-10T11:10:41.619995+08:00",
+        "lateness_seconds": 41.6,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "471a5443bb2d",
@@ -496,16 +498,16 @@
       "schedule_display": "0 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 1
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-09T09:37:36.804044+08:00",
-      "next_run_at": "2026-12-10T08:00:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-11T08:00:00+08:00",
+      "last_run_at": "2026-12-10T09:40:05.252448+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -524,7 +526,14 @@
       "workdir": null,
       "failure_deliver": "local",
       "timezone": "Asia/Taipei",
-      "catch_up": true
+      "catch_up": true,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-10T08:00:00+08:00",
+        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
+        "lateness_seconds": 5983.2,
+        "kind": "late"
+      },
+      "fire_claim": null
     },
     {
       "id": "c8e449d668b3",
@@ -683,5 +692,5 @@
       "catch_up": true
     }
   ],
-  "updated_at": "2026-12-09T19:19:53.307928+08:00"
+  "updated_at": "2026-12-10T11:11:51.285643+08:00"
 }

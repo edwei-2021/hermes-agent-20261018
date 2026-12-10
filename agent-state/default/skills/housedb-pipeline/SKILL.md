@@ -125,6 +125,11 @@ category: productivity
 - `match_pair` 無 status 欄（只有 a,b,score,detail）；灰色區＝score 0.6–0.85 且兩側 property_id 不同。
 - 改 scoring 權重後 Must 全庫重跑 `dedupe` 才生效；正式庫先 `VACUUM INTO` 備份（houses.pre-dedup-v2.db）再跑。
 
+## dedupe 座標覆寫事故（12-09，PR#22）
+- 591 租賃座標只存在 property 層（attrs.coords 空、listing 無 lat/lng 欄、快照 text 無座標、detail 頁 HTML 無座標）；`match._consensus_coord` 回 None 時曾把 property.lat/lng 直接覆寫 NULL→全庫 1,771 筆租盤一夜失座標（nopin 17→1007）。防呆＝consensus None 時回讀既有 property 座標保留（PR#22）。
+- 回補源只有 `~/Task1127A/data_bak_pre_hub_1208/{rent_pins,pin_591,park_591rent_pool}.jsonl`（sid→lat,lng，命中 308/1771→修 292 個 property）；其餘 1,422 筆只能等 591 list/search API 重抓（列表 JSON 有 lat/lng）。
+- 1.3GB 庫 `dedupe` 一輪 >7 分鐘＝必定 terminal(background)+watch，前台 420s 必 timeout；重跑前先備份或確認冪等（座標已被覆寫時重跑救不回來，只能回補外部 pin）。
+
 ## 公設比 public_ratio（Ed 12-05 同意推定、須標註，PR#14 main=5a5d141）
 - `attrs.public_ratio`＝頁面直接標示（LABELS「公設比」，`normalize.to_percent` 僅認含 % 的值）；缺值才填 `attrs.public_ratio_est` 推定：①頁面「共用部分」坪數÷建坪 ②(建坪−主坪)÷建坪（上限推定，含陽台與牆偏高）。口徑正典記 repo docs/decisions.md。
 - listing_attr 中文鍵「公設比」：直接值寫「43%」、推定值一律寫「43%（推定）」——推定絕不冒充直接值（Ed：「請註明即可」）。

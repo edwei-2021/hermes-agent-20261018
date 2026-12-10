@@ -3,7 +3,7 @@
   "last_run_at": "2026-12-07T15:06:20.211821+00:00",
   "last_run_duration_seconds": 1.190946,
   "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
-  "last_run_summary_shown_at": null,
+  "last_run_summary_shown_at": "2026-12-07T15:06:20.211821+00:00",
   "paused": false,
   "run_count": 2
 }
