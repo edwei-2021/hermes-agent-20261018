@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# 1206A 加密貨幣每5分鐘檢查：BTC/ETH 現價＋機械式動能統計（script-only，stdout 非空即推播）。
+# 1206A 加密貨幣每5分鐘檢查：BTC 現價＋機械式動能統計＋60分觸達預估（僅 BTC；ETH 只以 ETH/BTC 比價當參考，不預測）。推播預估＝池內 A2 shrink（Ed 12-12 指定；pool 不可用時退回 A1）。stdout 非空即推播。
 # 推送閘門（與上次「已推播」報告比基準價）：|Δ|≥0.5% 立即推播並註明觸發、基準重設；
-# 未達則靜音，連續 8 次檢查（≈40分）未觸發才發一次定期回報（心跳不重設基準）。
-# 每則推播附 1 小時 ±0.5% 先觸邊界的歷史頻率預估；預估滿 1 小時後的 tick 自動發「預測檢核」。
+# 未達則靜音，連續 4 次檢查（≈20分）未觸發才發一次定期回報（心跳不重設基準）。
+# 每則推播附 60 分鐘 ±0.5% 先觸邊界的歷史頻率預估；每 tick 靜默核對，結果排隊搭下一班報告（20分或0.5%觸發）送達，不單獨推播。
 # 靜音條件：macro/crypto_until.txt（ISO 時間）過期或不存在 → 輸出空。
 # 價格源：CoinGecko 主、Binance 備（區間/K線一律 Binance）；DNS 掛時走 --doh-url。
 # 「預測」僅為公開統計的機械判讀（歷史頻率＝過去樣本發生比率，非機率保證），非投資建議。
-import subprocess, json, os, datetime
+import subprocess, json, os, datetime, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M = os.path.join(HOME, "macro")
@@ -14,8 +14,17 @@ HIST = os.path.join(M, "crypto_hist.json")
 UNTIL = os.path.join(M, "crypto_until.txt")
 STATE = os.path.join(M, "crypto_push_state.json")
 PRED = os.path.join(M, "crypto_pred.json")
+EVALL = os.path.join(M, "crypto_eval_log.jsonl")
+POOLLOG = os.path.join(M, "crypto_pool_log.jsonl")
+try:
+    import sys as _sys
+    _sys.path.insert(0, os.path.expanduser("~/CryptoResearch/strategy/engine"))
+    import pool as POOL
+except Exception:
+    POOL = None
+TOUCHBARS = {}  # touch_probs 抓到的棒線快取，供演化池複用
 THRESH = 0.5   # %
-MAX_SILENT = 8  # 連續未觸發次數上限（8×5分≈40分）
+MAX_SILENT = 4  # 連續未觸發次數上限（4×5分≈20分）
 BAND = 0.5     # 觸達預估的上下帶寬 %
 CST = datetime.timezone(datetime.timedelta(hours=8))
 now = datetime.datetime.now(CST)
@@ -27,6 +36,65 @@ def curl(u):
     r = subprocess.run(["curl", "-sSL", "--doh-url", "https://1.1.1.1/dns-query",
                         "-m", "12", "-A", "Mozilla/5.0", u], capture_output=True, text=True)
     return r.stdout
+
+
+# ── 宏觀背景：Fed 利率制度（FRED FEDFUNDS 月均，快取 24h）──────────────────
+FEDC = os.path.join(M, "fed_ctx.json")
+
+
+def fed_context():
+    """回傳一行宏觀背景文字；任何失敗回空字串（不擋報告）。"""
+    d = None
+    try:
+        d = json.load(open(FEDC))
+        if time.time() - d.get("at", 0) >= 86400:
+            d = None
+    except Exception:
+        d = None
+    if d is None:
+        try:
+            # FRED edge 會斷自訂 UA 的 HTTP/2 連線，這裡用預設 UA＋http1.1
+            r = subprocess.run(["curl", "-sS", "--http1.1", "--doh-url", "https://1.1.1.1/dns-query",
+                                "-m", "25", "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS"],
+                               capture_output=True, text=True)
+            txt = r.stdout
+            if not txt or "," not in txt:
+                raise RuntimeError("FRED empty")
+            rows = [r2.split(",") for r2 in txt.splitlines()[1:]
+                    if "," in r2 and r2.split(",")[1] != "."]
+            vals = [(r[0], float(r[1])) for r in rows][-15:]
+            ffr = vals[-1][1]
+            d3 = ffr - vals[-4][1]
+            regime = "升息循環" if d3 >= 0.10 else ("降息循環" if d3 <= -0.10 else "利率持平")
+            start = None
+            for i in range(len(vals) - 1, 0, -1):
+                dl = vals[i][1] - vals[i - 1][1]
+                if regime == "升息循環" and dl >= 0.10:
+                    start = vals[i][0]
+                    continue
+                if regime == "降息循環" and dl <= -0.10:
+                    start = vals[i][0]
+                    continue
+                if regime == "利率持平" and abs(dl) >= 0.10:
+                    start = vals[i][0]
+                    break
+                if abs(dl) < 0.10:
+                    continue
+                break
+            d = {"at": time.time(), "ffr": ffr, "regime": regime, "start": start}
+            json.dump(d, open(FEDC, "w"))
+        except Exception:
+            try:
+                d = json.load(open(FEDC))  # 斷網：退回過期快取
+            except Exception:
+                return ""
+    if not d:
+        return ""
+    note = {"升息循環": "實證升息月BTC中位−3.8%%（2017–2026）",
+            "降息循環": "降息≠多頭：高位尾聲降息歷史仍跌",
+            "利率持平": "利率平台歷史最利BTC（月均+6.2%%）"}[d["regime"]]
+    return "🏦 宏觀背景: Fed %s（FFR月均 %.2f%%、自 %s；月均滯後最新決議約1個月）｜%s" % (
+        d["regime"], d["ffr"], d["start"] or "?", note % () if "%%" not in note else note.replace("%%", "%"))
 
 
 def get_prices():
@@ -111,6 +179,7 @@ def touch_probs(sym, band=BAND, minutes_back=2 * 1440):
     bars = klines_ms(sym, end - (minutes_back + 61) * 60000, end)
     if len(bars) < 700:
         return None
+    TOUCHBARS[sym] = bars
     cnt = {"up": 0, "dn": 0, "none": 0}
     for i in range(len(bars) - 61):
         r, _ = first_touch(bars[i + 1:i + 61], float(bars[i][4]), band, 60)
@@ -160,13 +229,10 @@ if st and st.get("btc") and st.get("eth"):
     db = 100.0 * (btc - st["btc"]) / st["btc"]
     de = 100.0 * (eth - st["eth"]) / st["eth"]
     base_desc = "BTC $%s／ETH $%s @%s" % (format(int(st["btc"]), ","), format(int(st["eth"]), ","), st.get("ts", "?"))
-    if abs(db) >= THRESH or abs(de) >= THRESH:
-        who = []
-        if abs(db) >= THRESH:
-            who.append("BTC %+.2f%%" % db)
-        if abs(de) >= THRESH:
-            who.append("ETH %+.2f%%" % de)
-        reason = "⚡ 觸發：現值超過上次報告基準（%s）的%.1f%%（%s）。基準改以本次價格重算差異。" % (base_desc, THRESH, "／".join(who))
+    # 推送觸發只看 BTC（Ed 12-11：預測/監控主體轉 BTC-only，ETH 降為參考值）
+    if abs(db) >= THRESH:
+        who = ["BTC %+.2f%%" % db]
+        reason = "⚡ 觸發：BTC 現值超過上次報告基準（%s）的%.1f%%。基準改以本次價格重算差異。" % (base_desc, THRESH)
         json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
         gate_push = True
     else:
@@ -182,11 +248,13 @@ if st and st.get("btc") and st.get("eth"):
             json.dump(st, open(STATE, "w"))
             gate_push = True
 else:
-    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每8次檢查≈40分鐘回報一次，基準不重設）" % THRESH
+    reason = "首次報告：建立基準價（之後 |Δ|≥%.1f%% 即推播並重設基準；未觸發則每4次檢查≈20分鐘回報一次，基準不重設）" % THRESH
     json.dump({"btc": btc, "eth": eth, "ts": now.strftime("%m/%d %H:%M"), "skips": 0}, open(STATE, "w"))
     gate_push = True
 
-# ── 預測檢核（滿 1 小時的預估，用真實 1 分棒逐分鐘驗先觸邊界）────────
+# ── 預測檢核（60 分鐘窗預估；每 5 分 tick 靜默核對，結果排隊搭下一班報告）───
+CHKQ = os.path.join(M, "crypto_check_q.json")
+STATS = os.path.join(M, "crypto_check_stats.json")
 preds = []
 try:
     preds = json.load(open(PRED))
@@ -194,28 +262,116 @@ except Exception:
     pass
 zh = {"up": "先上觸+%.1f%%" % BAND, "dn": "先下觸-%.1f%%" % BAND, "none": "兩邊皆未觸"}
 check_lines = []
+try:
+    check_lines = json.load(open(CHKQ))
+except Exception:
+    pass
+try:
+    stats = json.load(open(STATS))
+except Exception:
+    stats = {"hit": 0, "total": 0}
+# ── 延長口徑（Ed 12-12）：開放樣本佇列，60分未觸者觸及才以方向結算 ──
+EXTQ = os.path.join(M, "crypto_ext_q.json")
+EXTLOG = os.path.join(M, "crypto_ext_log.jsonl")
+try:
+    extq = json.load(open(EXTQ))
+except Exception:
+    extq = []
+ext_dirty = False
 preds_dirty = False
 for rec in preds:
-    if rec.get("done") or nowts < rec["ts_num"] + 3660:
+    if rec.get("done"):
         continue
-    vl = ["✅ 1206A 預測檢核｜預估點 %s，滿1小時實際走法 vs 預估機率" % rec["ts"]]
-    nok = 0
-    for name in ("BTC", "ETH"):
-        base, pr = rec["prices"][name], rec["probs"][name]
-        bars = klines_ms(name + "USDT", int(rec["ts_num"] * 1000) + 60000, int(rec["ts_num"] * 1000) + 3720000)
-        actual, tms = first_touch(bars, base, BAND, 60)
+    res = rec.setdefault("res", {})
+    mature = nowts >= rec["ts_num"] + 3660
+    ready = True
+    for name in rec["prices"]:
+        if res.get(name):
+            continue
+        bars = klines_ms(name + "USDT", int(rec["ts_num"] * 1000) + 60000,
+                         min(nowms, int(rec["ts_num"] * 1000) + 3660000))
+        actual, tms = first_touch(bars, rec["prices"][name], BAND, 60)
+        if actual == "none" and not mature:
+            ready = False
+            continue
+        res[name] = [actual, tms or 0]
+        preds_dirty = True
+    if not ready:
+        continue
+    vl = ["✅ 1206A 預測檢核｜預估點 %s（60分鐘窗）實際走法 vs 預估機率" % rec["ts"]]
+    parts = []
+    for name in rec["probs"]:
+        pr = rec["probs"][name]
+        actual, tms = res[name]
         dom = max(("up", "dn", "none"), key=lambda k: pr[k])
         good = actual == dom
-        nok += 1 if good else 0
+        stats["total"] += 1
+        stats["hit"] += 1 if good else 0
+        try:
+            with open(EVALL, "a") as f:
+                f.write(json.dumps({"t": rec["ts_num"], "sym": name,
+                                    "pu": pr["up"], "pd": pr["dn"], "pn": pr["none"],
+                                    "y": actual, "tm": tms or 0}) + "\n")
+        except Exception:
+            pass
+        try:
+            pp = (rec.get("pool") or {}).get(name)
+            if pp:
+                with open(POOLLOG, "a") as f:
+                    f.write(json.dumps({"t": rec["ts_num"], "sym": name, "P": pp,
+                                        "y": actual, "tm": tms or 0}) + "\n")
+        except Exception:
+            pass
         when = "（%s 觸發）" % datetime.datetime.fromtimestamp(tms / 1000, CST).strftime("%H:%M") if tms else ""
-        vl.append("%s 基準$%s：預估 上先%.0f%%／下先%.0f%%／未觸%.0f%% → 實際%s%s %s" % (
-            name, format(int(base), ","), pr["up"], pr["dn"], pr["none"], zh[actual], when,
+        parts.append("%s 預估 上先%.0f%%／下先%.0f%%／未觸%.0f%% → 實際%s%s %s" % (
+            name, pr["up"], pr["dn"], pr["none"], zh[actual], when,
             "✓命中" if good else "✗未中（預估偏向%s）" % zh[dom]))
-    vl.append("本次檢核 %d/%d 命中（命中率以長期累積為準，單次不具統計意義）" % (nok, 2))
+        if actual == "none":
+            # 延長口徑（Ed 12-12）：60分未觸 → 掛開放，觸及才以方向結算
+            pp2 = (rec.get("pool") or {}).get(name)
+            extq.append({"t0": rec["ts_num"], "sym": name, "p0": rec["prices"][name],
+                         "pr": dict(pr), "P": pp2 or {}})
+            ext_dirty = True
+    vl.append("；".join(parts))
+    vl.append("原始口徑（60分鐘窗）累計命中率 %d/%d（%.0f%%）——以長期累積為準，單次不具統計意義" % (
+        stats["hit"], stats["total"], 100.0 * stats["hit"] / stats["total"]))
+    try:
+        _exl = [json.loads(l) for l in open(EXTLOG)]
+    except Exception:
+        _exl = []
+    _hx = sum(1 for e in _exl if max(("up", "dn"), key=lambda k: e["pr"][k]) == e["dir"])
+    vl.append("延長口徑單獨結算（60分未觸→最終觸及才定方向，與上列互不混計）：方向命中 %d/%d%s｜開放中 %d 筆" % (
+        _hx, len(_exl), ("（%.0f%%）" % (100.0 * _hx / len(_exl))) if _exl else "", len(extq)))
     check_lines.append("\n".join(vl))
     rec["done"] = True
     preds_dirty = True
 preds = [r for r in preds if nowts - r["ts_num"] < 6 * 3600]
+json.dump(stats, open(STATS, "w"))
+# ── 延長口徑掃描：開放樣本 vs 現價，觸及即結算方向（記錄超出美元） ──
+if btc:
+    keep = []
+    for e in extq:
+        p0 = e["p0"]
+        d = ("up" if btc >= p0 * (1 + BAND / 100.0)
+             else "dn" if btc <= p0 * (1 - BAND / 100.0) else None)
+        closed = False
+        if d:
+            ov = (btc - p0 * (1 + BAND / 100.0)) if d == "up" else (p0 * (1 - BAND / 100.0) - btc)
+            try:
+                with open(EXTLOG, "a") as f:
+                    f.write(json.dumps({"t0": e["t0"], "p0": p0, "tc": nowts, "dir": d,
+                                        "ov_usd": round(ov, 1),
+                                        "mins": round((nowts - e["t0"]) / 60.0),
+                                        "pr": e["pr"], "P": e["P"]}) + "\n")
+                closed = True
+                ext_dirty = True
+            except Exception:
+                pass
+        if not closed:
+            keep.append(e)
+    extq = keep
+if ext_dirty:
+    json.dump(extq, open(EXTQ, "w"))
 
 # ── 組裝報告 ──────────────────────────────────────────────
 def chg(idx, mins, cur):
@@ -255,7 +411,7 @@ def verdict(chs):
 out_blocks = []
 if gate_push:
     lines = ["🔁 1206A 加密貨幣｜%s" % now.strftime("%m/%d %H:%M"), reason]
-    for name, cur, c24, idx, sym in (("BTC", btc, b24, 0, "BTCUSDT"), ("ETH", eth, e24, 1, "ETHUSDT")):
+    for name, cur, c24, idx, sym in (("BTC", btc, b24, 0, "BTCUSDT"),):
         c5, c60, c240 = chg(idx, 5, cur), chg(idx, 60, cur), chg(idx, 240, cur)
         hi, lo = binance_range(sym)
         rng = ""
@@ -300,31 +456,64 @@ if gate_push:
         lines.append("  %s" % verdict([c5, c60, c240, c24]))
     try:
         j = json.loads(curl("https://api.binance.com/api/v3/ticker/24hr?symbol=ETHBTC"))
-        lines.append("ETH/BTC %.4f（24時 %+.2f%%）" % (float(j["lastPrice"]), float(j["priceChangePercent"])))
+        lines.append("ETH/BTC %.4f（24時 %+.2f%%）— 參考值，不預測" % (float(j["lastPrice"]), float(j["priceChangePercent"])))
     except Exception:
         pass
-    # 1 小時 ±0.5% 觸達預估（歷史頻率）＋登記待檢核
-    probs, plines = {}, []
-    for name, cur, sym in (("BTC", btc, "BTCUSDT"), ("ETH", eth, "ETHUSDT")):
+    fed = fed_context()
+    if fed:
+        lines.append(fed)
+    # 60 分鐘 ±0.5% 觸達預估（歷史頻率）＋登記待檢核
+    probs, plines, poolprobs = {}, [], {}
+    for name, cur, sym in (("BTC", btc, "BTCUSDT"),):
         tp = touch_probs(sym)
         if tp:
+            pp = None
+            if POOL is not None:
+                try:
+                    pp = POOL.predict(name, TOUCHBARS.get(sym))
+                except Exception:
+                    pp = None
+            if pp:
+                poolprobs[name] = pp
+                a2 = pp.get("A2")
+                if a2:  # Ed 12-12：推播預估改用池內 A2（shrink）；A1 降為池內對照
+                    tp = {"up": a2[0] * 100.0, "dn": a2[1] * 100.0, "none": a2[2] * 100.0}
             probs[name] = tp
             plines.append("%s 上先%.0f%%／下先%.0f%%／兩邊未觸%.0f%%" % (name, tp["up"], tp["dn"], tp["none"]))
     if plines:
-        lines.append("⏱ 未來1小時觸達預估（以本次現價為基準 ±0.5%，看先碰哪邊；近2日1分棒歷史頻率，非機率保證）：")
+        lines.append("⏱ 未來60分鐘觸達預估（以本次現價為基準 ±0.5%，看先碰哪邊；演算法=A2 shrink：近2日頻率×0.85＋90日基準×0.15，非機率保證）：")
         lines.append("  " + "｜".join(plines))
         preds.append({"ts": now.strftime("%m/%d %H:%M"), "ts_num": nowts,
-                      "prices": {"BTC": btc, "ETH": eth}, "probs": probs, "done": False})
+                      "prices": {"BTC": btc}, "probs": probs,
+                      "pool": poolprobs, "done": False})
         preds = [r for r in preds if nowts - r["ts_num"] < 6 * 3600]
         json.dump(preds, open(PRED, "w"))
         preds_dirty = False
     lines.append("（動能＝變化%，全同向才給方向；日棒*含今日未完成K；均線源 Binance K線；非投資建議）")
+    # 延長口徑累計（Ed 12-12：60分未觸→觸及才以方向結算）
+    try:
+        _ex = [json.loads(l) for l in open(EXTLOG)]
+    except Exception:
+        _ex = []
+    if _ex or extq:
+        _h = sum(1 for e in _ex if max(("up", "dn"), key=lambda k: e["pr"][k]) == e["dir"])
+        _xt = "📐 延長口徑（60分未觸→最終觸及才結算方向）：推播線方向命中 %d/%d%s｜開放中 %d 筆" % (
+            _h, len(_ex), ("（%.0f%%）" % (100.0 * _h / len(_ex))) if _ex else "", len(extq))
+        for _i, _l in enumerate(lines):
+            if _l.startswith("⏱"):
+                lines.insert(_i + 2, _xt)
+                break
+        else:
+            lines.append(_xt)
     out_blocks.append("\n".join(lines))
 
 if preds_dirty:
     json.dump(preds, open(PRED, "w"))
-if check_lines:
-    out_blocks = check_lines + out_blocks  # 檢核放前面
+if gate_push and check_lines:
+    out_blocks = check_lines + out_blocks  # 檢核結果搭下一班報告送達
+    json.dump([], open(CHKQ, "w"))
+else:
+    json.dump(check_lines, open(CHKQ, "w"))
 
 if out_blocks:
     print("\n\n".join(out_blocks))

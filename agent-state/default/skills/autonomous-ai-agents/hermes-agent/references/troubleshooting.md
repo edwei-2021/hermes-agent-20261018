@@ -111,6 +111,13 @@ Prevention is the point: log task boundaries as you go — `~/.hermes/scripts/ru
 - Pitfall: `pgrep -f <pattern>` matches the very wrapper command you just typed (`bash -c "... pgrep -f pattern ..."`) — a self-match fakes "still running". Verify each hit via `/proc/PID/cmdline` and state before concluding.
 - Long chains belong in `terminal(background=true)` (tracked session, waitable via process_manage, notify on exit) — an `nohup cmd &` launched from a foreground tool call can die with the wrapper and leaves no tracked session to wait on.
 
+### "A config/routing value keeps reverting" — cross-session edit wars
+When a hand-fixed value (delivery target, route, default) reappears changed after minutes, some mechanism is rewriting it — find the rewriter BEFORE re-fixing, or you enter a fix/revert loop between two sessions:
+1. Grep scripts dirs for guard/watchdog/anti-rollback jobs and check `hermes cron list` for a recurring enforcer; pause it first (`hermes cron pause <id>` — there is no `disable` subcommand). A "guard" that restores a routing default on every tick IS the leak source once the canonical target changes — pause (don't delete) it so it can resume if the user flips the decision back.
+2. Attribute the writer: `session_search` on the exact file path/edited string across ALL sessions (the edit usually happened in a different chat than the complaint). Session timestamps come back as epoch seconds — convert to local time before building the blame timeline.
+3. Resolution authority: the user's most recent explicit instruction (ideally given in-channel) beats any older "canon" asserted by a session summary, decisions file, or memory entry — stale written canon silently overrules fresh verbal instruction if you let it. On closing the war, patch the memory entry to mark the losing claim 作廢 with the decision date so no later session re-litigates it, and fix the value at the single routing point all scripts share (verify every caller funnels through it).
+4. Prove the chain once end-to-end (`hermes send -t <target>` → user confirms receipt) instead of trusting the file contents.
+
 ### "Reset permissions" / auto-approving everything
 See `references/security-privacy.md` — wipe the "Always allow" stores, don't touch yolo mode.
 

@@ -146,22 +146,22 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2763
+        "completed": 3437
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-21T16:09:47.020221+08:00",
-      "next_run_at": "2026-12-09T19:24:53.306495+08:00",
-      "last_run_at": "2026-12-09T19:19:53.306495+08:00",
+      "next_run_at": "2026-12-14T09:18:32.132681+08:00",
+      "last_run_at": "2026-12-14T01:36:38.877634+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-11-22T21:56:20.442549+08:00",
-        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 300, in <module>\n    cmd_tick()\n    ~~~~~~~~^^\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 195, in cmd_tick\n    run = is_running(st)\n          ^^^^^^^^^^\nNameError: name 'is_running' is not defined"
+        "at": "2026-12-10T14:05:55.409145+08:00",
+        "detail": "Restart-safe cron worker exited with status -15 after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.; worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
       },
       "failure_streak": 0,
       "deliver": "local",
@@ -177,12 +177,13 @@
       "workdir": null,
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T19:18:59.748990+08:00",
-        "dispatched_at": "2026-12-09T19:19:49.311126+08:00",
-        "lateness_seconds": 49.6,
+        "scheduled_at": "2026-12-14T01:35:37.729189+08:00",
+        "dispatched_at": "2026-12-14T01:36:30.784677+08:00",
+        "lateness_seconds": 53.1,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": true
     },
     {
       "id": "c18f9a09a084",
@@ -207,15 +208,15 @@
       "schedule_display": "20 9,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 34
+        "completed": 43
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-22T15:05:42.311534+08:00",
-      "next_run_at": "2026-12-09T21:20:00+08:00",
-      "last_run_at": "2026-12-09T09:26:09.953844+08:00",
+      "next_run_at": "2026-12-14T09:20:00+08:00",
+      "last_run_at": "2026-12-13T21:25:20.473432+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -234,12 +235,13 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T09:20:00+08:00",
-        "dispatched_at": "2026-12-09T09:20:56.266206+08:00",
-        "lateness_seconds": 56.3,
+        "scheduled_at": "2026-12-13T21:20:00+08:00",
+        "dispatched_at": "2026-12-13T21:20:30.788538+08:00",
+        "lateness_seconds": 30.8,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": true
     },
     {
       "id": "d93426b03c31",
@@ -321,15 +323,15 @@
       "schedule_display": "0 15 * * *",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 8
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.659231+08:00",
-      "next_run_at": "2026-12-10T15:00:00+08:00",
-      "last_run_at": "2026-12-09T15:00:36.262814+08:00",
+      "next_run_at": "2026-12-14T15:00:00+08:00",
+      "last_run_at": "2026-12-13T15:00:45.589973+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -350,12 +352,13 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T15:00:00+08:00",
-        "dispatched_at": "2026-12-09T15:00:28.271766+08:00",
-        "lateness_seconds": 28.3,
+        "scheduled_at": "2026-12-13T15:00:00+08:00",
+        "dispatched_at": "2026-12-13T15:00:10.615192+08:00",
+        "lateness_seconds": 10.6,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "d4d055a96ce0",
@@ -380,15 +383,15 @@
       "schedule_display": "30 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 5
+        "completed": 8
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.983339+08:00",
-      "next_run_at": "2026-12-10T08:30:00+08:00",
-      "last_run_at": "2026-12-09T08:31:44.163171+08:00",
+      "next_run_at": "2026-12-15T08:30:00+08:00",
+      "last_run_at": "2026-12-12T09:51:28.060093+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -409,17 +412,22 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T08:30:00+08:00",
-        "dispatched_at": "2026-12-09T08:30:33.157889+08:00",
-        "lateness_seconds": 33.2,
-        "kind": "on_time"
+        "scheduled_at": "2026-12-14T08:30:00+08:00",
+        "dispatched_at": "2026-12-14T09:13:32.132681+08:00",
+        "lateness_seconds": 2612.1,
+        "kind": "late"
       },
-      "fire_claim": null
+      "fire_claim": {
+        "at": "2026-12-14T09:15:52.365690+08:00",
+        "by": "DESKTOP-NMUPG6K:1301:5e5965129a724193b6df78a9c9647671",
+        "adopted_by": "DESKTOP-NMUPG6K:2126"
+      },
+      "last_run_silent": false
     },
     {
       "id": "5ebf1de2c9b2",
       "name": "1206A-crypto-5m",
-      "prompt": "1206A 加密貨幣每5分鐘檢查（script-only，0.5%觸發閘門、未觸發每8次≈40分回報，截止 invest/macro/crypto_until.txt；投遞TG加密貨幣投資群）",
+      "prompt": "1206A 加密貨幣每5分鐘檢查（機制 v2 演化池：僅預測 BTC——ETH 改列 ETH/BTC 比價參考值、不預測不記分；0.5%觸發閘門只看 BTC；推播預估=池內 A2 shrink（Ed 12-12 指定，pool 故障退回 A1），A1/A3/N* 仍同筆記錄平行記分；定案寫 crypto_pool_log.jsonl；未觸發每4次≈20分回報；60分鐘觸達預估、檢核結果搭下一班報告；含🏦Fed宏觀背景行；正典=github hermes-crypto-strategy tag v2）",
       "skills": [],
       "skill": null,
       "model": null,
@@ -439,20 +447,23 @@
       "schedule_display": "*/5 * * * *",
       "repeat": {
         "times": null,
-        "completed": 361
+        "completed": 1149
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-07T21:25:28.732341+08:00",
-      "next_run_at": "2026-12-09T19:20:00+08:00",
-      "last_run_at": "2026-12-09T19:15:55.677735+08:00",
+      "next_run_at": "2026-12-14T09:20:00+08:00",
+      "last_run_at": "2026-12-14T09:16:29.144411+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-10T14:05:57.064183+08:00",
+        "detail": "Restart-safe cron worker exited with status -15 after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.; worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
+      },
       "failure_streak": 0,
       "deliver": "telegram:-1005640616257",
       "origin": {
@@ -466,12 +477,14 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T19:15:00+08:00",
-        "dispatched_at": "2026-12-09T19:15:49.427713+08:00",
-        "lateness_seconds": 49.4,
+        "scheduled_at": "2026-12-14T09:15:00+08:00",
+        "dispatched_at": "2026-12-14T09:16:13.209641+08:00",
+        "lateness_seconds": 73.2,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": true,
+      "last_delivery_reached_none": null
     },
     {
       "id": "471a5443bb2d",
@@ -496,16 +509,16 @@
       "schedule_display": "0 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 5
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-09T09:37:36.804044+08:00",
-      "next_run_at": "2026-12-10T08:00:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-15T08:00:00+08:00",
+      "last_run_at": "2026-12-14T09:14:17.016878+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -524,7 +537,15 @@
       "workdir": null,
       "failure_deliver": "local",
       "timezone": "Asia/Taipei",
-      "catch_up": true
+      "catch_up": true,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-14T08:00:00+08:00",
+        "dispatched_at": "2026-12-14T09:13:32.132681+08:00",
+        "lateness_seconds": 4412.1,
+        "kind": "late"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
     },
     {
       "id": "c8e449d668b3",
@@ -549,16 +570,16 @@
       "schedule_display": "once at 2026-12-10 12:30",
       "repeat": {
         "times": 1,
-        "completed": 0
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
+      "enabled": false,
+      "state": "completed",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-09T14:47:03.426000+08:00",
-      "next_run_at": "2026-12-10T12:30:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": null,
+      "last_run_at": "2026-12-10T12:30:49.768948+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -576,7 +597,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "failure_deliver": "telegram:6492216968",
-      "catch_up": true
+      "catch_up": true,
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "8970f81dd137",
@@ -601,16 +625,16 @@
       "schedule_display": "once at 2026-12-10 15:30",
       "repeat": {
         "times": 1,
-        "completed": 0
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
+      "enabled": false,
+      "state": "completed",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-09T14:47:03.780181+08:00",
-      "next_run_at": "2026-12-10T15:30:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": null,
+      "last_run_at": "2026-12-10T15:31:02.874917+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -628,7 +652,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "failure_deliver": "telegram:6492216968",
-      "catch_up": true
+      "catch_up": true,
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "24a5350b0fc9",
@@ -653,16 +680,16 @@
       "schedule_display": "once at 2026-12-10 18:30",
       "repeat": {
         "times": 1,
-        "completed": 0
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
+      "enabled": false,
+      "state": "completed",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-09T14:47:04.076755+08:00",
-      "next_run_at": "2026-12-10T18:30:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": null,
+      "last_run_at": "2026-12-10T18:30:42.067336+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -680,8 +707,200 @@
       "enabled_toolsets": null,
       "workdir": null,
       "failure_deliver": "telegram:6492216968",
-      "catch_up": true
+      "catch_up": true,
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "9af4ee828c87",
+      "name": "crypto-strategy-daily",
+      "prompt": "1206A 策略日報（script-only）：輸出 github hermes-crypto-strategy 版本庫的線上評分（命中率/Brier/紙上交易），投遞 TG 加密貨幣投資群。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "crypto_strategy_digest.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 8 * * *",
+        "display": "30 8 * * *"
+      },
+      "schedule_display": "30 8 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 3
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-11T12:12:58.680073+08:00",
+      "next_run_at": "2026-12-15T08:30:00+08:00",
+      "last_run_at": "2026-12-14T09:15:34.953102+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-12-13T10:46:42.843223+08:00",
+        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<string>\", line 15, in <module>\n    code = compile(f.read(), script, \"exec\")\n  File \"/home/kevin/.hermes/scripts/crypto_strategy_digest.py\", line 2\n    exec /usr/bin/python3 /home/kevin/CryptoResearch/strategy/daily_digest.py \"$@\"\n                                                                              ^^^^\nSyntaxError: invalid syntax"
+      },
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-14T08:30:00+08:00",
+        "dispatched_at": "2026-12-14T09:13:32.132681+08:00",
+        "lateness_seconds": 2612.1,
+        "kind": "late"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "7deba3a5c501",
+      "name": "crypto-strategy-data",
+      "prompt": "策略版庫每週資料刷新（script-only，靜音）：重抓271日 Binance 1m K線＋重算 A2 先驗 baseline90d；日誌在 ~/CryptoResearch/strategy/data_refresh.log，正常不推播。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "crypto_strategy_data.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 6 * * 0",
+        "display": "0 6 * * 0"
+      },
+      "schedule_display": "0 6 * * 0",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-11T12:37:28.084869+08:00",
+      "next_run_at": "2026-12-20T06:00:00+08:00",
+      "last_run_at": "2026-12-13T10:59:52.674515+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-13T06:00:00+08:00",
+        "dispatched_at": "2026-12-13T10:46:00.162017+08:00",
+        "lateness_seconds": 17160.2,
+        "kind": "catch_up"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
+    },
+    {
+      "id": "59fdf728cafc",
+      "name": "crypto-strategy-scan",
+      "prompt": "你是策略研究掃描員（機制版庫 hermes-crypto-strategy 的外掃管道）。任務：\n1) 先讀 /home/kevin/CryptoResearch/strategy/repo/research/BACKLOG.md（去重用，看既有 R#/已駁回）與 /home/kevin/CryptoResearch/strategy/repo/versions/v2/MECHANISM.md（了解現有池 A1/A2/A3/N*）。\n2) 網路＋GitHub 搜尋可短線（60分鐘級觸邊機率預估）可用的策略/算法，每日輪軸主題（依今天星期）：一=學術論文(arxiv q-fin/SSRN 加密短線預測與均值回歸)；二=GitHub quant/crypto 倉庫與trending；三=資金費率/期現基差/鏈上信號；四=波動率/制度切換/HMM/統計套利方法；五=經典理財策略遷移(網格/雙動能/風險平價/波動率目標/凱利倉位)；六=微觀結構與訂單簿(僅有免費資料源時)；日=反例覆核(哪些edge被後續研究推翻)。\n3) 每天最多新增 3 條候選進 BACKLOG.md「外掃候選」表（ID 接續 R#）：必須含可點連結來源、資料可取得性（現有271日1m/需新資料層/不可行）、具體離線驗證法；只提議不實作。與既有條目重複或明顯已被文獻推翻的，寫進「已駁回」表並附理由。嚴禁修改 engine/、versions/、線上腳本或任何機制參數；只能改 BACKLOG.md。\n4) 若有改動：cd /home/kevin/CryptoResearch/strategy/repo && git add research/BACKLOG.md && git commit -m 'daily scan: …' && git push origin main。\n5) 回覆繁體中文 3～6 行：今日新候选R#（名稱＋一句話為何值得一測）或「今日無新血」；不提任何實作承諾（入池需離線過閘 z≥2 + Ed核准）。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 7 * * *",
+        "display": "30 7 * * *"
+      },
+      "schedule_display": "30 7 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 2
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-11T12:54:14.471131+08:00",
+      "next_run_at": "2026-12-15T07:30:00+08:00",
+      "last_run_at": "2026-12-13T10:52:48.295595+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "last_dispatch": {
+        "scheduled_at": "2026-12-14T07:30:00+08:00",
+        "dispatched_at": "2026-12-14T09:13:32.132681+08:00",
+        "lateness_seconds": 6212.1,
+        "kind": "late"
+      },
+      "fire_claim": {
+        "at": "2026-12-14T09:16:00.383947+08:00",
+        "by": "DESKTOP-NMUPG6K:1301:6531e0293b0b4e5cb8bec9617e76abc5",
+        "adopted_by": "DESKTOP-NMUPG6K:2337"
+      },
+      "last_run_silent": false,
+      "canonical_completions": [
+        "abcb378282a441409a5fedd3ff37337b"
+      ]
     }
   ],
-  "updated_at": "2026-12-09T19:19:53.307928+08:00"
+  "updated_at": "2026-12-14T09:16:29.187217+08:00"
 }

@@ -3,4 +3,16 @@ model:
   provider: custom
   base_url: http://172.22.160.1:8081/v1
   api_key: ${HERMES_CUSTOM_172_22_160_1_8081_API_KEY}
-_config_version: 53
+_config_version: 57
+plugins:
+  enabled:
+    - google
+    - hermes-mobile-app-connector
+    - qqbot
+    - weixin
+  disabled: []
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

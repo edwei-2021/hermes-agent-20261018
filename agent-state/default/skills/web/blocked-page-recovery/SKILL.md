@@ -129,6 +129,15 @@ Detection heuristics the script applies: body under a per-route byte floor;
 meta-refresh/JS-redirect stubs whose target is the original host; interstitial
 titles ("Just a moment", "Redirecting", "Google Search", "Attention Required").
 
+## Self-inflicted blocks: custom User-Agent
+Some data endpoints (e.g. FRED `fredgraph.csv`) kill the HTTP/2 stream outright
+(`curl: (92) ... INTERNAL_ERROR`) when given a browser-spoofing `-A` UA, while the
+same URL returns 200 with the default UA. Before escalating the ladder, retest the
+URL without the UA override and with `--http1.1` — especially when the fetch works
+in the terminal but fails inside a script that routes through a shared UA-spoofing
+curl helper. Fix per-call (drop `-A`, add `--http1.1`) rather than changing the
+shared helper.
+
 ## Proxy relays: don't
 
 Generic "web proxy" relays are man-in-the-middle by construction. Never send
