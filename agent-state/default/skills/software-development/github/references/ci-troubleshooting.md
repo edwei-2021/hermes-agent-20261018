@@ -181,3 +181,43 @@ git add <fixed_files> && git commit -m "fix: resolve CI failure" && git push
 gh pr checks --watch 2>/dev/null || \
   echo "Poll with: curl -s -H 'Authorization: token ...' https://api.github.com/repos/.../commits/$(git rev-parse HEAD)/status"
 ```
+
+## Finding and polling the run after a push (no PR, direct branch push)
+
+A run registers ~10-30 s after the push — grabbing the newest list row too early
+returns the PREVIOUS commit's run. Select by headSha and poll to a terminal state
+(`gh run watch` can exit before completion; treat `status==completed` as the gate):
+
+```bash
+SHA=$(git rev-parse HEAD); sleep 25
+RID=$(gh run list -R OWNER/REPO --limit 5 --json databaseId,headSha \
+      --jq ".[] | select(.headSha==\"$SHA\") | .databaseId")
+gh run view "$RID" -R OWNER/REPO --json status,conclusion \
+  --jq '"\(.status):\(.conclusion)"'    # loop until completed:<success|failure>
+```
+
+Never place `--arg`/`--raw-output` flags AFTER `--jq` — the following tokens get
+consumed as jq arguments and the filter silently misbehaves; interpolate shell
+variables directly into the jq expression string.
+
+## Per-step and per-matrix-job log extraction
+
+```bash
+# Per-job outcomes of a matrix run
+gh run view $RID --json jobs --jq '.jobs[] | "\(.name) => \(.conclusion)"'
+# One failing step's lines (log rows are tab-separated: ts \t step name \t content)
+gh run view $RID --log-failed | awk -F'\t' '$2=="<step name>" {print $3}'
+```
+
+## Cross-platform (ubuntu + windows) matrix pitfalls
+
+- A `run:` step using bash syntax (`if`/`fi`, `$VAR`, heredoc) on windows-latest
+  defaults to PowerShell and dies with `ParserError: Missing '(' after 'if'`.
+  Add explicit `shell: bash` to that step.
+- Python test code: `signal.SIGKILL` does not exist on Windows — kill child
+  processes cross-platform with `Popen.kill()` (POSIX = SIGKILL,
+  Windows = TerminateProcess).
+- Clean-venv wheel smoke tests: install the wheel WITHOUT `--no-deps` unless the
+  smoke path provably imports without dependencies — otherwise the leg fails on a
+  missing transitive dep (e.g. PyYAML) and wrongly implicates wheel packaging;
+  the build log's `adding '<pkg>/<file>'` lines prove what the wheel contains.

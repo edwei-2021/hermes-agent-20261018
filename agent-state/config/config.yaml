@@ -208,6 +208,8 @@ display:
   bell_on_prompt: false
   streaming: true
   skin: default
+  in_app_tips: false
+  in_app_tours: false
 telemetry:
   shared_metrics:
     enabled: false
@@ -296,6 +298,10 @@ profile_routes:
     platform: telegram
     chat_id: '-1004346540275'
     profile: invest
+  - name: gov-plan-review
+    platform: telegram
+    chat_id: '-1005856851618'
+    profile: reviewer
 _default_plugins_installed:
   - google
   - hermes-mobile-app-connector

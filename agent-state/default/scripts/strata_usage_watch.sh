@@ -29,11 +29,20 @@ except Exception: print(0)
   SCRATCH=$(find "$HOME/.hermes/cache/scratch" -maxdepth 1 -newermt "-5 minutes" -printf "%f " 2>/dev/null | head -c 160)
   echo "$TS BUSY util=${UTIL}% vram=${MEM}MiB sessions=[$SESS] gw_llm_lines=${GW} scratch5m=[${SCRATCH}]" >> "$LOG"
   # 來源不明:GPU忙、無活躍會話、gateway也無LLM活動 → 負載來自Hermes之外(Windows側)
+  # 同因去重(Ed 12-12):2小時內同因只報一次,壓抑期間靜默但照常記 log。
   if [ "${NSESS:-0}" -eq 0 ] && [ "${GW:-0}" -eq 0 ]; then
-    echo "⚠️ Strata/GPU 來源不明告警 $TS
+    NOW=$(date +%s)
+    LAST=$(cat "$HOME/.hermes/data/strata-usage.lastalert" 2>/dev/null || echo 0)
+    if [ $((NOW - LAST)) -ge 7200 ]; then
+      if [ "${LAST:-0}" -eq 0 ]; then NOTE="（本小時內首次；同因 2 小時去重已啟動）"
+      else NOTE="
+（距上次告警已 $(( (NOW - LAST) / 60 )) 分鐘，期間同因 $(( (NOW - LAST) / 300 - 1 )) 次已去重 silence）"; fi
+      echo "⚠️ Strata/GPU 來源不明告警 $TS
 GPU ${UTIL}% / VRAM ${MEM}MiB,但 Hermes 活躍會話=0、gateway 近5分鐘無LLM活動。
 → 負載來自 Hermes 之外:請查 Windows 側 strata.exe / strata-vision.exe / LM Studio 的工作管理員 GPU 欄。
-歸因日誌: $LOG"
+歸因日誌: $LOG${NOTE}"
+      echo "$NOW" > "$HOME/.hermes/data/strata-usage.lastalert"
+    fi
   fi
 else
   echo "$TS idle util=${UTIL}% vram=${MEM}MiB" >> "$LOG"

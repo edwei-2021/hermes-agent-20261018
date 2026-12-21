@@ -42,6 +42,36 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   header/footer instead of being mirrored into the target gateway
   session (keeps role alternation intact).
 
+#### Operating user monitor/alert jobs (pause / resume / retime)
+
+- **A paused job still lists a nominal `next_run_at`** in both the tool
+  JSON and `hermes cron list` — verify a pause/resume by the
+  `[paused]` marker / `enabled: false`, never by the next-run timestamp.
+- **Pause the whole job family, not just the named one.** Watchdogs
+  often have companions that re-produce the same output: a daily
+  "arm"/prep writer that gates the main job, and boot/catch-up or
+  seasonal variants of the same report. When the user says "pause X",
+  list jobs first and pause the main job plus its companions
+  (with an auditable `paused_reason`), otherwise the output keeps
+  arriving via a companion and the user repeats the request.
+- **Silent local-output companions can keep running** (deliver=local
+  data-archiving on the same subject): pausing them loses historical
+  data for no benefit; say so in the confirmation instead.
+- **Retime with `update` on the existing job** (schedule change merges
+  and preserves script/no_agent/deliver) — never recreate near-duplicates.
+- **If the user repeats an already-done pause request:** re-verify live
+  (`hermes cron list | grep -B2 -A8 <name>`), then enumerate the other
+  jobs that still push into the chat at that hour — a repeat usually
+  means they saw output from a *different* job; offer those by name.
+- **Mirror the new state into memory** after any pause/resume/retime:
+  memory carries the job IDs and states, and a stale line causes
+  confident wrong claims in later turns.
+- **Memory patch pitfall:** replacing a whole entry via `old_text` that
+  spans only part of it can duplicate surrounding text in the result —
+  after a patch, read `patched_entries_after` and if duplicated,
+  issue one more patch replacing the full duplicated entry verbatim
+  with the clean version.
+
 User docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/cron
 
 ### Curator (skill lifecycle)

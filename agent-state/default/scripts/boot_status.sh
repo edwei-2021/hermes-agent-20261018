@@ -111,3 +111,12 @@ $(timeline)"
   [ "$(date +%s)" -ge "$DEADLINE_QUIT" ] && { log "watchdog quit (15min)"; break; }
   sleep 5
 done
+
+# 記憶新鮮度看門狗（Ed 12-20）：一週以上沒動過的記憶條目，開機時問 Ed；
+# 無可問事項＝靜默。同步執行（oneshot service 退出會連同 cgroup 內背景程序
+# 一併回收，背景化反而可能被中途殺掉）；本體吞異常，不影響開機判定結果。
+/usr/bin/python3 "$HOME/.hermes/scripts/mem_fresh_watch.py" || true
+
+# 原始產物七天看門狗 U3（Ed 12-20 裁決：raw 無限保留、七天沒用到開機問
+# 一次；問過七天內沉默）。同上同步執行＋吞異常。
+/usr/bin/python3 "$HOME/.hermes/scripts/raw_evict_watch.py" || true

@@ -31,7 +31,7 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
 
 - **Schedules:** duration (`"30m"`, `"2h"`), "every" phrase
   (`"every monday 9am"`), 5-field cron (`"0 9 * * *"`), or ISO timestamp.
-- **Cron state is per-profile and the `cronjob` tool only sees the CURRENT profile's jobs** — updating another profile's job id fails with "Job with ID or name not found". Edit cross-profile via CLI with the satellite home pinned: `HERMES_HOME=~/.hermes/profiles/<p> hermes cron edit <id> --prompt '<full text>'` (`cron edit` replaces the whole prompt — extract the current one from the profile's `cron/jobs.json`, apply the edit, pass it back; long prompts via a Python `subprocess.run([...])` arg list, never shell quoting; there is no `--prompt-file`).
+- **Cron state is per-profile and the `cronjob` tool only sees the CURRENT profile's jobs** — updating another profile's job id fails with "Job with ID or name not found"; "not found" never means the job doesn't exist, grep each profile's `cron/jobs.json` to find its owner. Cross-profile verbs (`list`/`pause`/`resume`/`run`) take a short flag: `hermes -p <profile> cron pause <id>`; for `edit` pin the satellite home: `HERMES_HOME=~/.hermes/profiles/<p> hermes cron edit <id> --prompt '<full text>'` (`cron edit` replaces the whole prompt — extract the current one from the profile's `cron/jobs.json`, apply the edit, pass it back; long prompts via a Python `subprocess.run([...])` arg list, never shell quoting; there is no `--prompt-file`).
 - **Per-job knobs:** `skills`, `model`/`provider` override, `script`
   (pre-run data collection; `no_agent=True` makes the script the whole
   job), `context_from` (chain job A's output into job B), `workdir`
@@ -102,6 +102,23 @@ so nothing is lost.
 Config: `curator.*` (`enabled`, `interval_hours`, `min_idle_hours`,
 `stale_after_days`, `archive_after_days`, `backup.*`).
 User docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/curator
+
+### Memory (persistent facts)
+
+The `memory` tool writes two char-budgeted stores (`user`, `memory`); the
+budget is checked on the **final result** of one call, so a full store is
+cleared and refilled in ONE batched `operations` array (remove/shorten stale
+entries + add the new one together) — sequential add-after-reject never fits.
+
+- **`patch` fails "No entry matched" when old_text is retyped** — invisible
+  punctuation/wording drift; the error response includes `closest_entries`
+  with the **verbatim** entry text. Copy `old_text` from `closest_entries`
+  and retry once. Never retype a third time from memory.
+- If memory updates keep failing (capacity + mismatch), persist the state in
+  git/PR/spec instead, finish the task, and say so — do not burn the session
+  on retries.
+
+User docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/memory
 
 ### Kanban (multi-agent work queue)
 
