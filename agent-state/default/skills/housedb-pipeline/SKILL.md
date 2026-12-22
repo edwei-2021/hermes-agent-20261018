@@ -1,7 +1,7 @@
 ---
 name: housedb-pipeline
 description: Use when 做 hermes-housedb 掛牌資料庫：repo、擷取管線、口徑與決定閘門。
-version: 1.0.0
+version: 1.1.0
 author: H
 license: MIT
 metadata:
@@ -16,6 +16,30 @@ category: productivity
 ## When to Use
 任何 hermes-housedb 相關工作：建/推 repo、執行各階段擷取管線、查決定口徑（robots、坪數、交付）、處理 Ed 對改進提案的准駁。
 
+## 實價登錄層（12-13 上線，PR#24）
+- 表 `txn_record`（`transaction` 為 SQLite 保留字）：自然鍵 (season,ttype,case_no)＝內政部案號、raw 整列原文、更正同案號覆寫＝最新。指令 `txn import/match/near/stats`；正常時每日掛在 housedb_daily_crawl.sh 尾段（冪等）；爬蟲暫停期間由獨立 cron `housedb-txn-daily`（每日 15:00 no_agent）跑 `~/.hermes/scripts/housedb_txn_daily.sh`＝只匯入政府實登季檔、不碰任何售租網站（HB_PY 釘環境同 daily crawl 腳本）。
+- 定位＝door_taipei.db 門牌庫＋近號插補（≤6 直用 ≤20 兜底，geo_src 標來源）；**投影只准 pyproj 單源**（自算級數在龍江路215號錨偏 278m 被擋、已刪）。
+- `txn match` 語意：成交僅「疑似同一物件成交」旗標（property_event type=txn），報告不得升級為「已成交」；閘門＝gone_at∈[成交-90d,成交]＋坪數±10%＋樓層差≤1。
+- 跑 `txn match` 前先查 `SELECT max(gone_at) FROM listing`：閘門要有 gone_at，全庫大批入庫後 gone 欄必空（要等首輪覆核＋下架兩段確認自然跑出），無 gone 資料時 match 数小時纯空转。
+- 台北 15 季 107,395 筆已入 /mnt/d/h-data/housedb/houses.db（69% 有座標）；全庫回歸 188 綠。
+
+### 暫停蒐集模式（停掛牌站擷取、只留實價登錄）
+- 停＝pause 勿刪（resume 即復、狀態保留）。暫停清單：default `housedb-daily-crawl`、`housedb-cooldown-resume`、`listing-watch-1122a`、`scanloop-tick`；watchdog 的 auction-watch×3＋listing-watch-1114d；scanner 的 sinyi-pool-daily、auction-daily-scan。政府開放資料（lvr 實登季檔、都更公告、lvr 池新鮮度看門狗）不屬售租網站，不在停列；digest 日報屬輸出非蒐集，可續發。
+- `hermes cron pause` 只認當前 profile 的 job，其他 profile 加 `-p <profile>`；先列全 profile 的 cron list 再逐一定位，勿假設房地產排程都住 default。
+- 連鎖效應要主動告知 Ed：停爬蟲→下架（gone）偵測停擺→`txn match` 閘門斷料、配對凍結（不是故障）；恢復順序＝先 resume 爬蟲、等 gone_at 自然跑出後才重跑 match（見上條 gone 前置檢查），暫停期間 crawl_queue 增量狀態跨關機存活、無需手動補抓。
+
+## 蒐集異常處理口徑與抽樣窗（Ed 定案 12-22：跳過續跑、不等裁決）
+- 單筆／單頁解析異常 ≠ 源中斷：跳過該筆、記帳 {url, reason}、立即續掃——不得讓一筆缺標題／一頁無可解析連結就打死整條腿；只有**連續**失敗達門檻（連續異常＝改版／封鎖訊號；詳情頁筆級 ~10、列表頁級 ~3）才宣告源劣化。
+- 異常網址必須呈現給 Ed：報告訊息列前數筆＋全量落報告檔（他會開網址自查）；「記帳＋顯示＋續跑」三件套是標準，不向他等裁決、不阻塞。
+- 跳過的筆不授權缺席結算（跳過≠不存在），該源 complete 仍為 False。報告三態要分清：完整 ✓／上限收刀（抽樣）／源中斷。
+- 每日抽樣窗正典＝591 出售 `--max-pages 80`（舊 housedb_daily_crawl.sh `--max-pages 80 --max-minutes 45`，新軌 cron_daily 同值對齊）：591 列表按最新刊登／刷新排序，每日滾前 80 頁＝新掛牌與變動全捕；窗外是回填期已全量入庫的長尾舊件。全量列舉只用於一次性回填（`--max-pages 20000`，數小時級）。
+- 抽樣輪 cap 命中而源還有更多＝Capped → partial，誠實報「本輪為抽樣、非完整列舉」；partial 輪一律不授權缺席結算，窗口外掛牌不會被誤判下架——被問「為何只掃 80 頁」照此因果鏈答。
+
+## 掛牌快照層（12-22 Ed 令：下架前留住價格與標的物）
+- 代碼 `hermes-realestate-core/realestate/snapshots.py`；佇列＝今日新掛牌＋今日價格修訂（L1 revisions price diff），每日上限 600、同 sha 冪等；leg 在 cron_daily 清單腿之後（快照不是任務主體）、不打死清單輪；落 `/mnt/d/h-data/snapshots/<source>/`＋帳本 snapshots.db。
+- **591 詳情頁／圖床全被 JS challenge 牆（三實測：裸 HTTP 403、BFF 詳情端點 403、受管瀏覽器渲染回的也是「403 拒絕訪問」殼——6 檔同 sha 才看穿）**。口徑：591 快照＝L1 payload json.gz（列表 API 全欄位：價格/坪數/地址/樓層/posttime），零外打；信義/法拍詳情 port.get 存 html.gz＋抓圖。
+- 教訓：渲染「成功」≠拿到內容——存檔前要比對已知殼頁（一批檔同 sha＝殼）。
+
 ## 正典路徑
 - 需求 brief（僅供建議）：`/mnt/d/Housing Hermes/housedb-brief.2.md`
 - 原型來源：`/mnt/d/Housing Hermes/hermes-housedb/hermes-housedb`（唯讀，勿改）
@@ -26,6 +50,7 @@ category: productivity
 ## 流程閘門（Ed 規則）
 - 每個階段開工前須 Ed 確認；brief／原型內容皆為「建議」，改進方案要先提案、逐條准駁後才實施。
 - 已批准併入 main 之改進（PR 合併，12-04）：A 擷取分層＝`httpfetch.py` 輕量 HTTP 層＋`BrowserFetcher backend='auto'`（預設仍 render，`needs_render` 自動升級）；B 接既有資產＝`geo_door.py`（唯讀 door.db，`HOUSEDB_DOOR_DB`，絕不寫外部庫）＋`lvr_ref.py`（實價／租賃 CSV 入 `price_ref`）；C `property.area_basis` 欄位，單價與單價排序只認權狀坪數；D 每日抓取排 03:00 錯峰。E 統一 3A/3C 資料層：仍僅備忘，動工前必須先請示 Ed。改決定口徑前查 repo `docs/decisions.md`。
+- squash-merge 後本地 `pull --ff-only` 報 "not possible to fast-forward"：先 `git branch --show-current`——工作樹常停在已合併的 PR 分支上、看起來像分岔；切回 main 再 ff、`branch -d` 清已合併分支即可，勿 reset 勿強推。
 - robots 閘道（預設開，已批准）：fetch 前查目標站 robots.txt（快取 24h）；目標被 Disallow → 暫停該來源（等待期間不抓）、向 Ed 說明碰到哪條規則／影響網址／替代做法，由 Ed 決定是否遵守；准駁記進 docs/decisions.md。robots 允許≠網站 ToS 允許，說明時註明風險。
 - 12-04 實測基準（引用前重測）：591 www/sale/land 僅封 YandexBot，其餘放行；信義 Allow /，僅 Disallow /sidredirect、/businesscard（後者為個資頁），且提供官方 sitemap。
 
@@ -59,7 +84,32 @@ category: productivity
 - 429 冷卻阶梯＝crawl_state.consecutive_blocks 計數：第 1 次 2h、第 2 次 6h、第 3 次連擊 24h（cooldown_until 存 crawl_state）；**worker 崩潰不歸零計數**——12-09 早 07:57:51 那發 429 就是「12-08 三連擊＋22:02 蜜罐暴崩未歸零＋開機 2.5 分即打」湊成第 3 擊。重啟前必查 consecutive_blocks 與 cooldown_until；退避風暴後的補抓延遲會把全佇列推到下午＝開工 83 秒空輪誤判崩潰連環。
 - 修法（PR#19 已併 main）：`crawl.pick_next` 增 `_pick_due()` idle fallback（全未到期時補抓距上次嘗試 >`HOUSEDB_IDLE_FALLBACK_GAP_MIN`(15) 分的最早退避件、due 優先不變）；回填腳本短輪 <120s 改「2 分鐘短睡速查、連 3 次才升格 sleep 600」；回填 delay 基準 1,2→2,3。
 - 冷卻自動續跑正典＝cron `housedb-cooldown-resume`（471a5443bb2d，每日 08:00 台北、no_agent、catch_up=true 關機錯過開機補跑）跑 `~/.hermes/scripts/housedb_resume_after_cooldown.sh`（動態讀 cooldown_until＋8 分緩衝、空 stdout=靜默）。舊一次性排程已退役。
+- **12-10 二修（Ed 批准 1+2+3，591 連續 4 發 429 釘死 24h 階梯後）**：①讓路協定＝housedb 系腳本起跑前必呼叫 `~/.hermes/scripts/scanloop_wait_idle.sh`（讀 scanloop state.json 的 running＋偵測爬蟲實體）；daily crawl 逾時=跳過當日，回填逾 1h=仍起跑（逾時即退會被 scanloop 開機輪天天餓死，雙併風險由 429 冷卻階梯兜底）。②回填改「一天只吃一半種子」：WORKERS=2、delay 4,6，開工前 pending 種子按種子內最高 priority 降序取前一半為今日批次、其餘 next_attempt_at+20h，批次清完即收工（批次剩餘計數含 leased 防 worker 中途死餓斷輪）；舊 12-06「每小時 1200 頁」規格作廢。③daily crawl delay 3,6→5,9。判讀入口：crawl_run 最新 blocked 列的 note＝哪站哪頁；crawl_state.consecutive_blocks＋cooldown_until。
+- 讓路腳本兩顆必踩坑：①`pgrep -c` 找不到時「輸出 0 且 exit 1」，接值後不可再 `|| echo 0`（疊成 "0\n0" 整數比較崩、永等）；②偵測樣式禁用 `housedb.*crawl`——外層腳本檔名自匹配會讓腳本永遠等到逾時，必用爬蟲實體專屬樣式 `[-]m housedb`。
+- 短輪全輪「批次剩」不動≠被撞擋：先 tail worker 日誌（backfill-union.w{1,2}.log）找 traceback——worker 秒崩最常見根因是環境依賴被外部重建摸掉（如升版依賴重建清掉 playwright），那是修環境不是站端問題；修好重跑後，要看到 `listing` 計數對基準實際成長才算修復驗證，crawl_run 出現 running 且存活過首個 40s 窗只是必要條件。
+- 狀態/liveness 判定（回答「狀況如何/做完了嗎」）：D 碟 houses.db 在爬蟲寫入時唯讀查詢會卡——`connect('file:…?mode=ro', uri=True, timeout=120)`，逾時＝寫者活躍不是庫壞；若 ro URI 是「秒報 unable to open database file」而非卡住＝9p+WAL 在寫者活躍時開不了 shm，退回一般 `connect()`＋busy_timeout 只發讀取 SQL，別據此行斷定庫損壞；worker 死活看行程存在（`/proc/PID/cmdline`）＋ WAL size/mtime 60~90 秒增量（stdout 全緩衝、log 靜默≠死；正在寫哪支 log 用 `ls -l /proc/PID/fd`）；`crawl_run.status='running'` 列崩潰不收尾、會累積數十殭屍列——不得當 liveness 用。起跑 worker 前驗直譯器 `$PY -c "from playwright.sync_api import sync_playwright"`。`hermes cron runs` 只認 job id，傳名字回 "No attempts"。
+- 批次切半只認 `status='pending'` 不看 next_attempt_at：同日重啟會把昨日已被推延（+20h）的種子再切一半並再往後推，低優先種子可能被連續重推——排查「某種子怎麼都不跑」先想這條。
 - 投遞兩重坑（Ed 12-09 「沒看到報告」實查）：①`hermes send -f PATH` ＝「把檔案內容當訊息本體」，**不是附件**；positional 訊息存在時 -f 被忽略→只送出說明文字，附件必須用訊息內 `MEDIA:<path>` 語法；②投遞段必須帶 `--json` 並驗 `"message_id"` 才算送達（單看 stdout "sent" 會假成功），另 KML 實際輸出名＝`任務1127A-合江街1km-銷售公寓/套房出租-$DATE.kml`（改投遞段必對照 kml1127a.py 實際產名）。run_1127a_{final,interim}.sh 已改 sendf() 正解。
+
+## 更新分層 tier（12-14「縮小需求面」，PR#25）
+- 591 自 12-12 起擋鎖的根因＝全庫 1.6 萬刊登×7 天輪覆核 ≈2,400 頁/日的機器量級，不是單次行為。分層：tier0 核心日更（上限 60 頁）／tier1 報告引用池 14 天覆核／tier2 長尾不主動覆核 → 覆核流量 ≈300 頁/日。
+- `housedb watch add --source <591|sinyi> --source-id <碼> --tier 0` 標核心（watchdog 追蹤標的）；`watch sync-reports [--days 30]` 掃近 30 日任務報告目錄的 591 詳情頁 URL 升 tier1；`watch stats` 看分布。**新任務跑完報告後必執行一次 sync-reports**。
+- 報告目錄登記在 `watch.py` 的 `REPORT_DIRS`（新任務目錄要加）；路徑含 bak 的備份目錄自動排除。抽取必用 **URL 級正則**（只認 sale.591.com.tw 詳情頁連結）：全文抽 8 碼數字會誤收電話／日期／BFF 全量清單（實測全文 12,005 vs URL 3,684 碼）。
+- `crawl --refresh-days` 語意＝tier1 覆核週期（預設 7→14 天）；tier0 固定 1 天不受此參數影響；enqueue_refresh 只排 tier0/1——既有 refresh 測試須前置 `UPDATE property SET tier=1`（這是使用者可見的行為變更，CHANGELOG 要標）。
+- `watch add` 只認 listing→property 已掛上的記錄：重複刊登（duplicated≠0）或半截件會「找不到目標」——先查 `listing JOIN property` 確認掛載，重複刊登改標其主要 property（SQL UPDATE property.tier）。
+- **fetch 信義詳情頁外層逾時要 ≥300s**（playwright 單頁實測 2–4 分鐘）：被 timeout 攔腰殺＝半截態（快照與 listing 已入庫、match 未跑 → property_id NULL，`watch add` 隨之找不到）。**勿重抓**：先查 raw_page 該 URL 快照（http_status=200＋bytes 正常）→ 讀 `raw_page.path` 的 gzip JSON 走 `cli.ingest_snapshots` re-ingest ＋ `match.run` 補掛 property 即癒合。
+- `cli.ingest_snapshots` 回傳 ok 元素是 **dict 不是 tuple**——印 `o[0]` KeyError 會誤報整批失敗，其實入庫已完成；驗證以 DB 重查為準。
+- **Ed 吞吐底線**：節流方案＜400 頁/日會被退回「沒有實用價值」——設計節奏時以 ≥400 頁/日為下限，用分時段窗＋窗內熔斷＋階梯衝（連續數日零擋才升檔）兼顧穩定與吞吐，不是壓預算求穩。
+- **優先權反向缺陷（已確認、修案待准）**：`PRIORITY_REFRESH=1 < PRIORITY_DISCOVERED=5` → 每日頁數預算被待抓存量吃光、覆核餓死——任何吞吐方案必含優先權修正（覆核 tier0/1 ＞列表刷新＞報告引用新網址＞長尾存量 p0）。
+- 每日產量別用 `crawl_run` 統計（殭屍 running 列＋pages_ok 恆 0），以 `listing_snapshot` 當日新增或 `crawl_queue.done_at` 計數為準。
+- 全庫 `match`／`dedupe` 勿與回填／爬蟲併跑：搶 D 碟寫鎖會把回填壓到近乎停擺（實測背景一支 match 讓回填掉到 <1 頁/分）——全庫維運寫入排進回填與爬蟲的空檔再跑。
+- 評估後暫不做的手段：指紋偽裝（真 Chrome channel＋launch_persistent_context 持久 profile＋抹 navigator.webdriver）與第二網路通道（多 worker 架構原生支援 proxy 分流）。若分層後仍擋：先做手機熱點判別實驗（換一個出口 IP 抓一頁列表：通＝IP 頻次層、不通＝指紋層）才決定做哪個；對 591 台灣站，資料中心 VPN 出口比台灣住宅 IP 更可疑，重撥數據機換 IP 優於買 VPN；用 VPN 刻意繞過封鎖屬合規上推一級、須 Ed 核准。
+
+## 改程式與測試慣例（坑）
+- 測試檔在 `scripts/tests/`、純 stdlib unittest 風格（檔頭 `sys.path.insert(0, parents[1])`，比照 test_txn.py）；repo 無 conftest／pytest fixture——新測試照抄既有檔寫法勿憑想像，跑法 `cd scripts && python3 -m pytest tests/ -q`。
+- 測試 fixture SQL 先 PRAGMA table_info 查 NOT NULL 欄：`listing` 必帶 `listing_type`、`attrs='{}'`（無 status 欄）；`crawl_queue` 時間欄是 `at`/`next_attempt_at`/`done_at`（無 next_run_at）。
+- 加欄走 `db.py _migrate()` 的 PRAGMA 檢查式冪等 ALTER（repo 慣例，非編號遷移表）；patch db.py 時 old_string 務必落在 `_migrate()` 函式體內——模糊比對可能把程式碼片段插進 SCHEMA 的 SQL 字串造成 SyntaxError，patch 後必跑 `python3 -c "import housedb.db"` 驗證。
+- property 列在首次 crawl run() 之後才存在（save 時建立）：測試中 UPDATE property 類前置（如標 tier）必須放在首次 run() 之後，放前面更新 0 列、測試假性失敗。
 
 ## 交付與排程
 - 每日摘要 → TG 群「購買物品及房地產諮詢」-1004465846558（delivery 依慣例走 default 憑證 tgwrap/hermes send）。
@@ -94,7 +144,7 @@ category: productivity
 - API batch 模式：env `HOUSEDB_LLM_BASE_URL/API_KEY/MODEL`（未設自動回退 --dry-run）；`ai extract --all/--ids` 超過 20 頁要 `--yes`，且依 brief 2.3 批量推論 >20 頁前須先向 Ed 確認。
 - needs：`need add <名> --city 台北市 --district "中山區,松山區" --listing-type sale --min-price 20000000 --max-price 35000000 --min-ping 25 --max-ping 45 --min-rooms 3 --built-after 1996 --note 敘述`；價格單位＝元。多行政區用逗號/、分隔（query.py re.split→SQL IN；argparse 重複 `--district` 只留最後一值、會靜默蓋掉）。`need run <名>` 取命中；`need delete <名>` 無 `--yes` 參數。
 - query/測試欄位坑（手寫 SQL 與 fixture 易錯）：`search()` 回傳 `{"total","properties"}`、列 key 是 `property_id` 非 `id`；預設 `status='on_market'` 會濾掉 sale_status NULL 的列→測試用 `status="any"`；`listing.attrs` NOT NULL（測試插入必帶 `'{}'`）；`property` 屋齡欄是 `built_year`（無 year）；快照時間欄是 `fetched_at`（無 captured_at），最新價一律對 `listing_snapshot` 取子查询。
-- 實庫 SQL 正典欄位（別猜）：座標 `lat/lng` 在 `property`（listing 無 lat/lng）；快照表名是 `raw_page`（不是 snapshot），其 `path` 是相對 data_dir 的 gzip JSON；`listing` 下架欄＝`gone_at`/`gone_reason`/`is_active`（無 status、無 delisted_at）；`match_pair` 只有 (a,b,score,detail)、無 status——「待審核」＝ pair 兩側 property_id 不同者（`housedb review` 的列出集），人工裁決存 `match_decision(a,b,verdict,note,at)`；下架生命週期在 `crawl_queue.status`（pending→suspect→gone/failed/paused）。
+- 實庫 SQL 正典欄位（別猜）：**手寫 ad-hoc 狀態查詢前，先對每張表 PRAGMA table_info 再落 SQL**——即便前一 session 剛查過，憑記憶照樣記歪欄名連爆 OperationalError（成交表是 `txn_record` 不是 transaction；crawl_run 欄＝id/pages_ok/pages_failed，無 run_id/pages_fetched/blocks；crawl_queue 時間欄＝next_attempt_at，無 next_due；listing 的 watch 欄只有 gone_at/gone_reason，無 gone_first_seen_at；txn_record 配對欄＝listing_id/property_id/match_score，無 matched_listing_id）。座標 `lat/lng` 在 `property`（listing 無 lat/lng）；快照表名是 `raw_page`（不是 snapshot），其 `path` 是相對 data_dir 的 gzip JSON；`listing` 下架欄＝`gone_at`/`gone_reason`/`is_active`（無 status、無 delisted_at）；`match_pair` 只有 (a,b,score,detail)、無 status——「待審核」＝ pair 兩側 property_id 不同者（`housedb review` 的列出集），人工裁決存 `match_decision(a,b,verdict,note,at)`；下架生命週期在 `crawl_queue.status`（pending→suspect→gone/failed/paused）。
 
 ## 每日增量語意與解讀（回報前必對照，彙報數字會誤導）
 - 列表頁永不存 raw_page 快照（快照只存詳情頁）、照片只在詳情頁落盤——純列表輪會報「照片 0 張」且今日新快照 0 份，都是正常不是故障。
@@ -128,7 +178,7 @@ category: productivity
 ## dedupe 座標覆寫事故（12-09，PR#22）
 - 591 租賃座標只存在 property 層（attrs.coords 空、listing 無 lat/lng 欄、快照 text 無座標、detail 頁 HTML 無座標）；`match._consensus_coord` 回 None 時曾把 property.lat/lng 直接覆寫 NULL→全庫 1,771 筆租盤一夜失座標（nopin 17→1007）。防呆＝consensus None 時回讀既有 property 座標保留（PR#22）。
 - 回補源只有 `~/Task1127A/data_bak_pre_hub_1208/{rent_pins,pin_591,park_591rent_pool}.jsonl`（sid→lat,lng，命中 308/1771→修 292 個 property）；其餘 1,422 筆只能等 591 list/search API 重抓（列表 JSON 有 lat/lng）。
-- 1.3GB 庫 `dedupe` 一輪 >7 分鐘＝必定 terminal(background)+watch，前台 420s 必 timeout；重跑前先備份或確認冪等（座標已被覆寫時重跑救不回來，只能回補外部 pin）。
+- 1.3GB 庫 `dedupe`／`match.run` 一輪 10 分鐘以上（實測 600s 前台仍未完成）＝必定 terminal(background)+notify，前台 420~600s 必 timeout；每日流程預算要含這塊（或改只比對新增件）。重跑前先備份或確認冪等（座標已被覆寫時重跑救不回來，只能回補外部 pin）。
 
 ## 公設比 public_ratio（Ed 12-05 同意推定、須標註，PR#14 main=5a5d141）
 - `attrs.public_ratio`＝頁面直接標示（LABELS「公設比」，`normalize.to_percent` 僅認含 % 的值）；缺值才填 `attrs.public_ratio_est` 推定：①頁面「共用部分」坪數÷建坪 ②(建坪−主坪)÷建坪（上限推定，含陽台與牆偏高）。口徑正典記 repo docs/decisions.md。
@@ -165,6 +215,13 @@ category: productivity
 - 執行裁決：`housedb label <a> <b> same|different --note "…"`（a/b 為 listing id）→ 必重跑 `dedupe` 才生效 → 驗證兩筆 `listing.property_id` 已相同（same）；同 property_id 的 pair 之後不再入審核清單。
 - 分數 ≥ 自動合併閾值的 pair（如 1.0）dedupe 直接併、不入人工審核——彙報時說明哪些是系統自動併的。
 
+## 實價登錄入庫設計（Ed 已定案，動工待綠燈）
+- 獨立 `transaction` 表，**不併入 listing**：掛牌＝會變動/會下架的廣告視角，成交＝永不变的事實登記，混存污染掛牌統計。
+- **不做內容去重**（Ed：「實價登錄沒有去重的問題」）：自然鍵 `(season, type, 序號)` 原樣全存含更正檔。注意序號每季重排；含車位單價勿臆算——車位價有獨立欄。
+- 最大價值＝回溯配對已下架掛牌（池不刪下架列，is_active=0/gone_at 全留）：配對閘=成交前 0~90 天有 gone_at、坪數±10%、樓層吻合；一成交只配一分數最高掛牌，低於閘值留 NULL 不硬配；配對命中寫 `property_event(type='txn', listing_id)` 當成交旗標。
+- 報告指標：成交價 vs 最終開價折扣率、成交天數、成交前降價次數 → 餵 1127A 第五節與 5A。
+- 來源正典 `lvr_landcsv.zip`（type 參數取成交檔），逐季增量不覆蓋；先跑台北＋高雄樣本季驗證配對率再放量。
+
 ## 聯集全覆蓋種子（5A∪1127A，main=3524f63）
 - 池口徑＝台北市九區（中正1 大同2 中山3 松山4 大安5 信義7 士林8 內湖10 南港11）、全價格帶、出售＋套房出租＋車位售租；比率／門檻篩選屬報告層，禁進資料層種子。
 - 種子型：`bff591://sale/list?regionid=1&section=N&type=2&category=1`（出售全價帶）；加 `&xkind=8`＝車位出售（xkind 客戶端過濾、不進 API 參數）；`spa591rent://list?region=1&section=N&kind=2|3|8&maxping=12`＝591 租屋列表 SSR 分頁（kind 2獨立套房/3分租套房/8車位；maxping 只排已知坪數、未知保留交詳情/報告層）。
@@ -187,6 +244,7 @@ category: productivity
 - reparse 只更新 `listing.kind`；`property.kind` 要另以 SQL 修（無任何車位刊登的 property→改回住宅）。
 - 信義車位層混「含車位價」房屋：`report1127a._house_not_park` 以單價欄註記分流（真車位＝「此物件為車位」；房屋＝「含車位(及加蓋)詳洽」）＋標題格局詞（\d房/廳、套房、住宅、透天、店面）＋>25坪兜底；信義車租同套。
 - 車位售價 ≤400 萬（Ed 12-09）：報告層 `_park_price_ok` 套 park591/parkSY/parkOH，缺價保留。
+- 車位舊腿正典清單在 `~/Task1127A/scripts/`：fetch_park_591∕fetch_park_591_rent（591 售∕租）、fetch_park_sinyi∕fetch_park_sinyi_rent（信義售∕租）、fetch_park_ptt_rent、fetch_park_ohmi。新軌搬遷＝逐支改走 egressd＋parser，每支先**活體驗證**端點與欄位再宣稱可用（未驗證就寫進 adapter＝謊報能力）；刀序＝房屋池先上線觀察，車位隨 1127A 中心視圖批。
 - **座標**：housedb 大量 import 使 1,645 個 property 共用同一回退中心點（25.0564617,121.5281307，距合江街中心恆 1235m）→ 591 車位 1km 節假性 0 件、住宅節也漏。回填＝PhaseA 用 `det_591.jsonl` v8 pins 按 sid 直修 DB（234 個）＋hub 繼承舊車位池座標（`data_bak_pre_hub_1208/park_591*.json` 110＋196 全有校過 pin，fallback 才頂替）。OSM 對台北巷級地址定位成功率 3/87＝不可用；純路段地址（無巷號）不定位，留 fallback 由 1km 閘自然排除＝寧缺勿錯。
 - 最終版守門（12-10）：one-shot cron 12:30/15:30/18:30（c8e449d668b3/8970f81dd137/24a5350b0fc9）no_agent 跑 `~/.hermes/scripts/run_1127a_final_guard.sh`＝p9 pending+failed≤80 才跑收尾鏈；marker `~/Task1127A/data/final_sent_$DATE.flag` 防一日雙送。
 - 純本地重產（不碰 591 站）＝`~/Task1127A/scripts/run_1127a_v2_regen.sh`：hub→還原 1208 基線 state.json（diff 基準）→report→kml→MEDIA: 投遞；改 caption 即可重送新版。

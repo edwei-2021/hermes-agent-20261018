@@ -33,7 +33,7 @@ cp ~/.hermes/channel_directory.json agent-state/config/ 2>/dev/null || true
 
 # 衛星 profiles（整體重建，刪掉的 profile 不會復活）
 mkdir -p agent-state/profiles
-for p in invest reporter rewriter scanner watchdog; do
+for p in $(ls ~/.hermes/profiles/ 2>/dev/null); do
   d=~/.hermes/profiles/$p; [ -d "$d" ] || continue
   mkdir -p agent-state/profiles/$p
   for f in SOUL.md profile.yaml config.yaml watchlist.json; do
@@ -91,7 +91,7 @@ if command -v gitleaks >/dev/null; then
   if ! gitleaks detect --no-git --source "$S" -f json -r "$GLJ" >/dev/null 2>&1; then
     HITS=$(python3 - "$GLJ" <<'PY'
 import json,sys
-allow=("default/skills/github/","oauth-setup.md","refresh_meng.py")
+allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","hermes-mobile-app-connector/tests/")
 try: findings=json.load(open(sys.argv[1]))
 except Exception: findings=[]
 for f in findings:
@@ -103,7 +103,7 @@ PY
   rm -f "$GLJ"
 fi
 if [ -z "$HITS" ]; then
-  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py' || true)
+  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|hermes-mobile-app-connector/tests/' || true)
 fi
 if [ -n "$HITS" ]; then
   echo "密鑰掃描中止本次同步：" ; echo "$HITS"

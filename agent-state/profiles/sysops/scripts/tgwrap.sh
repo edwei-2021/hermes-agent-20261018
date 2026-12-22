@@ -5,7 +5,7 @@
 # 用法: tgwrap.sh <script.py|script.sh> <TG目標>
 d="$(cd "$(dirname "$0")" && pwd)"
 export HERMES_HOME=/home/kevin/.hermes
-script="$d/$1"; target="${2:-telegram:-1004465846558}"  # 正典(Ed 12-06定): TG Home=群 -1004465846558，6492216968是DM禁用，見防回滾守衛 guard_tg_home.sh
+script="$d/$1"; target="${2:-telegram:6492216968}"  # 正典(Ed 12-10 當面確認): 管家/系統告警→TG Home DM 6492216968，禁進房地產群；12-09 DM對話的「群正典+守衛」已依 Ed 12-10 指示作廢（守衛 cron 已停用）
 case "$script" in *.py) runner=(python3 "$script");; *) runner=("$script");; esac
 out=$("${runner[@]}" 2>/tmp/tgwrap_err.$$); rc=$?
 [ -s /tmp/tgwrap_err.$$ ] && cat /tmp/tgwrap_err.$$ >&2

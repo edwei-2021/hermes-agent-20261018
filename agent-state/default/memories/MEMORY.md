@@ -6,9 +6,9 @@ LINE 群組 C3201eb06f757ac043500590b43cb4ddd = 購物/房地產研究室（唯�
 §
 Gateway 自動開機；全量重啟只從 Ed 終端機（優雅 SIGUSR1 defer）。LINE webhook→:8646；診斷 journalctl -u hermes-line-tunnel。
 §
-通知路由（Ed 11-01）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 管家類只發 TG Home DM 6492216968，禁進房地產群 -1004465846558。**根因正典（12-09 二修定案）**：真正泄漏源=profiles/sysops/scripts/tgwrap.sh 預設 target=房地產群（11-23 遺留）繞過 deliver 直接 hermes send——已改預設=DM 6492216968，五支 sysops 常駐腳本一次全修；scanner/watchdog 的 tgwrap 預設群ID屬正用勿動；jobs.json deliver 欄亦已全 DM。系統類已遷 sysops profile（12-06）。
+通知路由（Ed 12-10 定案）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 管家類只發 TG Home DM 6492216968，禁進房地產群 -1004465846558。泄漏源已修=profiles/sysops/scripts/tgwrap.sh 預設群ID（11-23遺留）→現預設=DM；scanner/watchdog tgwrap 預設群ID屬正用勿動；「群正典」主張已作廢勿再翻回。系統類已遷 sysops profile（12-06）。
 §
-遮罩層把檔內 `XXX_TOKEN=值`、`XXX_SECRET=值` 改寫成 ***（write_file/patch/sed 都中）→密鑰先寫純值檔再引用，驗證只用 len/sha。
+遮罩層把檔內 `XXX_TOKEN=值` 改寫成 ***→密鑰先寫純值檔再引用，驗證只用 len/sha。
 §
 資料>30MB→/mnt/d/h-data。
 §
@@ -18,15 +18,11 @@ Ed 要求(10-29)：上下文壓縮前先告知＋預估時間。
 §
 Ed 規則(10-31,11-02修)：每任務在 ~ 自建子目錄存檔案（掃描產出即同步任務目錄）；任務四=~/Task4。scratch TTL 72h 非持久；安裝在 ~/.hermes/hermes-agent（補丁已重打）；webapp 開法=webapp_open.sh
 §
-共同任務目錄：~/共同任務A（fab_bounds 界域正典，3b_run 讀此路徑）＋~/CommonTasks（僅README）。
-§
-TG 群「購買物品及房地產諮詢」=-1004465846558（bot 需群管理員）；「珈珈 Hermes 用」=-1003948519228；投資理財／財務群=-1004346540275（Ed 11-28建→invest）；「加密貨幣投資」=-1005640616257（Ed 12-07：所有crypto相關活動/任務一律在此群做——監控到價提醒、日/週摘要、幣研究鏈上、組合追蹤；範圍只限BTC/ETH）。1206A-crypto-5m已遷default（job 5ebf1de2c9b2，script shim ~/.hermes/scripts/crypto_report.py→正典腳本/狀態仍在invest/macro；satellite無TG token、投遞需default原生）；舊invest job已刪。白名單=Ed＋珈珈魏 8639944567。
+TG 群「購買物品及房地產諮詢」=-1004465846558（bot 需群管理員）；「珈珈 Hermes 用」=-1003948519228；投資理財／財務群=-1004346540275（Ed 11-28建→invest）；「加密貨幣投資」=-1005640616257（Ed 12-07：所有crypto相關活動/任務一律在此群做——監控到價提醒、日/週摘要、幣研究鏈上、組合追蹤；範圍只限BTC/ETH）。1206A-crypto-5m已遷default（job 5ebf1de2c9b2，script shim ~/.hermes/scripts/crypto_report.py→正典腳本/狀態仍在invest/macro；satellite無TG token、投遞需default原生）；舊invest job已刪。白名單=Ed＋珈珈魏 8639944567；「政府計劃」=-1005856851618（Ed 12-12定：project review 計劃審查群）。
 §
 執行賬：runlog.sh <任務名> start/end →data/runlog.jsonl；來路不明檔查 runlog＋sessions.json。
 §
-教訓:座標必向外驗證——改投影公式PROJ往復（door_geo,11-13修）＋「以某地址為中心」類開工前OSM Overpass addr節點＋實價geocode＋掛牌pin三源定錨，兩源差>100m停（例11-21合江街e/n偏~650m，真值見1127A）。near詞彙映射等見各 skill。
-§
-夢時代中心正典=OSM POI (22.5950050,120.3049144)；3km 圓土地行政帶=前鎮・苓雅・鳳山（小港最近3.02km/岡山>4km不入）。lvr租賃正典源=plvr.land.moi.gov.tw DownloadSeason?season=&type=zip&fileName=lvr_landcsv.zip（免登入留3年、分縣市檔，a台北/e高雄/b台中）；租賃池 ~/.hermes/cache/geo_pool/ks_rent.pkl（12季×高雄9區）；腳本 ~/Task3/scripts/tsmc5/；正典原始池＝/mnt/d/h-data/lvr-cache/season/*.zip 12季（e=高雄、_c=租賃、直讀zip）。
+教訓:座標必向外驗證——改投影公式PROJ往復（door_geo,11-13修）＋「以某地址為中心」類開工前OSM Overpass addr節點＋實價geocode＋掛牌pin三源定錨，兩源差>100m停（例11-21合江街偏~650m，見1127A）。
 §
 資料池保存政策（Ed 11-04）：池只准更新禁刪；僅(1)過大(2)超一個月沒用到可「詢問Ed」後刪；任何session不得自行刪池。任務動工前先查 ~/.hermes/data/pool_registry.json 新鮮度閘，STALE 覆核後才可引用（Ed 11-14「一律用最新資料」）；每月看門狗 ur-lvr-pool-fresh-watch（1日09:00→TG Home）。
 §
@@ -36,16 +32,26 @@ Ed 規則(11-07)：新任務必先檢驗舊池可否沿用；僅「舊池篩選�
 §
 Ed 規則(11-07、11-13修)：報告條目編號用永久識別號＝591 完整掛牌代碼（例 20993725，禁流水號 6A-xxx）、實價用內政部案號；流水號制仅留舊報告。
 §
-開機看門狗 hermes-boot-status→TG Home；systemd PATH缺~/.local/bin須絕對路徑。GitHub(12-01接)：gh=~/.local/bin/gh、帳號edwei-2021。H狀態備份(Ed 12-01)：repo hermes-agent-20261018/agent-state(含tasks/任務目錄)＋cron hermes-home-sync；**所有更新走PR**：sync推agent-state-sync＋sync-* tag開PR、main禁直推、合併＝回滾點(ROLLBACK.md；12-01 Claude稽核修正版 gitleaks主掃/GFS快照/防呆＝PR#1已合併 main=214f1c50fd)。待辦主動問Ed：fine-grained PAT(現=Ed admin device token)、memories進git加密與否。sysops 管家bot不建（Ed 12-02否；維護維持default純腳本cron）。D碟大資料層：池正典/mnt/d/h-data/pools＋task-data-mirror、對話狀態每日04:10快照→D、週一09:00 h-data-backup-reminder请Ed備D。細則skill hermes-state-backup。
+開機看門狗 hermes-boot-status→TG Home；systemd PATH缺~/.local/bin須絕對路徑。GitHub(12-01接)：gh=~/.local/bin/gh、帳號edwei-2021。H狀態備份(Ed 12-01)：repo hermes-agent-20261018/agent-state(含tasks/任務目錄)＋cron hermes-home-sync；**所有更新走PR**：sync推agent-state-sync＋sync-* tag開PR、main禁直推、合併＝回滾點(稽核修正版PR#1已合併)。sysops 管家bot不建（Ed 12-02否；維護維持default純腳本cron）。D碟大資料層：池正典/mnt/d/h-data/pools＋task-data-mirror、對話狀態每日04:10快照→D、週一09:00 h-data-backup-reminder请Ed備D。；PR不累積守則(Ed 12-13)：未合併PR不得累積達2個，須待Ed合併完成後才能啟動需開PR的新工作。
 §
 任務5A：執行前重掃驗池；v6.1口徑正典 ~/Task5/data/t5a/RESUME.md。
 §
 Ed規則(11-11):每日首次對話及關機前 date 查日期時間。
 §
-都更115正版池 /mnt/d/h-data/ur-pool/UA115_修訂115第一階段/（ua115_p1_areas.json=32處修訂對照含中山-7建啤段26.93ha;公告PDF掃描檔）。ua_polygons 332=STALE（缺115且部分舊地區已被115廢止），禁單獨含括判定；含括三步=115池+R_progress審議平台+各區計畫圖。看門狗腳本 ~/.hermes/scripts/ur_fresh_watch.sh。
+任務housedb(12-06):repo edwei-2021/hermes-housedb(public，Ed 12-14 定開發 repo 全公開便外部 AI 協查；本機 ~/HouseDB/proto)；DB /mnt/d/h-data/housedb/houses.db；cron crawl03:00＋digest08:30→TG購買群；5A∪1127A聯集種子52(九區全價帶售/套房/車位,PR#15)回填中；細則skill housedb-pipeline
 §
-任務housedb(12-06):repo edwei-2021/hermes-housedb(私＋~/HouseDB/proto)；DB /mnt/d/h-data/housedb/houses.db；cron crawl03:00＋digest08:30→TG購買群；5A∪1127A聯集種子52(九區全價帶售/套房/車位,PR#15)回填中；細則skill housedb-pipeline
+Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner舊軌凍結；3A/3B/3C產出→~/HousePurchase）。任務1二手機車⚠暫停待Ed通知5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C＋auc5a cron 12:30/19:30→TG群（1114D已刪）；拍定/承受須問Ed是否停追；**正典=profiles/watchdog/scripts/（wd_*.sh叫同名py）**，default/scripts 5份 watch_*.py 孤兒檔勿改（12-14改錯份教訓）。1114D 已依 Ed 令刪除（12-22）：cron 7b3e74f41951（新軌）＋1232eaef67c3（舊軌 watchdog）皆已 remove，程式碼與 state 保留。**教訓：12-16 房地產 8 支 cron 批次暫停＝我照 Ed 指令做的（session 550a8851），我遺忘後誤歸因 Ed——pause/resume 必即時落帳；追查先查 agent.log＋自身 session，禁推定使用者動手（Ed 只透過 H，唯一例外關機）。**規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否；常駐守門12-07取消→停工時機由Ed主動告知)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；reviewer(12-12：研究計畫審查bot，repo hermes-project-reviewer PR制、成果~/ProjectReview/reviews；TG群待Ed建→profile_routes＋重啟上線，重啟等群閒置)；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。
 §
-Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner cron sinyi-pool-daily 02:30；3A/3B/3C產出→~/HousePurchase）。任務1二手機車 cron mt07-mt10-daily-scan 18:00 ⚠11-03暫停待Ed通知resume。5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C watch_165110/048892/jin90 cron 12:30/19:30→TG群，拍定/承受須問Ed是否停追（watchdog/scripts）。1114D listing-watch-1114d 09:20（591 21123431/21099548春暉新世界，至賣出、僅變更）。規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否；常駐守門12-07取消→停工時機由Ed主動告知)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。
+教訓（升版）：Hermes 依賴 pm 自管（tools store ~/.hermes/tools、uv 內建；env venv 無 pip→uv pip install --python <venv>/bin/python3）；升版 `bash setup-hermes.sh --runtime-only` 會清掉非 Hermes 依賴（如 playwright）＋瀏覽器 build 錯位→升版後必驗 import playwright＋chromium launch、補裝＋smoke 重跑。12-10 v1.0.0(2e0157dd)：上游寫死24補丁每升必重打（~/TaskUpdate1210/）、smoke 8 綠、PR#9 併 main=61720349。
 §
-Hermes 依賴非 uv/.venv：pm 自管（tools store ~/.hermes/tools、uv 內建），升版後依賴重建跑 `bash setup-hermes.sh --runtime-only`；系統無 uv。12-10 升 v1.0.0(2e0157dd) 已 checkout＋補丁重打（SCRATCH_MAX_IDLE_HOURS env 化 1 行，上游仍寫死 24 必重打，備份 ~/TaskUpdate1210/），唯餘 gateway 重啟(Ed 終端機)＋smoke test 未完；PR#9 待併。
+加密策略版庫(12-11): repo edwei-2021/hermes-crypto-strategy(private、tag=版號)；細則＋cron ID＋雙軌定案全在 skill crypto-market-monitor；範圍BTC-only；12-17 00:17 Ed令暫停（推播＋日報＋外掃停、週日資料刷留跑）待resume（N*汰換閘已成熟）。
+§
+housedb 坑：①回填腳本（~/.hermes/scripts/）裸python3隨PATH飄移→已加HB_PY釘死；②DB在D碟，爬蟲重寫時唯讀查詢會被鎖數十秒→查詢必帶busy_timeout。
+§
+教訓(12-13/12-17):開工前以最新用戶訊息＋任務目錄/腳檔mtime重新錨定（壓縮摘要[進行中]會劫持舊任務）；**收尾門檻=CI終態非「已push」**——push後必輪詢到 run success/failure 才算交付段完成、才能回報（報告附run id；12-17 3.13 runner兩度假卡40min，不主動查就漏）。
+§
+分層重建：五層本體完成（12-21）：L0＝egressd、L1 datacore main=7f4795e、L2+L3 opscore CLOSED、L4＝core；工作樹~/Rebuild202612/；SPEC§13/14/15=送審正典；L0_DIAG_PIN釘04ffbb0有效。教訓：收編逐字＋pin=push頭＋CI查collected行＋失敗≠零筆空≠合法ID；CI分層job有依賴界→新測按job安置，本地全綠≠CI綠；browser job有E1–E10發布閘，新browser測要改閘或放unit層假件；**git add -A禁絕**→逐檔add。G2′灰度常態：bsinyi unit:page＋L4雙閘∕policy f3ab57e5；對帳cron 4eab690c55e8 15:00→TG Home；回滾＝切回unit:request；子資源攔除已上線；生效重啟慣例＝drain閘＋cron
+§
+記憶新鮮度看門狗 ~/.hermes/scripts/mem_fresh_watch.py（掛 boot_status.sh 尾，Ed 12-20 定：一週沒動過的任務類記憶條目開機時問留/刪；規則教訓類永不問；無事項靜默）。
+§
+Ed令（12-21）：重建L0–L6＋P0–P9**自動往下執行**（含換軌）、每步保rollback點（tag∕PR合併＝回滾點）；改動大∕同問題修3次不收斂→提請外部專家查核。Ed准（12-22）：房地產任務只走新軌（L0–L6∕P0–P9）即可全部恢復；舊軌一律不 resume（pause＝回滾點），細則RESUME-20261222.md。**12-22晚591被標事件**：單日495筆→16:16 IP被標；單IP安全線250/日（egressd 20954b0：b591 daily250、rate3/分、403獨立窗熔斷6h→12h→24h→48h到頂人工，已部署）→core fuse售150租80（core main fbda665已合併、CI綠、本機同步）。退避測egressd#21已併（main 68944ac）。復機=cron t1223-probe-591-flag明07:30單發探測（CLEAN才resume newtrack+gray；仍標+2h重排；L0擋禁自reset）。細則NOTES-1223-morning.md。

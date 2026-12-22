@@ -91,9 +91,9 @@
         "times": null,
         "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T22:16:56.415886+08:00",
       "paused_reason": null,
       "created_at": "2026-11-14T19:04:27.792734+08:00",
       "next_run_at": "2027-01-01T09:00:00+08:00",
@@ -146,22 +146,22 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2809
+        "completed": 3887
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T20:55:30.983019+08:00",
       "paused_reason": null,
       "created_at": "2026-11-21T16:09:47.020221+08:00",
-      "next_run_at": "2026-12-10T11:16:51.283354+08:00",
-      "last_run_at": "2026-12-10T11:11:51.283354+08:00",
+      "next_run_at": "2026-12-16T20:58:11.376908+08:00",
+      "last_run_at": "2026-12-16T20:53:11.376908+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-11-22T21:56:20.442549+08:00",
-        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 300, in <module>\n    cmd_tick()\n    ~~~~~~~~^^\n  File \"/home/kevin/.hermes/scripts/scanloop/loop.py\", line 195, in cmd_tick\n    run = is_running(st)\n          ^^^^^^^^^^\nNameError: name 'is_running' is not defined"
+        "at": "2026-12-10T14:05:55.409145+08:00",
+        "detail": "Restart-safe cron worker exited with status -15 after adopting this execution, without writing a durable terminal state; whether side effects ran is unknown.; worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
       },
       "failure_streak": 0,
       "deliver": "local",
@@ -177,13 +177,13 @@
       "workdir": null,
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-10T11:11:40.253704+08:00",
-        "dispatched_at": "2026-12-10T11:11:43.961268+08:00",
-        "lateness_seconds": 3.7,
+        "scheduled_at": "2026-12-16T20:52:10.671368+08:00",
+        "dispatched_at": "2026-12-16T20:53:04.635466+08:00",
+        "lateness_seconds": 54.0,
         "kind": "on_time"
       },
       "fire_claim": null,
-      "last_run_silent": false
+      "last_run_silent": true
     },
     {
       "id": "c18f9a09a084",
@@ -208,15 +208,15 @@
       "schedule_display": "20 9,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 36
+        "completed": 48
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T20:55:20.183499+08:00",
       "paused_reason": null,
       "created_at": "2026-11-22T15:05:42.311534+08:00",
-      "next_run_at": "2026-12-10T21:20:00+08:00",
-      "last_run_at": "2026-12-10T09:45:26.783211+08:00",
+      "next_run_at": "2026-12-16T21:20:00+08:00",
+      "last_run_at": "2026-12-16T09:24:15.035817+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -235,12 +235,13 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-10T09:20:00+08:00",
-        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
-        "lateness_seconds": 1183.2,
-        "kind": "late"
+        "scheduled_at": "2026-12-16T09:20:00+08:00",
+        "dispatched_at": "2026-12-16T09:20:04.635911+08:00",
+        "lateness_seconds": 4.6,
+        "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": true
     },
     {
       "id": "d93426b03c31",
@@ -322,20 +323,23 @@
       "schedule_display": "0 15 * * *",
       "repeat": {
         "times": null,
-        "completed": 4
+        "completed": 11
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T20:55:05.322547+08:00",
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.659231+08:00",
-      "next_run_at": "2026-12-10T15:00:00+08:00",
-      "last_run_at": "2026-12-09T15:00:36.262814+08:00",
+      "next_run_at": "2026-12-17T15:00:00+08:00",
+      "last_run_at": "2026-12-16T15:20:16.707176+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-15T16:00:29.839249+08:00",
+        "detail": "Script timed out after 3600s: /home/kevin/.hermes/scripts/housedb_daily_crawl.sh"
+      },
       "failure_streak": 0,
       "deliver": "local",
       "origin": {
@@ -351,12 +355,13 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-09T15:00:00+08:00",
-        "dispatched_at": "2026-12-09T15:00:28.271766+08:00",
-        "lateness_seconds": 28.3,
+        "scheduled_at": "2026-12-16T15:00:00+08:00",
+        "dispatched_at": "2026-12-16T15:00:04.640000+08:00",
+        "lateness_seconds": 4.6,
         "kind": "on_time"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "d4d055a96ce0",
@@ -381,15 +386,15 @@
       "schedule_display": "30 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 6
+        "completed": 12
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-17T08:55:33.332643+08:00",
       "paused_reason": null,
       "created_at": "2026-12-04T11:21:14.983339+08:00",
-      "next_run_at": "2026-12-11T08:30:00+08:00",
-      "last_run_at": "2026-12-10T09:45:14.313469+08:00",
+      "next_run_at": "2026-12-18T08:30:00+08:00",
+      "last_run_at": "2026-12-17T08:47:46.374273+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -410,17 +415,18 @@
       "timezone": "Asia/Taipei",
       "catch_up": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-10T08:30:00+08:00",
-        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
-        "lateness_seconds": 4183.2,
+        "scheduled_at": "2026-12-17T08:30:00+08:00",
+        "dispatched_at": "2026-12-17T08:38:15.900988+08:00",
+        "lateness_seconds": 495.9,
         "kind": "late"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "5ebf1de2c9b2",
       "name": "1206A-crypto-5m",
-      "prompt": "1206A 加密貨幣每5分鐘檢查（script-only，0.5%觸發閘門、未觸發每4次≈20分回報；60分鐘觸達預估、檢核結果搭下一班報告不單獨推播；截止 invest/macro/crypto_until.txt；投遞TG加密貨幣投資群）",
+      "prompt": "1206A 加密貨幣每5分鐘檢查（機制 v2 演化池：僅預測 BTC——ETH 改列 ETH/BTC 比價參考值、不預測不記分；0.5%觸發閘門只看 BTC；推播預估=池內 A2 shrink（Ed 12-12 指定，pool 故障退回 A1），A1/A3/N* 仍同筆記錄平行記分；定案寫 crypto_pool_log.jsonl；未觸發每4次≈20分回報；60分鐘觸達預估、檢核結果搭下一班報告；含🏦Fed宏觀背景行；正典=github hermes-crypto-strategy tag v2）",
       "skills": [],
       "skill": null,
       "model": null,
@@ -440,20 +446,23 @@
       "schedule_display": "*/5 * * * *",
       "repeat": {
         "times": null,
-        "completed": 416
+        "completed": 1723
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-17T00:17:18.310302+08:00",
       "paused_reason": null,
       "created_at": "2026-12-07T21:25:28.732341+08:00",
-      "next_run_at": "2026-12-10T11:15:00+08:00",
-      "last_run_at": "2026-12-10T11:11:00.455484+08:00",
+      "next_run_at": "2026-12-17T00:20:00+08:00",
+      "last_run_at": "2026-12-17T00:15:17.057586+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-16T01:50:35.837700+08:00",
+        "detail": "Restart-safe cron worker dispatch failed: cron external worker exited before ownership acknowledgement (exit -15); worker stderr: <frozen runpy>:130: RuntimeWarning: 'cron.scheduler' found in sys.modules after import of package 'cron', but prior to execution of 'cron.scheduler'; this may result in unpredictable behaviour"
+      },
       "failure_streak": 0,
       "deliver": "telegram:-1005640616257",
       "origin": {
@@ -467,13 +476,14 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-10T11:10:00+08:00",
-        "dispatched_at": "2026-12-10T11:10:41.619995+08:00",
-        "lateness_seconds": 41.6,
+        "scheduled_at": "2026-12-17T00:15:00+08:00",
+        "dispatched_at": "2026-12-17T00:15:04.633526+08:00",
+        "lateness_seconds": 4.6,
         "kind": "on_time"
       },
       "fire_claim": null,
-      "last_run_silent": false
+      "last_run_silent": false,
+      "last_delivery_reached_none": null
     },
     {
       "id": "471a5443bb2d",
@@ -498,15 +508,15 @@
       "schedule_display": "0 8 * * *",
       "repeat": {
         "times": null,
-        "completed": 1
+        "completed": 7
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T20:55:12.544186+08:00",
       "paused_reason": null,
       "created_at": "2026-12-09T09:37:36.804044+08:00",
-      "next_run_at": "2026-12-11T08:00:00+08:00",
-      "last_run_at": "2026-12-10T09:40:05.252448+08:00",
+      "next_run_at": "2026-12-17T08:00:00+08:00",
+      "last_run_at": "2026-12-16T09:17:51.898728+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -528,44 +538,230 @@
       "timezone": "Asia/Taipei",
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-10T08:00:00+08:00",
-        "dispatched_at": "2026-12-10T09:39:43.157276+08:00",
-        "lateness_seconds": 5983.2,
+        "scheduled_at": "2026-12-16T08:00:00+08:00",
+        "dispatched_at": "2026-12-16T09:17:18.007386+08:00",
+        "lateness_seconds": 4638.0,
         "kind": "late"
       },
-      "fire_claim": null
+      "fire_claim": null,
+      "last_run_silent": true
     },
     {
-      "id": "c8e449d668b3",
-      "name": "1127A-final-guard-1210a",
-      "prompt": "script-only 守門：核心四區掃完→跑1127A收尾鏈並投房地產群；未完成靜默。",
+      "id": "9af4ee828c87",
+      "name": "crypto-strategy-daily",
+      "prompt": "1206A 策略日報（script-only）：輸出 github hermes-crypto-strategy 版本庫的線上評分（命中率/Brier/紙上交易），投遞 TG 加密貨幣投資群。",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "run_1127a_final_guard.sh",
+      "script": "crypto_strategy_digest.py",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
       "monitor_state": null,
       "context_from": null,
       "schedule": {
-        "kind": "once",
-        "run_at": "2026-12-10T12:30:00+08:00",
-        "display": "once at 2026-12-10 12:30"
+        "kind": "cron",
+        "expr": "30 8 * * *",
+        "display": "30 8 * * *"
       },
-      "schedule_display": "once at 2026-12-10 12:30",
+      "schedule_display": "30 8 * * *",
       "repeat": {
-        "times": 1,
-        "completed": 0
+        "times": null,
+        "completed": 5
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-17T00:17:18.735415+08:00",
+      "paused_reason": null,
+      "created_at": "2026-12-11T12:12:58.680073+08:00",
+      "next_run_at": "2026-12-17T08:30:00+08:00",
+      "last_run_at": "2026-12-16T09:19:25.152845+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-12-13T10:46:42.843223+08:00",
+        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<string>\", line 15, in <module>\n    code = compile(f.read(), script, \"exec\")\n  File \"/home/kevin/.hermes/scripts/crypto_strategy_digest.py\", line 2\n    exec /usr/bin/python3 /home/kevin/CryptoResearch/strategy/daily_digest.py \"$@\"\n                                                                              ^^^^\nSyntaxError: invalid syntax"
+      },
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-16T08:30:00+08:00",
+        "dispatched_at": "2026-12-16T09:17:18.007386+08:00",
+        "lateness_seconds": 2838.0,
+        "kind": "late"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "7deba3a5c501",
+      "name": "crypto-strategy-data",
+      "prompt": "策略版庫每週資料刷新（script-only，靜音）：重抓271日 Binance 1m K線＋重算 A2 先驗 baseline90d；日誌在 ~/CryptoResearch/strategy/data_refresh.log，正常不推播。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "crypto_strategy_data.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 6 * * 0",
+        "display": "0 6 * * 0"
+      },
+      "schedule_display": "0 6 * * 0",
+      "repeat": {
+        "times": null,
+        "completed": 2
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
-      "created_at": "2026-12-09T14:47:03.426000+08:00",
-      "next_run_at": "2026-12-10T12:30:00+08:00",
+      "created_at": "2026-12-11T12:37:28.084869+08:00",
+      "next_run_at": "2026-12-27T06:00:00+08:00",
+      "last_run_at": "2026-12-20T09:21:06.881410+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-20T06:00:00+08:00",
+        "dispatched_at": "2026-12-20T09:08:29.205055+08:00",
+        "lateness_seconds": 11309.2,
+        "kind": "catch_up"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
+    },
+    {
+      "id": "59fdf728cafc",
+      "name": "crypto-strategy-scan",
+      "prompt": "你是策略研究掃描員（機制版庫 hermes-crypto-strategy 的外掃管道）。任務：\n1) 先讀 /home/kevin/CryptoResearch/strategy/repo/research/BACKLOG.md（去重用，看既有 R#/已駁回）與 /home/kevin/CryptoResearch/strategy/repo/versions/v2/MECHANISM.md（了解現有池 A1/A2/A3/N*）。\n2) 網路＋GitHub 搜尋可短線（60分鐘級觸邊機率預估）可用的策略/算法，每日輪軸主題（依今天星期）：一=學術論文(arxiv q-fin/SSRN 加密短線預測與均值回歸)；二=GitHub quant/crypto 倉庫與trending；三=資金費率/期現基差/鏈上信號；四=波動率/制度切換/HMM/統計套利方法；五=經典理財策略遷移(網格/雙動能/風險平價/波動率目標/凱利倉位)；六=微觀結構與訂單簿(僅有免費資料源時)；日=反例覆核(哪些edge被後續研究推翻)。\n3) 每天最多新增 3 條候選進 BACKLOG.md「外掃候選」表（ID 接續 R#）：必須含可點連結來源、資料可取得性（現有271日1m/需新資料層/不可行）、具體離線驗證法；只提議不實作。與既有條目重複或明顯已被文獻推翻的，寫進「已駁回」表並附理由。嚴禁修改 engine/、versions/、線上腳本或任何機制參數；只能改 BACKLOG.md。\n4) 若有改動：cd /home/kevin/CryptoResearch/strategy/repo && git add research/BACKLOG.md && git commit -m 'daily scan: …' && git push origin main。\n5) 回覆繁體中文 3～6 行：今日新候选R#（名稱＋一句話為何值得一測）或「今日無新血」；不提任何實作承諾（入池需離線過閘 z≥2 + Ed核准）。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 7 * * *",
+        "display": "30 7 * * *"
+      },
+      "schedule_display": "30 7 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 5
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-17T00:17:19.240825+08:00",
+      "paused_reason": null,
+      "created_at": "2026-12-11T12:54:14.471131+08:00",
+      "next_run_at": "2026-12-17T07:30:00+08:00",
+      "last_run_at": "2026-12-16T09:30:52.411460+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1005640616257",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005640616257",
+        "chat_name": "加密貨幣投資",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "telegram:6492216968",
+      "last_dispatch": {
+        "scheduled_at": "2026-12-16T07:30:00+08:00",
+        "dispatched_at": "2026-12-16T09:17:18.007386+08:00",
+        "lateness_seconds": 6438.0,
+        "kind": "late"
+      },
+      "fire_claim": null,
+      "last_run_silent": false,
+      "canonical_completions": [
+        "e99e8c497fb44f4992ec8411f1db99c8"
+      ]
+    },
+    {
+      "id": "547b37517d89",
+      "name": "housedb-txn-daily",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "housedb_txn_daily.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 15 * * *",
+        "display": "0 15 * * *"
+      },
+      "schedule_display": "0 15 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-16T22:16:45.322586+08:00",
+      "paused_reason": null,
+      "created_at": "2026-12-16T20:59:28.263926+08:00",
+      "next_run_at": "2026-12-17T15:00:00+08:00",
       "last_run_at": null,
       "last_status": null,
       "last_error": null,
@@ -583,49 +779,106 @@
         "scope_id": null
       },
       "enabled_toolsets": null,
-      "workdir": null,
-      "failure_deliver": "telegram:6492216968",
-      "catch_up": true
+      "workdir": null
     },
     {
-      "id": "8970f81dd137",
-      "name": "1127A-final-guard-1210b",
-      "prompt": "script-only 守門（同日第二發，marker 防重送）。",
+      "id": "4eab690c55e8",
+      "name": "gray-sinyi-daily",
+      "prompt": "",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "run_1127a_final_guard.sh",
+      "script": "gray_sinyi_daily.sh",
       "no_agent": true,
       "monitor_script": null,
       "monitor_url": null,
       "monitor_state": null,
       "context_from": null,
       "schedule": {
-        "kind": "once",
-        "run_at": "2026-12-10T15:30:00+08:00",
-        "display": "once at 2026-12-10 15:30"
+        "kind": "cron",
+        "expr": "0 15 * * *",
+        "display": "0 15 * * *"
       },
-      "schedule_display": "once at 2026-12-10 15:30",
+      "schedule_display": "0 15 * * *",
       "repeat": {
-        "times": 1,
-        "completed": 0
+        "times": null,
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-22T17:52:29.635232+08:00",
       "paused_reason": null,
-      "created_at": "2026-12-09T14:47:03.780181+08:00",
-      "next_run_at": "2026-12-10T15:30:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "created_at": "2026-12-21T19:40:55.078016+08:00",
+      "next_run_at": "2026-12-23T15:00:00+08:00",
+      "last_run_at": "2026-12-22T15:03:15.454138+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": null,
       "failure_streak": 0,
-      "deliver": "local",
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-22T15:00:00+08:00",
+        "dispatched_at": "2026-12-22T15:00:47.196984+08:00",
+        "lateness_seconds": 47.2,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "0eff492faeb3",
+      "name": "newtrack-daily-collect",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "newtrack_daily_collect.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 15 * * *",
+        "display": "0 15 * * *"
+      },
+      "schedule_display": "0 15 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-22T17:52:29.184245+08:00",
+      "paused_reason": null,
+      "created_at": "2026-12-22T13:08:50.459406+08:00",
+      "next_run_at": "2026-12-23T15:00:00+08:00",
+      "last_run_at": "2026-12-22T15:22:57.843054+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram",
       "origin": {
         "platform": "telegram",
         "chat_id": "-1004465846558",
@@ -636,30 +889,36 @@
       },
       "enabled_toolsets": null,
       "workdir": null,
-      "failure_deliver": "telegram:6492216968",
-      "catch_up": true
+      "last_dispatch": {
+        "scheduled_at": "2026-12-22T15:00:00+08:00",
+        "dispatched_at": "2026-12-22T15:00:47.196984+08:00",
+        "lateness_seconds": 47.2,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
-      "id": "24a5350b0fc9",
-      "name": "1127A-final-guard-1210c",
-      "prompt": "script-only 守門（同日第三發，marker 防重送）。",
+      "id": "525dc12a6332",
+      "name": "t1223-probe-591-flag",
+      "prompt": "執行 591 解標單頁探測（12-23 晨間復機，正典 ~/Rebuild202612/NOTES-1223-morning.md，先讀它）。背景：12-22 16:16 本機 IP 被 591 標記（單日495筆），全房地產任務暫停待解標。背景任務只準發這 1 筆探測。\n\n步驟：\n1. 跑：~/Rebuild202612/hermes-egressd/.venv/bin/python ~/Rebuild202612/scripts/probe_591_flag.py（退出碼：0=CLEAN解標；2=FLAGGED仍被標；4=BLOCKED_BY_L0自我保護；3=OTHER）。\n2. 依退出碼分支：\n   - 0 CLEAN：用 cronjob_manage list 找「newtrack-daily-collect」與「gray-sinyi-daily」兩支，逐一 resume；再讀 b591 桶 state 確認 daily 計數從今日 0 起算；回報：已復機、15:00 排程將跑。\n   - 2 FLAGGED：維持全停（禁 resume、禁再發第二筆探測）；用 cronjob_manage 建一支「in 2h」一次性任務重跑本探測流程（同 prompt 語意，最多再兩輪）；回報：仍被標、已排下一輪。\n   - 4 BLOCKED_BY_L0：查 b591 breaker state（~/Rebuild202612/hermes-egressd/.venv/bin/python ~/.hermes/cache/scratch/verify_b591.py）；若熔斷 open（protected 桶無自動倒數），只回報實據（level、open 原因、forbidden 計數），禁自行 breaker_reset（等 Ed 裁）；不排重試。\n   - 3 OTHER：不改任何排程，回報錯誤原文。\n3. 回報格式：台灣口語短句、先結論（今天能不能掃、做了什麼、你要做什麼或不用做）。",
       "skills": [],
       "skill": null,
       "model": null,
       "provider": null,
       "base_url": null,
-      "script": "run_1127a_final_guard.sh",
-      "no_agent": true,
+      "script": null,
+      "no_agent": false,
       "monitor_script": null,
       "monitor_url": null,
       "monitor_state": null,
       "context_from": null,
       "schedule": {
         "kind": "once",
-        "run_at": "2026-12-10T18:30:00+08:00",
-        "display": "once at 2026-12-10 18:30"
+        "run_at": "2026-12-23T07:30:00+08:00",
+        "display": "once at 2026-12-23 07:30"
       },
-      "schedule_display": "once at 2026-12-10 18:30",
+      "schedule_display": "once at 2026-12-23 07:30",
       "repeat": {
         "times": 1,
         "completed": 0
@@ -668,8 +927,8 @@
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
-      "created_at": "2026-12-09T14:47:04.076755+08:00",
-      "next_run_at": "2026-12-10T18:30:00+08:00",
+      "created_at": "2026-12-22T19:17:05.755238+08:00",
+      "next_run_at": "2026-12-23T07:30:00+08:00",
       "last_run_at": null,
       "last_status": null,
       "last_error": null,
@@ -677,7 +936,7 @@
       "last_delivery_unverified": null,
       "last_failure": null,
       "failure_streak": 0,
-      "deliver": "local",
+      "deliver": "origin",
       "origin": {
         "platform": "telegram",
         "chat_id": "-1004465846558",
@@ -688,9 +947,9 @@
       },
       "enabled_toolsets": null,
       "workdir": null,
-      "failure_deliver": "telegram:6492216968",
+      "timezone": "Asia/Taipei",
       "catch_up": true
     }
   ],
-  "updated_at": "2026-12-10T11:11:51.285643+08:00"
+  "updated_at": "2026-12-22T19:17:05.763679+08:00"
 }

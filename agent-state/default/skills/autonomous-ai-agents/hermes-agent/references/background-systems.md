@@ -31,7 +31,7 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
 
 - **Schedules:** duration (`"30m"`, `"2h"`), "every" phrase
   (`"every monday 9am"`), 5-field cron (`"0 9 * * *"`), or ISO timestamp.
-- **Cron state is per-profile and the `cronjob` tool only sees the CURRENT profile's jobs** — updating another profile's job id fails with "Job with ID or name not found". Edit cross-profile via CLI with the satellite home pinned: `HERMES_HOME=~/.hermes/profiles/<p> hermes cron edit <id> --prompt '<full text>'` (`cron edit` replaces the whole prompt — extract the current one from the profile's `cron/jobs.json`, apply the edit, pass it back; long prompts via a Python `subprocess.run([...])` arg list, never shell quoting; there is no `--prompt-file`).
+- **Cron state is per-profile and the `cronjob` tool only sees the CURRENT profile's jobs** — updating another profile's job id fails with "Job with ID or name not found"; "not found" never means the job doesn't exist, grep each profile's `cron/jobs.json` to find its owner. Cross-profile verbs (`list`/`pause`/`resume`/`run`) take a short flag: `hermes -p <profile> cron pause <id>`; for `edit` pin the satellite home: `HERMES_HOME=~/.hermes/profiles/<p> hermes cron edit <id> --prompt '<full text>'` (`cron edit` replaces the whole prompt — extract the current one from the profile's `cron/jobs.json`, apply the edit, pass it back; long prompts via a Python `subprocess.run([...])` arg list, never shell quoting; there is no `--prompt-file`).
 - **Per-job knobs:** `skills`, `model`/`provider` override, `script`
   (pre-run data collection; `no_agent=True` makes the script the whole
   job), `context_from` (chain job A's output into job B), `workdir`
@@ -43,7 +43,17 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   exists; do not chase the path, just strip it to the filename.
   CLI: `hermes cron create '<cron>' '<prompt>' --name <n> --script foo.py --deliver <target> --no-agent`
   — on `create`, schedule and prompt are **positional**; `--schedule`/`--prompt`
-  exist only on `edit` and are rejected by `create`.
+  exist only on `edit` and are rejected by `create`. The `cronjob_manage`
+  tool's `create` refuses a job with neither prompt nor skills — pure
+  script jobs must be created via this CLI. When the real script lives
+  elsewhere (a repo's scripts dir), put a thin wrapper under
+  `~/.hermes/scripts/` that `exec`s it by absolute path.
+- **Resolve a job's script path from its jobs.json record before editing
+  the script** — identically named copies of one script exist in
+  `~/.hermes/scripts/` and `profiles/<p>/scripts/` and drift apart over
+  time. Editing the orphan copy looks applied but the job keeps running
+  its own copy and rewrites the shared state file, so "deleted" targets
+  or removed alerts reappear next tick.
 - **Credentialless satellite profiles cannot deliver to arbitrary chats.**
   A satellite (no platform token) delivery to `telegram:<chat_id>` fails
   closed with `platform 'telegram' not configured/enabled` unless the
@@ -66,8 +76,13 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   runs to completion, and its delivery still arrives. When pausing a job
   within a few minutes of its scheduled time, re-check the job record's
   `last_run_at` (it stamps the fire's **completion** time) before telling
-  the user "today's run was stopped" — if it fired, say so and label that
-  run as the last one.
+   the user "today's run was stopped" — if it fired, say so and label that
+   run as the last one. The flip side matters whenever a pause is meant to
+   "stop data collection": already-started long-running workers (multi-hour
+   crawl/backfill, incl. ones launched manually from a pty) survive every
+   pause — sweep `ps -eo pid,etime,cmd` for collection verbs
+   (crawl/scan/backfill/watch) and wind down in-flight processes before
+   reporting collection stopped.
 - **Invariants:** 3-minute hard interrupt per run, `.tick.lock` file
   prevents duplicate ticks across processes, cron sessions pass
   `skip_memory=True` by default, and cron deliveries are framed with a
@@ -102,6 +117,23 @@ so nothing is lost.
 Config: `curator.*` (`enabled`, `interval_hours`, `min_idle_hours`,
 `stale_after_days`, `archive_after_days`, `backup.*`).
 User docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/curator
+
+### Memory (persistent facts)
+
+The `memory` tool writes two char-budgeted stores (`user`, `memory`); the
+budget is checked on the **final result** of one call, so a full store is
+cleared and refilled in ONE batched `operations` array (remove/shorten stale
+entries + add the new one together) — sequential add-after-reject never fits.
+
+- **`patch` fails "No entry matched" when old_text is retyped** — invisible
+  punctuation/wording drift; the error response includes `closest_entries`
+  with the **verbatim** entry text. Copy `old_text` from `closest_entries`
+  and retry once. Never retype a third time from memory.
+- If memory updates keep failing (capacity + mismatch), persist the state in
+  git/PR/spec instead, finish the task, and say so — do not burn the session
+  on retries.
+
+User docs: https://hermes-agent.nousresearch.com/docs/user-guide/features/memory
 
 ### Kanban (multi-agent work queue)
 

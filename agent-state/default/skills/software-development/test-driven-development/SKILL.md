@@ -110,6 +110,10 @@ Confirm:
 
 **Test errors?** Fix the error, re-run until it fails correctly.
 
+**Ground a new test file in green sources.** Before writing it, read the exact API from code that already passes — real function signatures, return envelopes (e.g. a `{"result": …}` wrapper), and fixture/policy schemas in `conftest.py` — not from design docs, proposals, or memory. Tests written from docs fail for the wrong reasons (nonexistent class, wrong kwarg name, unwrapped return dict) and pollute the RED evidence.
+
+**Red baseline for code already written** (tests added after/alongside the implementation, or a feature built in the same branch): prove red with `git stash push --quiet -- <impl files>` → run the new tests → expect failures → `git stash pop`. Flags go *before* `--`; a misplaced flag is parsed as a pathspec and nothing gets stashed, making your "red" fake. Record the red counts and the pop in the commit message.
+
 ### GREEN — Minimal Code
 
 Write the simplest code to pass the test. Nothing more.
@@ -154,6 +158,8 @@ Confirm:
 - Test passes
 - Other tests still pass
 - Output pristine (no errors, warnings)
+
+**Run the full suite WITHOUT pipes** (`| tail`, `| head`, `| grep`). A pipe's exit code belongs to the last command and truncation hides which tests failed — a misread truncated summary once justified reporting a red suite as green and committing it. Judge only by the final summary line and exit code of the bare command, read from the unfiltered output.
 
 **Test fails?** Fix the code, not the test.
 
@@ -280,6 +286,7 @@ If you catch yourself doing any of these, delete the code and restart with TDD:
 Before marking work complete:
 
 - [ ] Every new function/method has a test
+- [ ] Every behavior claimed in the commit message is grepped in the code first — never claim a guard/path that was not implemented
 - [ ] Watched each test fail before implementing
 - [ ] Each test failed for expected reason (feature missing, not typo)
 - [ ] Wrote minimal code to pass each test
@@ -350,7 +357,8 @@ Never fix bugs without a test.
 - **Testing mock behavior instead of real behavior** — mocks should verify interactions, not replace the system under test
 - **Testing implementation details** — test behavior/results, not internal method calls
 - **Happy path only** — always test edge cases, errors, and boundaries
-- **Brittle tests** — tests should verify behavior, not structure; refactoring shouldn't break them
+- **Brittle tests** — tests should verify behavior, not structure; refactoring shouldn't break it
+- **Missing idempotence assertion on terminal-state records** — any record that can receive a duplicate event (complete/settle/close) needs a test asserting the second event returns a duplicate marker and changes no counters; without it, a forgotten "settled" flag silently double-counts
 
 ## Final Rule
 

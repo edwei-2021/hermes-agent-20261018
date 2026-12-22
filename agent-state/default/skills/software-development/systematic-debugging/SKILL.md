@@ -153,6 +153,12 @@ Run once to gather evidence showing WHERE it breaks.
 THEN analyze evidence to identify the failing component.
 THEN investigate that specific component.
 
+**When the symptom is a hung/deadlocked process and a stack sampler won't attach** (py-spy/gdb need ptrace permission — same-user or root), gather evidence externally instead:
+- `ss -tnp` — which sockets each pid holds; one ESTAB with no bytes flowing = stuck socket read.
+- `/proc/<pid>/wchan` and `/proc/<pid>/status` — kernel wait state.
+- `/proc/<pid>/fd` plus the daemon's own audit/lease log — which permit was held and when acquired.
+A client that hangs indefinitely on an outbound request almost always means it has no default read timeout; the hang cost is the whole pipeline. Timeouts (connect AND read) belong in the client layer with sane defaults — callers will forget to pass them.
+
 ### 5. Trace Data Flow
 
 **WHEN error is deep in the call stack:**

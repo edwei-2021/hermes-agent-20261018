@@ -129,6 +129,31 @@ Detection heuristics the script applies: body under a per-route byte floor;
 meta-refresh/JS-redirect stubs whose target is the original host; interstitial
 titles ("Just a moment", "Redirecting", "Google Search", "Attention Required").
 
+## Rendered shells and soft-200s (live fetches that lie)
+
+- **JS-SPA shell**: a live/headless fetch can return 200 with the real page
+  frame but zero content — hydration markers present (`__NEXT_DATA__`,
+  `__NUXT__`), outer card shells present, yet zero content anchors (detail
+  links/cards). That is anti-bot posture toward the renderer, not a selector
+  bug: after two failed variants (selector swap, longer settle, scroll) stop
+  editing selectors. Raise a "source degraded" error — never return an empty
+  list, downstream reads that as "no listings" — and pivot API-first: the
+  SPA's XHR/JSON endpoints usually carry the data without rendering.
+- **Soft-200 portals**: some sites (many government SPA portals) answer *any*
+  invalid path with 200 + shell HTML. HTTP status alone cannot prove a
+  resource exists — gate on content fingerprint/required-field validation, and
+  when writing a "404 must error" test, target a host verified to genuinely
+  return 404.
+
+## Self-inflicted blocks: custom User-Agent
+Some data endpoints (e.g. FRED `fredgraph.csv`) kill the HTTP/2 stream outright
+(`curl: (92) ... INTERNAL_ERROR`) when given a browser-spoofing `-A` UA, while the
+same URL returns 200 with the default UA. Before escalating the ladder, retest the
+URL without the UA override and with `--http1.1` — especially when the fetch works
+in the terminal but fails inside a script that routes through a shared UA-spoofing
+curl helper. Fix per-call (drop `-A`, add `--http1.1`) rather than changing the
+shared helper.
+
 ## Proxy relays: don't
 
 Generic "web proxy" relays are man-in-the-middle by construction. Never send

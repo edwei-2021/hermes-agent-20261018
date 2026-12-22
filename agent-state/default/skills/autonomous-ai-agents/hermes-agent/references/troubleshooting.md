@@ -107,10 +107,27 @@ A Hermes instance has many entry points (this DM, a group session, the dashboard
 2. `~/.hermes/logs/process-results/proc_*.json` — every backgrounded terminal records its `command`; mtime-grep this dir to find which commands ran in the window.
 3. `~/.hermes/sessions/sessions.json` — per-session-key `updated_at` tells you WHICH surface was active (group keys, dashboard, cron runs); `~/.hermes/cache/delegation/live/` for children.
 4. If two Hermes checkouts share one home (`HERMES_HOME`), another checkout's session writes into the same files — check for that before theorizing.
+5. **Cron state changes (pause/remove) are logged as agent tool output**: `grep -n "Paused job\|Removed job" ~/.hermes/logs/agent.log*` (rotate through agent.log.1/.2/.3 by date) — the log line embeds the executing session id (`[20261204_004449_...] agent.tool_executor: Tool terminal returned ...`), and feeding that id to `session_search(session_id=...)` recovers the user instruction that authorized it. A null `paused_reason` in jobs.json is NOT evidence of an unknown/external actor — manual CLI pauses leave no reason at all.
+6. session_search quirks: `detail` accepts only `adaptive|full`; multi-term Chinese FTS queries AND-match and hit 0 — use `OR` or browse by session_id/time window instead; browse windows filter on last_active and may omit or include out-of-window sessions, so never conclude "no session existed that night" from an empty browse.
+
+Iron rule (user-stated): the user interacts ONLY through the agent (the sole manual exception is powering off the machine) — every cron/file/schedule change is agent-side by definition. NEVER attribute an unexplained state change to the user before steps 1-6 are exhausted; a wrong accusation costs more than a slow trace, and your own memory of an instruction may simply be gone (long-lived sessions carry pauses you no longer recall authorizing).
 Prevention is the point: log task boundaries as you go — `~/.hermes/scripts/runlog.sh <task> start|end "<note>"` appends to `~/.hermes/data/runlog.jsonl` with an automatic session key (copy in `scripts/runlog.sh` if missing). Standing rule: every scan/report/long job logs a start AND end line; attribution then costs one `tail`.
 - Pitfall: `pgrep -f <pattern>` matches the very wrapper command you just typed (`bash -c "... pgrep -f pattern ..."`) — a self-match fakes "still running". Verify each hit via `/proc/PID/cmdline` and state before concluding.
 - Long chains belong in `terminal(background=true)` (tracked session, waitable via process_manage, notify on exit) — an `nohup cmd &` launched from a foreground tool call can die with the wrapper and leaves no tracked session to wait on.
 
+### "A config/routing value keeps reverting" — cross-session edit wars
+When a hand-fixed value (delivery target, route, default) reappears changed after minutes, some mechanism is rewriting it — find the rewriter BEFORE re-fixing, or you enter a fix/revert loop between two sessions:
+1. Grep scripts dirs for guard/watchdog/anti-rollback jobs and check `hermes cron list` for a recurring enforcer; pause it first (`hermes cron pause <id>` — there is no `disable` subcommand). A "guard" that restores a routing default on every tick IS the leak source once the canonical target changes — pause (don't delete) it so it can resume if the user flips the decision back.
+2. Attribute the writer: `session_search` on the exact file path/edited string across ALL sessions (the edit usually happened in a different chat than the complaint). Session timestamps come back as epoch seconds — convert to local time before building the blame timeline.
+3. Resolution authority: the user's most recent explicit instruction (ideally given in-channel) beats any older "canon" asserted by a session summary, decisions file, or memory entry — stale written canon silently overrules fresh verbal instruction if you let it. On closing the war, patch the memory entry to mark the losing claim 作廢 with the decision date so no later session re-litigates it, and fix the value at the single routing point all scripts share (verify every caller funnels through it).
+4. Prove the chain once end-to-end (`hermes send -t <target>` → user confirms receipt) instead of trusting the file contents.
+
 ### "Reset permissions" / auto-approving everything
 See `references/security-privacy.md` — wipe the "Always allow" stores, don't touch yolo mode.
+
+### File-editing loop pitfalls (patch tool + execute_code batch edits)
+- The `patch` tool is fuzzy-match: an edit that renames a parameter in a `def` line can land on the signature while the body keeps the old name (or vice versa) — the NameError surfaces far from the edit. After touching any function signature, `grep -n` the old identifier across the file before moving on.
+- In `execute_code` loops applying many `patch` results, never index the result dict directly (`r["lint"]`) — failure results omit most keys and the KeyError masks the real rejection reason. Use `r.get("success")` and print `str(r.get("error"))[:200]`.
+- `search_files` regex patterns need escaped parentheses, and a mode string passed as `path` silently searches nothing — an empty result that looks like "no matches". For literal strings prefer `grep -n` via `terminal`.
+- A chained `git add a b c && git commit` silently commits nothing if one path is untracked (exit code stays 0). After scripted commits, verify with `git status --short` + `git log -1` before pushing.
 

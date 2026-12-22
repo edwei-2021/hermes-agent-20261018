@@ -176,7 +176,7 @@
     "view_count": 43
   },
   "tw-property-listing-scan": {
-    "archived_at": null,
+    "archived_at": "2026-12-16T16:22:17.885287+00:00",
     "created_at": "2026-10-28T08:55:26.005609+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -187,12 +187,12 @@
     "patch_count": 145,
     "patch_generation": 145,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 117,
     "view_count": 117
   },
   "tw-property-valuation": {
-    "archived_at": null,
+    "archived_at": "2026-12-16T16:22:18.410728+00:00",
     "created_at": "2026-11-07T11:00:01.067521+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -203,7 +203,7 @@
     "patch_count": 9,
     "patch_generation": 9,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 7,
     "view_count": 7
   },

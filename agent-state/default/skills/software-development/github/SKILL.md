@@ -48,6 +48,11 @@ Supporting assets: `scripts/gh-env.sh` + `scripts/git-credential-token.py`
   `gh pr view --comments` — decisions live in threads, not titles.
 - Sweep for duplicates before creating anything:
   `gh pr list --search` / `gh issue list --search`.
+- **Never let unmerged PRs accumulate**: before starting any PR-requiring
+  work, check `gh pr list --repo R --state open` — if any PR is unmerged,
+  ask the user to merge first and hold the new work until the merge lands.
+  Automation that syncs on a schedule must push one fixed branch and update
+  its existing PR, never open a fresh PR per run.
 
 ## Verification
 
