@@ -28,6 +28,18 @@ category: productivity
 - `hermes cron pause` 只認當前 profile 的 job，其他 profile 加 `-p <profile>`；先列全 profile 的 cron list 再逐一定位，勿假設房地產排程都住 default。
 - 連鎖效應要主動告知 Ed：停爬蟲→下架（gone）偵測停擺→`txn match` 閘門斷料、配對凍結（不是故障）；恢復順序＝先 resume 爬蟲、等 gone_at 自然跑出後才重跑 match（見上條 gone 前置檢查），暫停期間 crawl_queue 增量狀態跨關機存活、無需手動補抓。
 
+## 蒐集異常處理口徑與抽樣窗（Ed 定案 12-22：跳過續跑、不等裁決）
+- 單筆／單頁解析異常 ≠ 源中斷：跳過該筆、記帳 {url, reason}、立即續掃——不得讓一筆缺標題／一頁無可解析連結就打死整條腿；只有**連續**失敗達門檻（連續異常＝改版／封鎖訊號；詳情頁筆級 ~10、列表頁級 ~3）才宣告源劣化。
+- 異常網址必須呈現給 Ed：報告訊息列前數筆＋全量落報告檔（他會開網址自查）；「記帳＋顯示＋續跑」三件套是標準，不向他等裁決、不阻塞。
+- 跳過的筆不授權缺席結算（跳過≠不存在），該源 complete 仍為 False。報告三態要分清：完整 ✓／上限收刀（抽樣）／源中斷。
+- 每日抽樣窗正典＝591 出售 `--max-pages 80`（舊 housedb_daily_crawl.sh `--max-pages 80 --max-minutes 45`，新軌 cron_daily 同值對齊）：591 列表按最新刊登／刷新排序，每日滾前 80 頁＝新掛牌與變動全捕；窗外是回填期已全量入庫的長尾舊件。全量列舉只用於一次性回填（`--max-pages 20000`，數小時級）。
+- 抽樣輪 cap 命中而源還有更多＝Capped → partial，誠實報「本輪為抽樣、非完整列舉」；partial 輪一律不授權缺席結算，窗口外掛牌不會被誤判下架——被問「為何只掃 80 頁」照此因果鏈答。
+
+## 掛牌快照層（12-22 Ed 令：下架前留住價格與標的物）
+- 代碼 `hermes-realestate-core/realestate/snapshots.py`；佇列＝今日新掛牌＋今日價格修訂（L1 revisions price diff），每日上限 600、同 sha 冪等；leg 在 cron_daily 清單腿之後（快照不是任務主體）、不打死清單輪；落 `/mnt/d/h-data/snapshots/<source>/`＋帳本 snapshots.db。
+- **591 詳情頁／圖床全被 JS challenge 牆（三實測：裸 HTTP 403、BFF 詳情端點 403、受管瀏覽器渲染回的也是「403 拒絕訪問」殼——6 檔同 sha 才看穿）**。口徑：591 快照＝L1 payload json.gz（列表 API 全欄位：價格/坪數/地址/樓層/posttime），零外打；信義/法拍詳情 port.get 存 html.gz＋抓圖。
+- 教訓：渲染「成功」≠拿到內容——存檔前要比對已知殼頁（一批檔同 sha＝殼）。
+
 ## 正典路徑
 - 需求 brief（僅供建議）：`/mnt/d/Housing Hermes/housedb-brief.2.md`
 - 原型來源：`/mnt/d/Housing Hermes/hermes-housedb/hermes-housedb`（唯讀，勿改）
@@ -232,6 +244,7 @@ category: productivity
 - reparse 只更新 `listing.kind`；`property.kind` 要另以 SQL 修（無任何車位刊登的 property→改回住宅）。
 - 信義車位層混「含車位價」房屋：`report1127a._house_not_park` 以單價欄註記分流（真車位＝「此物件為車位」；房屋＝「含車位(及加蓋)詳洽」）＋標題格局詞（\d房/廳、套房、住宅、透天、店面）＋>25坪兜底；信義車租同套。
 - 車位售價 ≤400 萬（Ed 12-09）：報告層 `_park_price_ok` 套 park591/parkSY/parkOH，缺價保留。
+- 車位舊腿正典清單在 `~/Task1127A/scripts/`：fetch_park_591∕fetch_park_591_rent（591 售∕租）、fetch_park_sinyi∕fetch_park_sinyi_rent（信義售∕租）、fetch_park_ptt_rent、fetch_park_ohmi。新軌搬遷＝逐支改走 egressd＋parser，每支先**活體驗證**端點與欄位再宣稱可用（未驗證就寫進 adapter＝謊報能力）；刀序＝房屋池先上線觀察，車位隨 1127A 中心視圖批。
 - **座標**：housedb 大量 import 使 1,645 個 property 共用同一回退中心點（25.0564617,121.5281307，距合江街中心恆 1235m）→ 591 車位 1km 節假性 0 件、住宅節也漏。回填＝PhaseA 用 `det_591.jsonl` v8 pins 按 sid 直修 DB（234 個）＋hub 繼承舊車位池座標（`data_bak_pre_hub_1208/park_591*.json` 110＋196 全有校過 pin，fallback 才頂替）。OSM 對台北巷級地址定位成功率 3/87＝不可用；純路段地址（無巷號）不定位，留 fallback 由 1km 閘自然排除＝寧缺勿錯。
 - 最終版守門（12-10）：one-shot cron 12:30/15:30/18:30（c8e449d668b3/8970f81dd137/24a5350b0fc9）no_agent 跑 `~/.hermes/scripts/run_1127a_final_guard.sh`＝p9 pending+failed≤80 才跑收尾鏈；marker `~/Task1127A/data/final_sent_$DATE.flag` 防一日雙送。
 - 純本地重產（不碰 591 站）＝`~/Task1127A/scripts/run_1127a_v2_regen.sh`：hub→還原 1208 基線 state.json（diff 基準）→report→kml→MEDIA: 投遞；改 caption 即可重送新版。

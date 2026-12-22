@@ -23,7 +23,11 @@ metadata:
 
 ## 日常同步（正典路徑，勿手動重發名）
 
-- 手動/驗證：`bash ~/.hermes/scripts/hermes_home_sync.sh`（冪等；無變化靜默）。
+- **正典腳本＝`~/.hermes/profiles/sysops/scripts/hermes_home_sync.sh`**（手動/驗證都跑這支）。
+  `~/.hermes/scripts/hermes_home_sync.sh` 是 12-06 拆分前的**凍結舊拷貝，勿跑勿改**——
+  12-22 實誤跑舊拷貝（profiles 硬編名單漏 sysops/reviewer）觸發 231 檔刪除守衛；
+  正典版三個修復都在：profiles 用 glob、plugin tests 白名單、env-var grep 單 `=`。
+  手動跑法一律 `bash sync.sh > $LOG 2>&1; echo EXIT=$?` 再驗遠端 tag。
 - **PR 流程（Ed 12-01 指令：所有更新走 PR，不直推 main）**：sync 只推
   `agent-state-sync` 分支＋**每次留 `sync-YYYYmmddHHMMSS` tag**（force-push 蓋不掉回滾錨）
   並開/更新 PR；tree 與上次推送相同則跳過不重複推；合併由 Ed 決定。
