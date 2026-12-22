@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/kevin/.hermes/profiles/rewriter/logs/curator/20261209-155207",
-  "last_run_at": "2026-12-09T15:52:07.801633+00:00",
-  "last_run_duration_seconds": 0.540205,
+  "last_report_path": "/home/kevin/.hermes/profiles/rewriter/logs/curator/20261216-162216",
+  "last_run_at": "2026-12-16T16:22:16.522554+00:00",
+  "last_run_duration_seconds": 0.421232,
   "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
   "last_run_summary_shown_at": "2026-11-11T12:40:36.884352+00:00",
   "paused": false,
-  "run_count": 7
+  "run_count": 8
 }

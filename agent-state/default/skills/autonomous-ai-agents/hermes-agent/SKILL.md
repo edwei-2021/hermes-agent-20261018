@@ -109,7 +109,7 @@ Profiles use `~/.hermes/profiles/<name>/` with the same layout. When a profile i
 | delegate_task "capped at N" reports | `references/delegate-task-concurrency-diagnosis.md` |
 | "Can app X use my Nous Portal subscription/OAuth?" | `references/portal-auth-for-third-party-apps.md` |
 | Connecting or debugging a messaging platform (Telegram, Discord, Slack, WhatsApp, LINE, …); group bot silent, chat ID changed, delivery misrouted | `references/messaging-platform-setup.md` + docs: `/user-guide/messaging` |
-| Back up the whole instance / restore after hardware upgrade or reinstall; run `hermes update` / self-maintenance that must survive the agent's own gateway restart | `references/backup-restore.md` (\§Running `hermes update`) |
+| Back up the whole instance / restore after hardware upgrade or reinstall; run `hermes update` / self-maintenance that must survive the agent's own gateway restart; manual `git checkout` version upgrade (deps via `setup-hermes.sh --runtime-only`, restart verification) | `references/backup-restore.md` (\§Running `hermes update`, \§Manual git-checkout upgrade) |
 | Use Desktop app / browser on another machine (Windows, server) against a remote or WSL Hermes backend without a second install | `references/remote-frontend-connection.md` |
 | Scratch dir retention (`SCRATCH_MAX_IDLE_HOURS`) — default 24h idle prune; env override needs the local patch AND a systemd drop-in (`.env` alone never reaches it) | `references/backup-restore.md` §Local source patches |
 

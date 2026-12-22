@@ -1,0 +1,9 @@
+{
+  "last_report_path": "/home/kevin/.hermes/profiles/reviewer/logs/curator/20261216-162213",
+  "last_run_at": "2026-12-16T16:22:13.663849+00:00",
+  "last_run_duration_seconds": 4.517847,
+  "last_run_summary": "auto: 1 reactivated; llm: skipped (consolidation off)",
+  "last_run_summary_shown_at": "2026-11-11T12:40:36.884352+00:00",
+  "paused": false,
+  "run_count": 8
+}

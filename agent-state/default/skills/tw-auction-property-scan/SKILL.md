@@ -12,6 +12,16 @@ metadata:
 
 # Taiwan auction-property (法拍屋) scan & analysis
 
+非官方來源登記∕探路結果∕官方缺口定位見 `references/auction-sources.md`。
+
+## 看門狗（watch_*.py）操作正典
+- 正典腳本＝`~/.hermes/profiles/watchdog/scripts/`（由同 profile 的 `wd_*.sh` 驅動、cron 掛 watchdog profile）；`~/.hermes/scripts/` 下同名 watch_*.py 多為孤兒複製檔。**改追蹤標的前先 grep 各 profile 的 cron/jobs.json 確認 cron 實際調用哪份檔案**——改到孤兒複本＝白改，且跑的舊版會繼續追已除名標的。
+- 除名一個標的（拍定/停追）＝三步一次做齊：①TARGETS 刪除（正典版與孤兒複本同步改齊）②共用 state.json 刪掉該 key（不刪會被下一輪寫回）③實跑一輪確認不再告警。多份腳本共用同一 state 檔時，殘存那份每輪寫回被除名標的、抓取摘要值浮動即被誤判「變更」→ 重複刷群告警。
+- 解析失敗的 fallback 佔位值（如 `{note:'layout'}`）不得覆寫已解析好的訊號、也不得觸發變更告警（既有缺陷，修復前改腳本時按此規則處理，勿讓 fallback 洗掉 good signal）。
+- 告警舊值新值幾乎相同＝訊號源（搜索引擎摘要）浮動，不是狀態變更；判讀告警先比對拍次/底價/開標日等結構欄位。每日兩班制下「短時間內兩則告警」常是同標的兩次檢查各捕到一次真實遞進變更（如二拍流標→三拍→開標日公告），屬正常不是重複發送。
+- 告警訊息的標題字串＝建標的時登記的固定名稱，不隨頁面狀態更新（頁面已三拍、標題仍寫「一拍」屬外貌滯後）；判讀與回報以 old/new 結構欄位為準，勿被標題誤導。
+- 整組停追（整個群/整批標的）＝pause 該 cron job（`hermes -p watchdog cron pause <job-id>`，勿刪——state.json 保留、resume 即從中斷點續追）；單標的停追才走上面三步除名。`hermes cron pause/list` 只看得見當前 profile 的 job，報 "Job not found" ≠ job 不存在——先 grep 各 profile 的 cron/jobs.json 定位所屬 profile 再加 `-p <profile>`。
+
 ## When to Use
 Scanning or analyzing 法拍屋/法拍土地 (court or 行政執行署 auctions): upcoming bids, 二拍起 filtering, 不點交 reasons, 實價登錄 comparison, or updating Ed's auction watchlist / daily auction cron.
 

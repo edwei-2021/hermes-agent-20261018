@@ -1,6 +1,6 @@
 WSL 預設 DNS（Windows host resolver 172.22.160.1）會間歇失效造成全域 name resolution 掛掉；公網 DNS 正常、無 root 改不了 resolv.conf。因應：curl 加 --doh-url https://1.1.1.1/dns-query（cnyes-news-search 腳本已內建 fallback）。通常幾分鐘後自行恢復。
 §
-盤中個股追蹤器（12/02 起多檔版）：scripts/stock_track.py＋cron stock-track(31eb5ab94783,*/1 9-13,no_agent)。股票清單讀 macro/track_config.json {"stocks":[code/name/yahoo/ex(tse|otc)/buy_zone/confirm/sell_zone/news_zh/news_en]}，現行＝2379/2330/3324/6442；換股只改此檔。推播：任一檔價動≥0.8%/狀態變/新訊→推整則，否則9分心跳；截止 macro/track_until.txt，cron stock-track-arm(9ea3dd8f7fe3,30 8 * * 1-5,no_agent) 每日自動跑 arm_track.py 寫當日13:35武裝。MIS 逗號多檔無效須逐檔；上櫃 ex=otc 同端點可用（trade.z fallback）。ticks/撮合/分時均逐檔 track_*_<code>_<date> 檔。盤中無個股法人即時資料。
+盤中個股追蹤器（12/02 起多檔版）：scripts/stock_track.py＋cron stock-track(31eb5ab94783,*/1 9-13,no_agent)——12/17用戶指示暫停，含 stock-track-arm(9ea3dd8f7fe3)一併paused（說恢復才resume）。股票清單讀 macro/track_config.json {"stocks":[code/name/yahoo/ex(tse|otc)/buy_zone/confirm/sell_zone/news_zh/news_en]}；換股只改此檔。推播：任一檔價動≥0.8%/狀態變/新訊→推整則，否則9分心跳；截止 macro/track_until.txt，arm_track.py 寫當日13:35武裝。分時存檔(13:40)/競價log(13:24)為local靜音未停。MIS 逗號多檔無效須逐檔；上櫃 ex=otc 同端點可用。盤中無個股法人即時資料。
 §
 Yahoo 台股即時盤延遲 15-20 分（授權延遲）。真即時用證交所 MIS JSON：mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2379.tw&json=1&delay=0，需 Referer: mis.twse.com.tw/stock/fibest.jsp；欄位 y 昨收/z 最新/v 千股(非張)/b,a 買賣一。
 §
@@ -12,6 +12,6 @@ Yahoo 台股即時盤延遲 15-20 分（授權延遲）。真即時用證交所 
 §
 1206A 加密貨幣（12/06起長跑，說停才停）：scripts/crypto_report.py＋cron 66ccdc42e9b1(*/5,no_agent,origin)。閘門：距基準|Δ|≥0.5%→推播且基準重設；否則靜音，連20分心跳(不重設基準，狀態 macro/crypto_push_state.json)。截止 macro/crypto_until.txt＝2030。動能讀 crypto_hist.json 時間戳視窗；MA源 Binance klines；全同向才給方向。
 §
-美股盤中追蹤(12/07起):scripts/us_track.py＋cron us-track-evening(4ec032d5ef4b,*/5 21-23週一~五)／us-track-latenight(1ce4061a4a25,*/5 0-5週二~六)均no_agent;清單macro/us_track_config.json 10檔美股;閘門:價動≥0.8%/MA20·±2%狀態變/新訊,≥15分心跳,ET15:58-16:10收盤強制乙次,DST內建計算,ticks us_track_ticks_<sym>_<date>.csv。
+美股盤中追蹤（12/17改版＝定時回報）:scripts/us_track.py＋cron us-track-evening(4ec032d5ef4b,*/30 21-23週一~五)／us-track-latenight(1ce4061a4a25,*/30 0-5週二~六)均no_agent,已resume。盤中每30分固定推整份清單（標「定時」，收盤那則標「收盤」），無事件閘門無新聞（用戶要求，舊閘門版停用勿重建）；盤外空輸出靜音，腳本自判ET 09:30-16:00含DST。清單macro/us_track_config.json 10檔。ticks us_track_ticks_<sym>_<date>.csv照存。
 §
 警報設計教訓(12/09用戶糾正):上櫃放空僅下午盤可下單→盤中高點回落類上午信號對放空當沖不可執行(跌段發生在可下單時段前段時,下午只剩30分,回補機會已失)。放空類警報須以『下單時段內仍能獲利回補』為前提。力旺3529每小時放空檢核已刪除勿重建。

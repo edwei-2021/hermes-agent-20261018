@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # 美股盤中追蹤器（1207A 起；清單讀 macro/us_track_config.json）。
-# cron 每 5 分鐘呼叫（台北 21-23 點 週一~五 ＋ 0-5 點 週二~六 兩個排程）；
+# cron 每 30 分鐘呼叫（台北 21-23 點 週一~五 ＋ 0-5 點 週二~六 兩個排程）；
 # 腳本自行以美東時間判斷正規盤 09:30-16:00（自動含冬/夏令），盤外輸出空＝不推播。
-# 推播閘門（任一檔觸發即推整則）：價動≥0.8%（對上次推播）／MA20 上下或漲跌幅≥2% 狀態變／新訊；
-# 否則每≥15 分鐘心跳；15:58-16:10 ET 收盤強制一則（每日乙次）。
+# 12/17 起改為「定時回報」模式：盤中每個 tick 一律推整份清單（無事件閘門、無新聞），
+# 15:58-16:10 ET 那則標（收盤）。事件閘門版（價動≥0.8%/MA20/新訊）已由用戶停用。
 import subprocess, json, os, re, html, csv, datetime, urllib.parse, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -95,62 +95,23 @@ def main():
     force_close = 15 * 60 + 58 <= t <= 16 * 60 + 10
 
     try:
-        seen = set(json.load(open(SEEN)))
-    except Exception:
-        seen = set()
-    try:
         st_prev = json.load(open(STATE))
     except Exception:
         st_prev = {}
 
-    snaps, news, new_seen = {}, [], set()
-    news_tick = et.minute % 10 < 5  # 新聞每 10 分鐘一個檢查窗（seen 去重）
+    snaps = {}
     for s in STOCKS:
         sn = snap_one(s, et)
         if sn:
             snaps[s["sym"]] = sn
         time.sleep(0.5)
-        if news_tick and s.get("news"):
-            try:
-                url = "https://news.google.com/rss/search?q=%s%%20when:1d&hl=en-US&gl=US&ceid=US:en" % urllib.parse.quote(s["news"])
-                xml = curl(url)
-                titles = re.findall(r"<title>(.*?)</title>", xml, re.S)[1:]
-                cnt = 0
-                for ti in titles:
-                    ti = html.unescape(html.unescape(ti)).strip()
-                    if not ti or ti in seen or ti == "Google News" or cnt >= 2:
-                        continue
-                    news.append("🌍%s %s" % (s["sym"], ti))
-                    new_seen.add(ti)
-                    cnt += 1
-            except Exception:
-                pass
     if not snaps:
         return
 
-    reasons = []
-    for sym, sn in snaps.items():
-        p = st_prev.get(sym) or {}
-        lp = p.get("last_price")
-        if lp and abs(sn["px"] / lp - 1) >= 0.008:
-            reasons.append("%s較上推%+.1f%%" % (sym, (sn["px"] / lp - 1) * 100))
-        if p.get("cond") not in (None, sn["cond_status"]):
-            reasons.append("%s狀態%s→%s" % (sym, p.get("cond"), sn["cond_status"]))
-    lts = st_prev.get("_ts")
-    since_min = 999
-    if lts:
-        try:
-            since_min = (now_utc - datetime.datetime.fromisoformat(lts)).total_seconds() / 60
-        except Exception:
-            pass
     closed_today = st_prev.get("_close_push") == et.strftime("%Y-%m-%d")
     force = force_close and not closed_today
-    if not (reasons or news or since_min >= 15 or force):
-        json.dump(sorted(seen | new_seen)[-600:], open(SEEN, "w"))
-        return
 
-    parts = reasons + (["新訊"] if news else [])
-    tagtxt = "（" + "、".join(parts) + "）" if parts else ("（收盤）" if force else "（心跳）")
+    tagtxt = "（收盤）" if force else "（定時）"
     L = ["🇺🇸 美股盤中追蹤 %s %s ET%s" % (et.strftime("%m/%d %H:%M"), "常規", tagtxt)]
     for s in STOCKS:
         sn = snaps.get(s["sym"])
@@ -166,9 +127,6 @@ def main():
         volw = "%.0f萬股" % (sn["vol"] / 10000) if sn["vol"] >= 10000 else "%d股" % sn["vol"]
         L.append("%s %s：%.2f %+.1f%%｜日內 %.2f-%.2f｜MA20 %s｜量%s%s"
                  % (s["sym"], s["name"], sn["px"], sn["chg"], sn["hi"], sn["lo"], ma_txt, volw, flag))
-    if news:
-        L.append("📰 新訊(近1日)")
-        L += ["· " + n for n in news[:8]]
     print("\n".join(L))
 
     st_new = {}
@@ -177,7 +135,6 @@ def main():
     st_new["_ts"] = now_utc.isoformat()
     st_new["_close_push"] = et.strftime("%Y-%m-%d") if force else st_prev.get("_close_push")
     json.dump(st_new, open(STATE, "w"))
-    json.dump(sorted(seen | new_seen)[-600:], open(SEEN, "w"))
 
 
 if __name__ == "__main__":

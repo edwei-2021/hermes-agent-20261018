@@ -49,6 +49,9 @@ metadata:
 - **路由標籤必須綁死 chat id**：「TG Home」之類標籤曾被執行者各自解讀（有人認知為 DM、有人為群）導致反覆「修正」回滾——腳本註解與守衛判定一律寫死完整 chat id＋「見 guard 腳本」指引，不用裸標籤。
 - **防回滾守衛模式**（tg-home-guard，sysops cron no_agent 每10m `guard_tg_home.sh`）：腳本預設值可能被部署/其他執行者改回時，加一支守衛 cron——只比對「路由行」（`telegram:` 前綴引用，註解中的說明性數字不算命中）→自動 sed 回正典→把事件帶時間戳寫 `~/.hermes/data/tg_home_guard.log` 供與回寫者對時鐘揪兇。守衛存在≠揪到兇手，日誌是用來關聯 cron runs 時間的證據鏈。
 - **PR 合併只发生在有人在場的對話**：v1.0.0 起无人值守輪次（cron/webhook 起跑）物理禁止 merge PR／push main；sync cron 只推分支＋開 PR 仍合規，合併動作留給 Ed 在聊天中核准。
+- **sync 的 exit code 會被管線洗掉，推送與否只認遠端證據**：密鑰閘 exit 2／刪除閘 exit 3 都會先清理工作區再退出，若指令写成 `bash sync.sh | tail`，管線 exit code 永遠是 tail 的 0 →「看起來成功、其實沒推」。正確跑法：`bash sync.sh > $LOG 2>&1; echo EXIT=$?`，並用新 `sync-*` tag 或 `git ls-remote` branch sha 變化確認推送；「工作區乾淨＋tag 未新增」＝有閘中止，去 log 找中止原因。
+- **上游外掛的測試檔自帶假密鑰（sk-…）會觸發 sync 密鑰閘**：新裝/升級帶進的外掛若含測試假鑰，gitleaks 主掃與 regex 備援兩層都會命中而靜默中止——白名單要**同時**加在 gitleaks 的 allow tuple 與 grep 備援的 `-vE`（只改一層另一層照擋），路徑用 `plugins/<name>/tests/` 層級。
+- **升級後備份鏈要跟隨版本**：`agent-state/patches/installed_commit.txt` 每次 sync 由 `git rev-parse HEAD` 重生成，但 PR 未合併前 repo 錨點仍指舊版——照 repo 恢復會回到升級前的 commit，故「合併升級後的 sync PR」是升級檢查清單的收尾項。
 - 掃描器附大量刪除防呆：單次將刪 >200 檔即中止（來源目錄意外為空／掛載丟失時救你）；
   全歷史重掃用 `gitleaks detect --log-opts="--all"`，結果只認路徑含 `agent-state/` 的
   命中（hermes-agent 上游測試假鑰會命中上千條，先過濾再判讀）。
