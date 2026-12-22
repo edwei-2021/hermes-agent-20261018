@@ -1,0 +1,31 @@
+breaker:
+  base_s: 1.0
+  jitter: 0
+  max_s: 4.0
+  trip_count: 2
+  window_s: 60
+buckets:
+  bprobe:
+    burst: 5
+    child_inflight_cap: 2
+    concurrency: 2
+    daily: 100
+    max_page_waiters: 4
+    page_hard_cap: 8
+    page_lease_s: 30
+    protected: false
+    rate_per_min: 60
+    unit: page
+  fixture:
+    burst: 100
+    concurrency: 8
+    daily: 100000
+    rate_per_min: 60000
+domains:
+  127.0.0.1: bprobe
+  localhost: bprobe
+lease_s: 3.0
+server:
+  max_connections: 640
+  max_workers: 280
+version: 1

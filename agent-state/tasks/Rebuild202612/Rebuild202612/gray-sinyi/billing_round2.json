@@ -1,0 +1,270 @@
+{
+ "ts": "2026-12-21 19:26:21",
+ "elapsed_s": 70.2,
+ "pages_requested": {
+  "list": 1,
+  "detail": 2
+ },
+ "pages_done": [
+  {
+   "kind": "list",
+   "rows": 18
+  },
+  {
+   "kind": "detail",
+   "code": "1680ZZ",
+   "title": "推薦＊圓山捷運幸福成家 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "6335YH",
+   "title": "近捷運文化新都 - 信義房屋"
+  }
+ ],
+ "errors": [],
+ "audit_bsinyi_events": {
+  "page_open": 3,
+  "acquire_ok": 207,
+  "page_heartbeat": 14,
+  "complete": 207,
+  "acquire_deny": 109,
+  "gate_waiter_timed_out": 109,
+  "gate_granted": 89,
+  "page_close": 3
+ },
+ "audit_samples": [
+  {
+   "ts": 1797852327.2,
+   "event": "page_open",
+   "bucket": "bsinyi",
+   "page_id": "6eb7cf2c3f444b0a9687b85d56d2e048",
+   "context_id": "l4-render",
+   "top_target_id": "A4FB2BEB2BD3E275B311AF751B5C0264"
+  },
+  {
+   "ts": 1797852327.2,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('101E36D85EE1BDCDCE53F20D3CDB1E7A', 'interception-job-1.0')",
+   "permit_id": "1891c3c35844470b93f930599753b750",
+   "probe": false,
+   "waited_s": 0.001
+  },
+  {
+   "ts": 1797852328.112,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "6eb7cf2c3f444b0a9687b85d56d2e048",
+   "ok": true
+  },
+  {
+   "ts": 1797852329.116,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "6eb7cf2c3f444b0a9687b85d56d2e048",
+   "ok": true
+  },
+  {
+   "ts": 1797852329.405,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "1891c3c35844470b93f930599753b750",
+   "http_status": 200,
+   "trace_id": "('101E36D85EE1BDCDCE53F20D3CDB1E7A', 'interception-job-1.0')"
+  },
+  {
+   "ts": 1797852329.429,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('101E36D85EE1BDCDCE53F20D3CDB1E7A', 'interception-job-4.0')",
+   "permit_id": "6c98bb06276b4c6497772f555854fd66",
+   "probe": false,
+   "waited_s": 0.0
+  },
+  {
+   "ts": 1797852329.43,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('101E36D85EE1BDCDCE53F20D3CDB1E7A', 'interception-job-8.0')",
+   "permit_id": "20a4ddafca534d6b8c30dd746a1e09f1",
+   "probe": false,
+   "waited_s": 0.0
+  },
+  {
+   "ts": 1797852329.431,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('101E36D85EE1BDCDCE53F20D3CDB1E7A', 'interception-job-11.0')",
+   "permit_id": "f21032e2106e4b6aaac7cc8cd70b54de",
+   "probe": false,
+   "waited_s": 0.0
+  },
+  {
+   "ts": 1797852369.608,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "f948b473e93f482aad3752d659b16424",
+   "http_status": 200,
+   "trace_id": "('C4D0214D582721A8759D02DEA73C5A6B', 'interception-job-115.0')"
+  },
+  {
+   "ts": 1797852369.611,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "83f496be7dca41baa96c37ee7bd972ec",
+   "http_status": 200,
+   "trace_id": "('C4D0214D582721A8759D02DEA73C5A6B', 'interception-job-28.0')"
+  },
+  {
+   "ts": 1797852369.619,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "44f4745b91694b87a6362a26280ab22f",
+   "http_status": 200,
+   "trace_id": "('C4D0214D582721A8759D02DEA73C5A6B', 'interception-job-94.0')"
+  },
+  {
+   "ts": 1797852369.628,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('C4D0214D582721A8759D02DEA73C5A6B', 'interception-job-135.0')",
+   "permit_id": "9cdde2a8ca7a4fa38eabfa8b67edfa5c",
+   "probe": false,
+   "waited_s": 0.0
+  },
+  {
+   "ts": 1797852369.641,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "9cdde2a8ca7a4fa38eabfa8b67edfa5c",
+   "http_status": 200,
+   "trace_id": "('C4D0214D582721A8759D02DEA73C5A6B', 'interception-job-135.0')"
+  },
+  {
+   "ts": 1797852370.444,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "c7c6d32e2e7a4ac18f98883d2f581992",
+   "ok": true
+  },
+  {
+   "ts": 1797852371.452,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "c7c6d32e2e7a4ac18f98883d2f581992",
+   "ok": true
+  },
+  {
+   "ts": 1797852371.941,
+   "event": "page_close",
+   "bucket": "bsinyi",
+   "page_id": "c7c6d32e2e7a4ac18f98883d2f581992",
+   "ok": true
+  }
+ ],
+ "gov_before": {
+  "policy": {
+   "unit": "page",
+   "rate_per_min": 10.0,
+   "burst": 3,
+   "concurrency": 2,
+   "daily": 3000,
+   "protected": true,
+   "page_hard_cap": 200,
+   "child_inflight_cap": 32,
+   "page_lease_s": 180,
+   "max_page_waiters": 32,
+   "gate_weight": 1,
+   "breaker": {
+    "window_s": 60,
+    "trip_count": 2,
+    "base_s": 21600,
+    "max_s": 172800,
+    "jitter": 0.2
+   }
+  },
+  "breaker": {
+   "open": false,
+   "level": 0,
+   "open_until_in_s": null,
+   "protected": true,
+   "probe_outstanding": false,
+   "give_up": false
+  },
+  "daily": {
+   "used": 265,
+   "limit": 3000,
+   "date": "2026-12-21"
+  },
+  "concurrency": {
+   "in_use": 0,
+   "limit": 2
+  },
+  "pages_open": 0,
+  "tokens": 2.0,
+  "violations": 1,
+  "counters": {
+   "acquired": 331,
+   "denied": 1049,
+   "throttle": 0,
+   "completed": 330,
+   "errors": 4
+  },
+  "outstanding": []
+ },
+ "gov_after": {
+  "policy": {
+   "unit": "page",
+   "rate_per_min": 10.0,
+   "burst": 3,
+   "concurrency": 2,
+   "daily": 3000,
+   "protected": true,
+   "page_hard_cap": 200,
+   "child_inflight_cap": 32,
+   "page_lease_s": 180,
+   "max_page_waiters": 32,
+   "gate_weight": 1,
+   "breaker": {
+    "window_s": 60,
+    "trip_count": 2,
+    "base_s": 21600,
+    "max_s": 172800,
+    "jitter": 0.2
+   }
+  },
+  "breaker": {
+   "open": false,
+   "level": 0,
+   "open_until_in_s": null,
+   "protected": true,
+   "probe_outstanding": false,
+   "give_up": false
+  },
+  "daily": {
+   "used": 472,
+   "limit": 3000,
+   "date": "2026-12-21"
+  },
+  "concurrency": {
+   "in_use": 0,
+   "limit": 2
+  },
+  "pages_open": 0,
+  "tokens": 2.0,
+  "violations": 1,
+  "counters": {
+   "acquired": 538,
+   "denied": 1158,
+   "throttle": 0,
+   "completed": 537,
+   "errors": 10
+  },
+  "outstanding": []
+ }
+}

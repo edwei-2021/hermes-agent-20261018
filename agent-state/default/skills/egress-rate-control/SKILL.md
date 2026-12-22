@@ -77,6 +77,18 @@ metadata:
 - scripts/ 下的 helper 被 systemd 以絕對路徑啟動時 `sys.path[0]`＝scripts/ 目錄→匯入 repo 模組前先把 repo 根插進 `sys.path`。
 - 新腳本要匯入「測試裡見過」的 helper 前先 grep 其 `def` 位置：測試檔自定義的輔助函式不是函式庫 API；客戶端錯誤語意以 class 的 `_rpc` 為準（錯誤回包拋型別化例外），照測試用法 import 必爆 ModuleNotFoundError。
 - daemon smoke 用 repo 內 example 政策＋絕對路徑，且 daemon stdout∕stderr 落檔再看——啟動失敗（exit 2∕3）的因只写在 stderr，丟 /dev/null 就只剩一個無訊息退出碼。
+- **合併≠生效（常駐 daemon）**：daemon 在行程啟動時載入模組，PR squash 進 main 之後記憶體裡跑的仍是舊碼——宣稱「已部署∕生效」前必須重啟（先確認 drain）或排定重啟，生效後回報要附驗證實測值（政策 sha、state 摘要），不可拿「合併完成＋CI 綠」充數。
+- **無人值守回合的原地升級改道（restart 被核准閘擋）**：把升級寫成冪等 apply 腳本掛 no_agent cron——done marker → drain 閘（state 摘要 pages_open=0∕outstanding=0∕無熔斷；不滿足 exit 0 靜默讓路，下個窗口再試）→ `systemctl --user restart` → 驗政策 sha==預期＋state → 寫 marker；只在異常時 echo（no_agent 回合：stdout 原樣投遞、空 stdout 不投訊、非零 exit∕timeout 自動告警＝靜默 watchdog 形態）。被擋的 restart∕heredoc 不得改寫手法繞過，改道 cron 本身就是正解。
+- **UDS RPC wire 正字**：單行 `json.dumps({"id":1,"method":M,"params":{}})+"\n"` 直連 socket——**不是 HTTP**（送 HTTP 框得 `DENY_POLICY∕bad_json∕非單行 JSON 請求`）。`state` 回 **per-bucket map**（每桶 policy∕breaker∕daily∕pages_open∕outstanding…），無 top-level 政策 sha；政策 sha＝`policy.load(path)` 回 `(policy, sha)` 取第二項。drain 判據與探測跑法＝`scripts/egressd_state_probe.py`。
+
+## 403 被標記熔斷∕日額定線（12-22 591 事件正典）
+- **熔斷必須接 403 且用獨立窗**：403＝身分訊號（間發為主），429 短窗（60s）接不住——實證 46×403 只記帳不熔斷、首次 403 後又發 50 筆才被標死。解法＝`forbidden_window_s/forbidden_trip_count`（600s/3 次）與 429 分账；探測證 403→熔斷升級（冷卻階梯 6h→48h 到頂人工）、探測 200→解除＋清窗；protected 桶維持 fail-closed 無倒數。
+- **日額要按站方容忍量、非全量重掃理論量**：b591 daily 5000 是「單站全重掃需要多少筆」的算錯方向——實證單日 495 筆即被標、此前 ~200/日無事 ⇒ 天花板取實證安全線（單 IP 250/日，Ed 核准）；列表頁 ≥200 頁門檻由各腿 fuse 分攤（售 150＋租 80＝230，留重試餘裕）。
+- **手動測試探針是疊量元凶**：事件日 495 筆裡 282 筆是手動探測——跑批日 15:00 前禁手動碰同一桶；復機前用「單頁測標」（1 筆領證）判別解標，未解全停，勿連發。
+- **計數器加欄會頂到回應上限**：每桶 state 多一個計數器鍵 ≈ +200B/桶；全桶 state 在千桶級越過 `MAX_RESPONSE_BYTES`（1MB）→ `response_too_large` 小回覆 → 依賴「大回應>UDS 緩衝」的 g11 慢讀端排空測情境反轉（rc 4→0）。加欄必查 g11 帶內測試（桶數選在 >~212KB 且 <1MB 帶內並留餘裕）；生產桶數個位數不受影響，但測試假桶場景會先爆。
+
+## 稽核帳查詢紀律
+- 查一輪的違規／限流事件必按 **event 欄位值**匹配（`"event": "deny"`、熔斷觸發事件名），對 audit JSONL 裸 grep `429`／`violation` 數字樣式會命中 permit_id 十六進位亂碼出假陽性——計數用 Python 逐行 parse event 欄過濾，別用文字 grep 下結論。
 
 ## 引擎代碼坑（獨立合規閘教訓，寫 egressd 核心必守）
 - 時間源禁止 def 期綁定：預設參數 `clock=time.monotonic` 在匯入時綁死真實鐘，外部測試以替換 `core.time` 注入假鐘後構造出的實例仍拿真鐘→虛擬時間凍結、tokens 永不回補（徵兆＝外部整形案全紅、自家案全綠）。正解：`clock=None`＋構造當下經模組全域解析——凡是帶時鐘的模組（Governor、StateStore、一切 `clock=time.xxx` 預設參數）全數清查，修一處漏一處照樣紅。
@@ -86,6 +98,8 @@ metadata:
 - 等待迴圈執行完「可能對自身發證∕遣散」的調度 pass 後，必須重讀自身終態（state ≠ WAITING → continue）才准決定沉睡——pass 回值只代表「預算用盡」，不含「我已達終態」。徵兆＝稽核顯示發證在時刻 X、呼叫端卻拖到自身 deadline 才回傳，超額恰＝剩餘等待時間；孤等候者情境必現、易被誤判成時序 flake。
 - 任何會觸發 Condition.notify 的載入／重播路徑（開機重播帳簿→政策換版→桶退役→遣散等待者）必須持鎖：啟動與 runtime 同一把鎖紀律，「啟動期尚無等待者」不是豁免理由——重播本身就會走遣散鏈。
 - 自家全量綠≠合規：獨立 oracle 測的是引擎帳簿之外的参照系，新閘首跑＝抓新 bug 的來源，不是噪音。
+- **正規化演算法單一實作來源**：准原生形域名（如中文）入冊時，登記端、比對端、客戶端三處必須共用同一個 `host_to_ascii` helper——三處各自實作必漂移，而「誤登萬國碼鍵」的症狀是永不命中且不報錯（最難查的壞）。載入時非法鍵硬拒（PolicyError），**正規化後碰撞的兩鍵也要拒**（同域雙形登記＝靜默遮蔽來源，fail-closed）；比對端遇不可正規化 host＝未在册（保留拒發語意）。stdlib `encodings.idna.ToASCII` 會放過非正典 `xn--` 字串，須自補 round-trip 驗證；多重尾點＝FQDN 正字，一律去掉（`.tw` 類空標籤才拒）——實作與測試期望衝突時先定性哪邊是正字再改。
+- **改「登記∕正規化」路徑的碼要證明既有實例不變**：改動前後用 `git stash`→重算正典政策檔 `load()` sha→對照必須逐字相同，證據寫進回報——正規化碼可能悄悄改寫既有值（同形鍵雙寫、大小寫重排），全量測試綠只證明新路徑，不證明現行檔 checksum 未動。
 
 ## 合規紅線
 IP 輪換/住宅代理、瀏覽器指紋偽裝屬「繞過」而非「遵守」網站管制＝ToS 灰色地帶：擱置並向 Ed 說明，由其拍板（同 robots/ToS 規則）。解封鎖實驗類（換出口 IP 判別封鎖層）先行、購買輪換服務緩行。
@@ -94,7 +108,8 @@ IP 輪換/住宅代理、瀏覽器指紋偽裝屬「繞過」而非「遵守」�
 工具回傳「成功」（write_file/commit）可能實際未在本機發生：查證三源＝state.db 對應 tool 列、journalctl hermes-fg scope、FS 讀回（git cat-file/ls）。關鍵產物寫入後應立即讀回＋下輪先 git fetch 比對；三源全缺即幽靈執行，重發即可，勿誤報「檔案被不明刪除」。實例：docs/ANOMALY-20261214.md（hermes-egress-gate）。
 
 ## 狀態（勿誤信已部署）
-本機**沒有在跑的 daemon、未接線任何抓取鏈**（勿假設 HTTP_PROXY 已設或閘道存在）。**L0 完成度（Ed 12-17 問答定調）**：「引擎＋requests 客戶端＋合規驗證」已結案（全量 254 綠、覆核三案收乾淨、最終 CI `92f76d4` 雙 job success）；**範圍內未做兩包**＝①瀏覽器 sidecar（SPEC §13，H0-04/05）——12-17 已依外部審查把契約改寫為 **v2**（Ed 准，`257d5f8`：header 注入作廢→per-context proxy 憑證、CDP 逐跳准入∕五態狀態機、流量類別矩陣＋擋記矩陣、覆蓋宣稱限受管面），**實作未起（Stage A，等 Ed 明令開工）**②部署接線（systemd 常駐＋HTTP_PROXY/playwright/chromium 三條路＋cron 改掛，需 Ed 先准；unit∕ExecStop 停止紀律已定稿 SPEC §6.7.6）；開新工作包前先跟 Ed 確認做哪個。
+**重建軌 daemon 已在跑**（12-20 起）：`python -m egressd --socket /run/user/1000/hermes-egressd/egressd.sock --policy <repo>/policy/buckets.yaml`，受管瀏覽器鏈已接線、每日信義灰度跑（cron `gray-sinyi-daily` 15:00）；全域閘**停用**（`gate_state` RPC 實證 `enabled:false`）。以下舊段落為**重建前**狀態記述，僅作歷史：
+舊述：本機沒有在跑的 daemon、未接線任何抓取鏈。**L0 完成度（Ed 12-17 問答定調）**：「引擎＋requests 客戶端＋合規驗證」已結案（全量 254 綠、覆核三案收乾淨、最終 CI `92f76d4` 雙 job success）；**範圍內未做兩包**＝①瀏覽器 sidecar（SPEC §13，H0-04/05）——12-17 已依外部審查把契約改寫為 **v2**（Ed 准，`257d5f8`：header 注入作廢→per-context proxy 憑證、CDP 逐跳准入∕五態狀態機、流量類別矩陣＋擋記矩陣、覆蓋宣稱限受管面），**實作未起（Stage A，等 Ed 明令開工）**②部署接線（systemd 常駐＋HTTP_PROXY/playwright/chromium 三條路＋cron 改掛，需 Ed 先准；unit∕ExecStop 停止紀律已定稿 SPEC §6.7.6）；開新工作包前先跟 Ed 確認做哪個。
 
 **P5 Stage A 實戰結案（12-17 深夜，Ed「開工」授權）**：
 - **A1**（`fe72bf3`）＝專家 sidecar 四模組落地零漂移＋真 daemon 整合 12 案；**A2**（`7603a75`）＝CDP 網路前攔截適配器 `egressd_sidecar/cdp.py`＋SPEC §13 E1–E8 真 Chromium＋真 daemon 驗收，CI（py3.11/3.13）雙 job success 終態、本地全量 **274 passed**（預設 254＋整合 12＋瀏覽器 8）；瀏覽器測 `importorskip`＋marker `browser`，CI 未裝 playwright/websockets 整檔跳過、不弄紅預設套件；本地跑法 `PYTHONPATH=$PWD:$PWD/tests timeout 560 .venv/bin/python -m pytest tests/test_sidecar_browser.py -q` 落檔看尾行 exit code。

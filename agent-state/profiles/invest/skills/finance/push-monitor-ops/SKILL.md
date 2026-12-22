@@ -21,7 +21,7 @@ metadata:
 1. 一律先 `cronjob_manage list`（或 `hermes cron list`）確認 job_id、schedule、目前 [paused]/[enabled] 狀態與 last_run——不猜 id。
 2. 改頻率＝update schedule。**update 不會 implicit resume**：paused 的 job update 後回傳仍 `enabled:false`，要恢复推送必須另發 `action=resume`，交付前用 `hermes cron list | grep -A8 <name>` 驗證狀態標與 next_run 合理。
 3. 同一腳本拆成晝夜兩班（台北 21-23 與 0-5）或冬夏令兩班（22:10 與 21:10）的排程**必須成對修改**，漏一班就會頻率不一致。
-4. 暫停任何報告要連帶暫停其 companion jobs：盤中追蹤的每日「武裝」job、盤前報告的「開機補跑」job——否則留下「報告停了、companion 照樣送同一份」的漏洞。
+4. 暫停任何報告要連帶暫停其 companion jobs：盤中追蹤的每日「武裝」job、盤前報告的「開機補跑」job——否則留下「報告停了、companion 照樣送同一份」的漏洞。反之，**只寫本地檔、不推 Telegram 的靜音存檔 job（分時存檔、競價 log）不必停**——不打擾使用者，且資料是日後回測/撮合估算的來源；暫停範圍以「使用者看到的推送」為準並在回報裡講清楚哪些還在跑。
 5. 使用者重複下同一指令（「暫停X」又講一次）→ 先查狀態，已暫停就回報「已於幾點暫停、未再觸發」，不重發操作。
 
 ## 事件閘門模式 → 定時回報模式（使用者：「定時回報即可」）

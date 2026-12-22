@@ -1,0 +1,14 @@
+# routing.example.yaml — 路由表正典範例（SPEC v2 §5；真正的 routing.yaml 屬部署檔，不入庫）
+# 鐵律：ID 一律經環境變數名引用；whitelist_env 必要件（C1）；頻道鍵 ^[a-z0-9_]+$（C4）。
+# CI 以 schemas/routing.schema.json 驗證本檔＋反例 tests/fixtures/routing_bad.yaml。
+version: 1
+channels:
+  home:
+    platforms:
+      telegram: {to_env: HOMETG_ID, whitelist_env: HOME_WHITELIST}
+  task_example:
+    platforms:
+      telegram: {to_env: TASK_TG_ID, whitelist_env: TASK_WHITELIST,
+                 rate_capacity: 20, rate_window_s: 60, cooldown_s: 300}
+      line: {to_env: TASK_LINE_ID, whitelist_env: TASK_WHITELIST}
+    mute: false

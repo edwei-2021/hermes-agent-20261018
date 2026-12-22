@@ -1,0 +1,262 @@
+"""政策檔載入與驗證（buckets.yaml）。
+
+驗證採「嚴格模式」：未知鍵、非法數值一律拒絕 —— 政策檔是唯一參數來源，
+不接受靜默容錯（散落參數是舊系統的病根）。
+"""
+from __future__ import annotations
+
+import hashlib
+
+DEFAULT_BREAKER = {
+    "window_s": 60.0,     # 觀測窗：窗內 throttle(429) 次數達 trip_count 即熔斷
+    "trip_count": 2,
+    "base_s": 21600.0,    # 首次熔斷冷卻（6h，Ed 12-13 定案）
+    "max_s": 172800.0,    # 冷卻指數上限（48h，到頂即「放棄」，待人工 reset）
+    "jitter": 0.2,        # 冷卻加註 0~jitter 比例的隨機亂數，防同步重試風暴
+}
+
+TOP_KEYS = {"version", "lease_s", "breaker", "buckets", "domains",
+            "egress_gate", "server"}
+BUCKET_KEYS = {"rate_per_min", "burst", "concurrency", "daily",
+               "protected", "lease_s", "breaker", "gate_weight"}
+BREAKER_KEYS = {"window_s", "trip_count", "base_s", "max_s", "jitter"}
+# l0.2（H1-05）：全域閘與服務面容量（正典：SPEC §6.7.2／提案 §2）
+GATE_KEYS = {"rate_per_min", "burst", "max_waiters_total",
+             "max_waiters_per_bucket"}
+SERVER_KEYS = {"max_workers", "max_connections", "line_read_timeout_s",
+               "max_request_bytes", "max_response_bytes"}
+GATE_TOTAL_DEFAULT, GATE_PER_BUCKET_DEFAULT = 256, 32
+SERVER_DEFAULTS = {False: {"max_workers": 64, "max_connections": 128},
+                   True: {"max_workers": 280, "max_connections": 640}}
+SERVER_NUMERIC = {"line_read_timeout_s": (0.1, 30.0)}
+SERVER_INT = {"max_request_bytes": (1024, 1048576),
+              "max_response_bytes": (4096, 8388608)}
+
+
+class PolicyError(Exception):
+    """政策非法（錯誤分類：DENY_POLICY / bad_policy）。"""
+
+
+def _num(v, lo, hi, where, integer=False, hi_exclusive=False):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise PolicyError(f"{where}: 需為數字，得到 {v!r}")
+    ok = (lo <= v < hi) if hi_exclusive else (lo <= v <= hi)
+    if not ok:
+        raise PolicyError(f"{where}: {v} 超出範圍 [{lo}, {hi}"
+                          f"{')' if hi_exclusive else ']'}")
+    if integer and v != int(v):
+        raise PolicyError(f"{where}: 需為整數，得到 {v!r}")
+    return float(v)
+
+
+def _int_strict(v, lo, hi, where):
+    """l0.2 嚴格整數：bool、float（含 64.0）、字串一律拒（提案 §2）。"""
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise PolicyError(f"{where}: 需為嚴格整數，得到 {v!r}")
+    if not (lo <= v <= hi):
+        raise PolicyError(f"{where}: {v} 超出範圍 [{lo}, {hi}]")
+    return v
+
+
+def _validate_gate(g):
+    """egress_gate：缺席或 null＝停用（回 False）；出現即全表嚴 validate。"""
+    if g is None:
+        return False
+    if not isinstance(g, dict):
+        raise PolicyError("egress_gate: 需為映射或 null")
+    for k in g:
+        if k not in GATE_KEYS:
+            raise PolicyError(f"egress_gate: 未知鍵 {k!r}")
+    for req in ("rate_per_min", "burst"):
+        if req not in g:
+            raise PolicyError(f"egress_gate.{req}: 必填")
+    _num(g["rate_per_min"], 0.0001, 600000, "egress_gate.rate_per_min")
+    _int_strict(g["burst"], 1, 1000000, "egress_gate.burst")
+    tot = _int_strict(g.get("max_waiters_total", GATE_TOTAL_DEFAULT),
+                      1, 488, "egress_gate.max_waiters_total")
+    per = _int_strict(g.get("max_waiters_per_bucket", GATE_PER_BUCKET_DEFAULT),
+                      1, tot, "egress_gate.max_waiters_per_bucket")
+    del per  # 跨欄界在上頭已查；load() 負責補預設
+    return True
+
+
+def _validate_server(s, gate_enabled, gate_total):
+    if s is not None and not isinstance(s, dict):
+        raise PolicyError("server: 需為映射")
+    s = s or {}
+    for k in s:
+        if k not in SERVER_KEYS:
+            raise PolicyError(f"server: 未知鍵 {k!r}")
+    dflt = SERVER_DEFAULTS[gate_enabled]
+    w = _int_strict(s.get("max_workers", dflt["max_workers"]),
+                    24, 512, "server.max_workers")   # 提案 §2：24..512
+    if gate_enabled and w < gate_total + 24:
+        raise PolicyError(
+            f"server.max_workers: 全域閘啟用時需 ≥ max_waiters_total+24"
+            f"（{gate_total}+24），得到 {w}")
+    c = _int_strict(s.get("max_connections", dflt["max_connections"]),
+                    2, 8192, "server.max_connections")   # §2：..8192
+    if c < w + 1:
+        raise PolicyError(
+            f"server.max_connections({c}) 需 ≥ max_workers+1（{w + 1}）")
+    for k, (lo, hi) in SERVER_NUMERIC.items():
+        if k in s:
+            _num(s[k], lo, hi, f"server.{k}")
+    for k, (lo, hi) in SERVER_INT.items():
+        if k in s:
+            _int_strict(s[k], lo, hi, f"server.{k}")   # §2：嚴格 int
+    return w, c
+
+
+def _validate_breaker(d, where):
+    if not isinstance(d, dict):
+        raise PolicyError(f"{where}: 需為映射")
+    for k, v in d.items():
+        if k not in BREAKER_KEYS:
+            raise PolicyError(f"{where}: 未知鍵 {k!r}")
+    if "window_s" in d: _num(d["window_s"], 0.1, 86400, f"{where}.window_s")
+    if "trip_count" in d: _num(d["trip_count"], 1, 10000, f"{where}.trip_count", integer=True)
+    if "base_s" in d: _num(d["base_s"], 0.05, 7 * 86400, f"{where}.base_s")
+    if "max_s" in d: _num(d["max_s"], 0.05, 30 * 86400, f"{where}.max_s")
+    if "jitter" in d: _num(d["jitter"], 0.0, 1.0, f"{where}.jitter", hi_exclusive=True)
+
+
+def validate(policy: dict) -> dict:
+    """回傳驗證過的政策；任何違規丢 PolicyError（啟動與重載共用）。"""
+    if not isinstance(policy, dict):
+        raise PolicyError("政策根節點需為映射")
+    for k in policy:
+        if k not in TOP_KEYS:
+            raise PolicyError(f"頂層未知鍵 {k!r}（准許：{sorted(TOP_KEYS)}）")
+    v = policy.get("version", 1)
+    if v != 1:
+        raise PolicyError(f"version 只支援 1，得到 {v!r}")
+    if "lease_s" in policy:
+        _num(policy["lease_s"], 0.5, 86400, "lease_s")
+    if "breaker" in policy:
+        _validate_breaker(policy["breaker"], "breaker")
+
+    buckets = policy.get("buckets")
+    if not isinstance(buckets, dict) or not buckets:
+        raise PolicyError("buckets 需為非空映射")
+    for name, b in buckets.items():
+        where = f"buckets.{name}"
+        if not isinstance(name, str):
+            raise PolicyError(f"{where}: 桶名需為字串（YAML 裸數字鍵非法），"
+                              f"得到 {type(name).__name__}")
+        if not isinstance(b, dict):
+            raise PolicyError(f"{where}: 需為映射")
+        for k in b:
+            if k not in BUCKET_KEYS:
+                raise PolicyError(f"{where}: 未知鍵 {k!r}")
+        _num(b.get("rate_per_min", -1), 0.0001, 1e6, f"{where}.rate_per_min")
+        if "burst" in b: _num(b["burst"], 1, 100000, f"{where}.burst", integer=True)
+        if "concurrency" in b: _num(b["concurrency"], 1, 100000, f"{where}.concurrency", integer=True)
+        if "gate_weight" in b:
+            _int_strict(b["gate_weight"], 1, 100, f"{where}.gate_weight")
+        if b.get("daily") is not None:      # 省略或 null＝不限（SPEC §5）
+            _num(b["daily"], 1, 1e10, f"{where}.daily", integer=True)
+        if "protected" in b and not isinstance(b["protected"], bool):
+            raise PolicyError(f"{where}.protected: 需為布林")
+        if "lease_s" in b: _num(b["lease_s"], 0.5, 86400, f"{where}.lease_s")
+        if "breaker" in b: _validate_breaker(b["breaker"], f"{where}.breaker")
+        # 生效值（全域＋桶級覆寫後）的熔斷形状也要合法（H1-01）
+        eff = dict(DEFAULT_BREAKER)
+        eff.update(policy.get("breaker") or {})
+        eff.update(b.get("breaker") or {})
+        if float(eff["base_s"]) > float(eff["max_s"]):
+            raise PolicyError(f"{where}: breaker base_s({eff['base_s']}) "
+                              f"> max_s({eff['max_s']})")
+
+    domains = policy.get("domains", {})
+    if not isinstance(domains, dict):
+        raise PolicyError("domains 需為映射")
+    for pattern, bkt in domains.items():
+        if not isinstance(pattern, str):
+            raise PolicyError(f"domains: 域名鍵需為字串，得到 {pattern!r}")
+        if bkt not in buckets:
+            raise PolicyError(f"domains.{pattern}: 指向未宣告的桶 {bkt!r}")
+    # l0.2：全域閘＋服務面容量（啟用與否都要驗 server 表）
+    gate_enabled = _validate_gate(policy.get("egress_gate"))
+    gate_total = (policy["egress_gate"].get("max_waiters_total",
+                                            GATE_TOTAL_DEFAULT)
+                  if gate_enabled else 0)
+    _validate_server(policy.get("server"), gate_enabled, gate_total)
+    return policy
+
+
+def canonical_sha256(policy: dict) -> str:
+    """正規化 effective 政策的完整 64 字 SHA-256（GEP/epoch 正典，提案 §8）。
+
+    排序鍵＋固定數字表示（整數化：所有數字以 1e-9 定點整數表示，規避
+    float repr 漂移）。與 load() 回傳的 8 字原始檔前綴雜湊是兩碼事。
+    """
+    import json
+
+    def norm(x):
+        if isinstance(x, bool):
+            return x
+        if isinstance(x, int):
+            return x * 10 ** 9
+        if isinstance(x, float):
+            return round(x * 10 ** 9)
+        if isinstance(x, dict):
+            return {str(k): norm(v) for k, v in sorted(x.items())}
+        if isinstance(x, (list, tuple)):
+            return [norm(v) for v in x]
+        return x
+    blob = json.dumps(norm(policy), sort_keys=True,
+                      separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def load(path: str) -> tuple[dict, str]:
+    """讀檔＋驗證，回傳 (policy, sha256 前 8 字)。"""
+    import yaml
+    with open(path, "rb") as f:
+        raw = f.read()
+    policy = yaml.safe_load(raw.decode("utf-8"))
+    policy = validate(policy)
+    policy.setdefault("lease_s", 120.0)
+    g = dict(DEFAULT_BREAKER)
+    g.update(policy.get("breaker", {}))
+    policy["breaker"] = g
+    for b in policy["buckets"].values():
+        b.setdefault("burst", 1)
+        b.setdefault("concurrency", 1)
+        b.setdefault("protected", False)
+        b.setdefault("gate_weight", 1)
+        b["rate_per_min"] = float(b["rate_per_min"])
+        bb = dict(g)
+        bb.update(b.get("breaker", {}))
+        b["breaker"] = bb
+    # l0.2 正規化：egress_gate／server 補齊預設值（effective 視圖）
+    gate = policy.get("egress_gate")
+    if gate is not None:
+        gate.setdefault("max_waiters_total", GATE_TOTAL_DEFAULT)
+        gate.setdefault("max_waiters_per_bucket", GATE_PER_BUCKET_DEFAULT)
+        gate["rate_per_min"] = float(gate["rate_per_min"])
+    policy["egress_gate"] = gate
+    srv: dict = dict(SERVER_DEFAULTS[gate is not None])
+    srv.update(policy.get("server") or {})
+    srv.setdefault("line_read_timeout_s", 5.0)
+    srv.setdefault("max_request_bytes", 65536)
+    srv.setdefault("max_response_bytes", 1048576)
+    policy["server"] = srv
+    sha = hashlib.sha256(raw).hexdigest()[:8]
+    return policy, sha
+
+
+def explicit_server(path: str):
+    """使用者在政策檔**顯式寫入**的 server 段（沒寫＝None）。
+
+    server 預設容量依 egress_gate 開关联動推導（SERVER_DEFAULTS）；
+    正規化視圖互比會把「只改閘」的热重载误判成容量变更（假 restart_required）。
+    """
+    import yaml
+    try:
+        with open(path, "rb") as f:
+            raw = yaml.safe_load(f.read().decode("utf-8")) or {}
+    except Exception:
+        return None
+    return raw.get("server")
