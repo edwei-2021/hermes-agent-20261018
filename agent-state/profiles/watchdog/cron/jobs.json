@@ -206,58 +206,7 @@
         "kind": "on_time"
       },
       "last_run_silent": false
-    },
-    {
-      "id": "1232eaef67c3",
-      "name": "listing-watch-1114d-chunhui",
-      "prompt": "(script-only watchdog) 1114D 591 21123431/21099548 林森北路413號春暉新世界 掛牌狀態/價格追蹤至賣出；僅變更通知",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "wd_1114d.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "cron",
-        "expr": "20 9 * * *",
-        "display": "20 9 * * *"
-      },
-      "schedule_display": "20 9 * * *",
-      "repeat": {
-        "times": null,
-        "completed": 28
-      },
-      "enabled": false,
-      "state": "paused",
-      "paused_at": "2026-12-16T20:56:09.329242+08:00",
-      "paused_reason": null,
-      "created_at": "2026-11-18T16:37:06.577130+08:00",
-      "next_run_at": "2026-12-17T09:20:00+08:00",
-      "last_run_at": "2026-12-16T09:20:28.761198+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "local",
-      "origin": null,
-      "enabled_toolsets": null,
-      "workdir": null,
-      "fire_claim": null,
-      "last_dispatch": {
-        "scheduled_at": "2026-12-16T09:20:00+08:00",
-        "dispatched_at": "2026-12-16T09:20:12.542343+08:00",
-        "lateness_seconds": 12.5,
-        "kind": "on_time"
-      },
-      "last_run_silent": false
     }
   ],
-  "updated_at": "2026-12-16T20:56:09.331978+08:00"
+  "updated_at": "2026-12-22T00:16:02.312084+08:00"
 }

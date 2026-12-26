@@ -1,0 +1,17 @@
+{
+ "file": "591sale-testphone-20261223T070000Z.jsonl.gz",
+ "device": "testphone",
+ "ts_utc": "20261223T070000Z",
+ "declared_rows": 5,
+ "pages": 22,
+ "ingested": 5,
+ "bad_rows": 0,
+ "ingest_result": {
+  "inserted": 5,
+  "updated": 0,
+  "unchanged": 0,
+  "marked_gone": 0,
+  "round": 1
+ },
+ "received_at": 1798011847
+}

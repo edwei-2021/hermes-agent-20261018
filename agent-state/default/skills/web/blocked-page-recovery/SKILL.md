@@ -145,14 +145,24 @@ titles ("Just a moment", "Redirecting", "Google Search", "Attention Required").
   when writing a "404 must error" test, target a host verified to genuinely
   return 404.
 
-## Self-inflicted blocks: custom User-Agent
-Some data endpoints (e.g. FRED `fredgraph.csv`) kill the HTTP/2 stream outright
-(`curl: (92) ... INTERNAL_ERROR`) when given a browser-spoofing `-A` UA, while the
-same URL returns 200 with the default UA. Before escalating the ladder, retest the
-URL without the UA override and with `--http1.1` — especially when the fetch works
-in the terminal but fails inside a script that routes through a shared UA-spoofing
-curl helper. Fix per-call (drop `-A`, add `--http1.1`) rather than changing the
-shared helper.
+## Self-inflicted blocks: User-Agent is two-directional
+UA blocks cut **both** ways, so a 403/hang from a script does not prove the IP or
+session is blocked. Mirror-image failure modes:
+- Some data endpoints (e.g. FRED `fredgraph.csv`) kill the HTTP/2 stream outright
+  (`curl: (92) ... INTERNAL_ERROR`) when given a browser-spoofing `-A` UA, while the
+  same URL returns 200 with the default UA. Retest without the UA override and with
+  `--http1.1` — especially when the fetch works in the terminal but fails inside a
+  script that routes through a shared UA-spoofing curl helper.
+- Some WAFs (e.g. openresty in front of 591.com.tw) answer the bare library default
+  UA (`python-requests/x.y`) with 403 while the exact same request with a browser
+  UA + `Accept` + `Referer` returns 200. HTTP client libraries that ship their own
+  default UA (requests sessions inside shared gateway clients) trip this silently.
+
+Before escalating the ladder, run a one-machine UA matrix: same URL fetched with
+default UA, browser UA, and the production client's exact headers, all from the same
+egress. If any variant returns 200, the block is header-scoped, not IP-scoped — fix
+the client's headers per-call (drop/add `-A`, add `--http1.1`, or set session
+headers) rather than concluding you are blocked or rotating egress.
 
 ## Proxy relays: don't
 

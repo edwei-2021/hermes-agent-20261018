@@ -1,17 +1,17 @@
 {
-  "updated_at": "2026-12-21T09:22:09.491080",
+  "updated_at": "2026-12-26T10:18:14.736151",
   "platforms": {
     "telegram": [
-      {
-        "id": "6492216968",
-        "name": "Ed Wei",
-        "type": "dm",
-        "thread_id": null
-      },
       {
         "id": "-1004465846558",
         "name": "購買物品及房地產諮詢",
         "type": "group",
+        "thread_id": null
+      },
+      {
+        "id": "6492216968",
+        "name": "Ed Wei",
+        "type": "dm",
         "thread_id": null
       },
       {
@@ -52,6 +52,12 @@
       }
     ],
     "line": [
+      {
+        "id": "C641b4169fd277bf4f1267290998b6a42",
+        "name": "C641b4169fd277bf4f1267290998b6a42",
+        "type": "group",
+        "thread_id": null
+      },
       {
         "id": "U509b2abc1ac5a15e89771018ef8d5568",
         "name": "U509b2abc1ac5a15e89771018ef8d5568",

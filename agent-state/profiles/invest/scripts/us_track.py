@@ -58,15 +58,71 @@ def snap_one(s, et):
     lows = [l for l in (qd.get("low") or []) if l]
     hi_d, lo_d = (max(highs), min(lows)) if highs and lows else (px, px)
     vol = sum(v for v in (qd.get("volume") or []) if v)
-    last_t = datetime.datetime.fromtimestamp(closes[-1][0], et.tzinfo).strftime("%H:%M")
-    ma20 = None
+    bar_dt = datetime.datetime.fromtimestamp(closes[-1][0], et.tzinfo)
+    last_t = bar_dt.strftime("%H:%M")
+    ma20 = prev_day_chg = None
     try:
-        _, q2 = yahoo(s["sym"], "1y", "1d")
+        d2, q2 = yahoo(s["sym"], "1y", "1d")
         c2 = [c for c in (q2.get("close") or []) if c]
         ma20 = sum(c2[-21:-1]) / 20 if len(c2) >= 21 else None
+        tss = d2.get("timestamp") or []
+        has_today = bool(tss) and datetime.datetime.fromtimestamp(
+            tss[-1], et.tzinfo).strftime("%Y-%m-%d") == et.strftime("%Y-%m-%d")
+        if len(c2) >= 3:
+            a_, b_ = (c2[-3], c2[-2]) if has_today else (c2[-2], c2[-1])
+            prev_day_chg = (b_ / a_ - 1) * 100  # 上一個交易日漲跌%
     except Exception:
         pass
     chg = (px / prev - 1) * 100 if prev else 0.0
+    # ── 未來2小時走向信號（透明規則，12/23 起）：每個信號＋1多/-1空 ──
+    closes_s = [c for _, c in closes]
+    vols = [v or 0 for v in (qd.get("volume") or [])]
+    pv = sum(c * v for (t, c), v in zip(closes, vols[max(0, len(vols) - len(closes)):]))
+    vv = sum(vols[max(0, len(vols) - len(closes)):])
+    vwap = pv / vv if vv > 0 else None
+    slope = None
+    if len(closes_s) >= 7:
+        slope = (closes_s[-1] / closes_s[-7] - 1) * 100  # 近30分鐘漲跌%
+    rsi = None
+    if len(closes_s) >= 15:
+        diffs = [b - a for a, b in zip(closes_s[-15:], closes_s[-14:])]
+        up = sum(d for d in diffs if d > 0)
+        dn = -sum(d for d in diffs if d < 0)
+        rsi = 100.0 * up / (up + dn) if (up + dn) > 0 else 50.0
+    or_hi = or_lo = None
+    bars_et = [datetime.datetime.fromtimestamp(t, et.tzinfo) for t, _ in closes]
+    or_bars = [(c_, b) for (t_, c_), b in zip(closes, bars_et)
+               if (b.hour, b.minute) >= (9, 30) and (b.hour * 60 + b.minute) < 10 * 60]
+    if len(or_bars) >= 5:
+        or_hi = max(c_ for c_, _ in or_bars)
+        or_lo = min(c_ for c_, _ in or_bars)
+    sig = []
+    if vwap:
+        sig.append(("VWAP上", 1) if px >= vwap else ("VWAP下", -1))
+    if slope is not None:
+        if slope > 0.15: sig.append(("30分↑", 1))
+        elif slope < -0.15: sig.append(("30分↓", -1))
+    if rsi is not None:
+        if rsi >= 60: sig.append(("RSI%d多" % rsi, 1))
+        elif rsi <= 40: sig.append(("RSI%d空" % rsi, -1))
+    if or_hi and or_lo:
+        if px > or_hi: sig.append(("破開盤區上", 1))
+        elif px < or_lo: sig.append(("破開盤區下", -1))
+    # ── 12/25 規則改（用戶核准後經 A/B 回測修正）：僅「爆漲反轉」計票；
+    #    暴跌反抽/缺口反彈票在 12/23-24 樣本淨傷害→降為零權重僅展示 ──
+    if prev_day_chg is not None and prev_day_chg >= 5:
+        sig.append(("爆漲反轉", -2))
+    gap = None
+    if closes and prev and datetime.datetime.fromtimestamp(
+            closes[0][0], et.tzinfo).strftime("%Y-%m-%d") == et.strftime("%Y-%m-%d"):
+        gap = (closes[0][1] / prev - 1) * 100
+    if gap is not None and abs(gap) >= 2:
+        sig.append(("缺口%+.0f%%" % gap, 0))
+    if chg >= 2: sig.append(("強涨", 1))
+    elif chg <= -2: sig.append(("弱跌", -1))
+    score = sum(v for _, v in sig)
+    pred = "偏多" if score >= 2 else ("偏空" if score <= -2 else "盤整")
+    pred_txt = "%s(%s)" % (pred, "、".join(k for k, _ in sig)) if sig else pred
     cond_status = ("MA20上" if ma20 and px >= ma20 else ("MA20下" if ma20 else "MA20?")) \
         + ("|漲≥2%" if chg >= 2 else ("|跌≤-2%" if chg <= -2 else ""))
     # tick 存檔（每檔每日乙檔 CSV）
@@ -81,7 +137,10 @@ def snap_one(s, et):
     except Exception:
         pass
     return {"px": px, "prev": prev, "chg": chg, "hi": hi_d, "lo": lo_d,
-            "vol": vol, "ma20": ma20, "cond_status": cond_status, "last_t": last_t}
+            "vol": vol, "ma20": ma20, "cond_status": cond_status, "last_t": last_t,
+            "pred": pred_txt, "score": score,
+            "bar_date": bar_dt.strftime("%Y-%m-%d"),
+            "age_min": (et - bar_dt).total_seconds() / 60.0}
 
 
 def main():
@@ -99,20 +158,37 @@ def main():
     except Exception:
         st_prev = {}
 
-    snaps = {}
+    today = et.strftime("%Y-%m-%d")
+    raw = {}
     for s in STOCKS:
         sn = snap_one(s, et)
         if sn:
-            snaps[s["sym"]] = sn
+            raw[s["sym"]] = sn
         time.sleep(0.5)
-    if not snaps:
+    if not raw:
+        return
+    snaps = {k: v for k, v in raw.items()
+             if v.get("bar_date") == today and v.get("age_min") is not None and v["age_min"] <= 35}
+    closed_today = st_prev.get("_close_push") == today
+    # 收盤偵測改由「K棒過時」判斷（支援 12/24 13:00 ET 提前收盤等半日盤）
+    if snaps:
+        force = False
+    elif (t > 10 * 60 and not closed_today
+          and any(v.get("bar_date") == today for v in raw.values())):
+        snaps = {k: v for k, v in raw.items() if v.get("bar_date") == today}
+        force = True
+    else:
         return
 
-    closed_today = st_prev.get("_close_push") == et.strftime("%Y-%m-%d")
-    force = force_close and not closed_today
-
     tagtxt = "（收盤）" if force else "（定時）"
-    L = ["🇺🇸 美股盤中追蹤 %s %s ET%s" % (et.strftime("%m/%d %H:%M"), "常規", tagtxt)]
+    qqq = snap_one({"sym": "QQQ"}, et)
+    n_bull = sum(1 for sn in snaps.values() if sn.get("score", 0) >= 2)
+    n_bear = sum(1 for sn in snaps.values() if sn.get("score", 0) <= -2)
+    L = ["🇺🇸 美股盤中追蹤 %s%s ET%s" % (et.strftime("%m/%d %H:%M"),
+        ("｜QQQ %.2f %+.2f%%" % (qqq["px"], qqq["chg"]) if qqq else ""), tagtxt)]
+    if qqq:
+        L.append("QQQ 未來2小時：%s" % qqq.get("pred", "-"))
+    L.append("清單 %d 檔：偏多 %d／偏空 %d／其他盤整" % (len(snaps), n_bull, n_bear))
     for s in STOCKS:
         sn = snaps.get(s["sym"])
         if not sn:
@@ -125,8 +201,9 @@ def main():
         elif "跌≤-2%" in sn["cond_status"]:
             flag = "｜⬇跌≤-2%"
         volw = "%.0f萬股" % (sn["vol"] / 10000) if sn["vol"] >= 10000 else "%d股" % sn["vol"]
-        L.append("%s %s：%.2f %+.1f%%｜日內 %.2f-%.2f｜MA20 %s｜量%s%s"
-                 % (s["sym"], s["name"], sn["px"], sn["chg"], sn["hi"], sn["lo"], ma_txt, volw, flag))
+        L.append("%s %s：%.2f %+.1f%%｜日內 %.2f-%.2f｜MA20 %s｜量%s%s\n  ↳ 未來2小時：%s"
+                 % (s["sym"], s["name"], sn["px"], sn["chg"], sn["hi"], sn["lo"], ma_txt, volw, flag,
+                    sn.get("pred", "-")))
     print("\n".join(L))
 
     st_new = {}

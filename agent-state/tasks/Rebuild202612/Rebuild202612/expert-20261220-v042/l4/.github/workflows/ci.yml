@@ -1,0 +1,108 @@
+name: ci
+on:
+  push:
+  pull_request:
+env:
+  L1_PIN: "52f39891066b9489c7fb11c8b68cfef00ac42f91"
+  L23_PIN: "0134ed2c456fd2e48e1c01b8e6afdb1f12b0a70c"
+  # Replace with the merged L0 diagnostic PR commit before merging L4.
+  L0_DIAG_PIN: "REPLACE_WITH_MERGED_L0_SHA"
+jobs:
+  unit:
+    # L4 快測（假件注入）；integration/ 不在本作業——依賴缺席即紅，不 silent skip。
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Import check
+        run: python -c "import realestate; print(realestate.__version__)"
+      - name: Collected (unit)
+        run: |
+          set -o pipefail
+          python -m pytest tests -q --ignore=tests/integration --collect-only | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tests
+        timeout-minutes: 10
+        run: |
+          python -m pytest tests -q --ignore=tests/integration
+  integration:
+    # 真整合閘（覆核 12-19 P1-7）：L1@pin + L2/L3@pin + 外部專家 8 探針
+    # （收錄於 tests/integration/）。X1/X3 為 optional 模組閘，另行標示，
+    # 不與核心 C1-C10 混算。缺件 = collection error，不是 skip。
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    env:
+      # job 層統一注入：collected∕測試∕optional 步驟同環境（缺件一律顯性紅）
+      PYTHONPATH: "${{ github.workspace }}/_pins/hermes-datacore:${{ github.workspace }}/_pins/hermes-opscore"
+      HERMES_DATACORE_SYNC: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: edwei-2021/hermes-datacore
+          ref: "${{ env.L1_PIN }}"
+          path: _pins/hermes-datacore
+      - uses: actions/checkout@v4
+        with:
+          repository: edwei-2021/hermes-opscore
+          ref: "${{ env.L23_PIN }}"
+          path: _pins/hermes-opscore
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Pin check
+        run: |
+          test "$(git -C _pins/hermes-datacore rev-parse HEAD)" = "$L1_PIN"
+          test "$(git -C _pins/hermes-opscore rev-parse HEAD)" = "$L23_PIN"
+      - name: Collected (full)
+        run: |
+          set -o pipefail
+          python -m pytest tests -q --ignore=tests/integration/test_render_diag_browser.py --collect-only 2>&1 | tee collected.log | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Integration tests (required L1+L2/L3+expert probes)
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          python -m pytest tests -q --ignore=tests/integration/test_render_diag_browser.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Optional X1 X3 gate (labeled separate)
+        run: |
+          set -o pipefail
+          python -m pytest tests/test_x1_x3_adopted.py -q | tee -a "$GITHUB_STEP_SUMMARY"
+  diagnostic-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HERMES_EGRESSD_REPO: "${{ github.workspace }}/_pins/hermes-egressd"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: edwei-2021/hermes-egressd
+          ref: "${{ env.L0_DIAG_PIN }}"
+          path: _pins/hermes-egressd
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install L4 and pinned L0 browser dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" -e "_pins/hermes-egressd[browser]"
+          python -m playwright install --with-deps chromium
+      - name: Verify pinned L0 and run loopback diagnostic integration
+        run: |
+          test "$(git -C _pins/hermes-egressd rev-parse HEAD)" = "$L0_DIAG_PIN"
+          python -m pytest tests/integration/test_render_diag_browser.py -v --junit-xml=diag-integration.xml
+          python _pins/hermes-egressd/tools/check_diagnostic_junit.py --junit diag-integration.xml --min-tests 1
