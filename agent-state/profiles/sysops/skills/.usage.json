@@ -86,14 +86,14 @@
     "first_seen_at": null,
     "last_patched_at": "2026-11-23T14:08:08.037239+00:00",
     "last_reused_patch_generation": 56,
-    "last_used_at": "2026-12-11T17:00:40.794975+00:00",
-    "last_viewed_at": "2026-12-11T17:00:40.706596+00:00",
+    "last_used_at": "2026-12-24T12:40:16.770481+00:00",
+    "last_viewed_at": "2026-12-24T12:40:16.662274+00:00",
     "patch_count": 56,
     "patch_generation": 56,
     "pinned": false,
     "state": "active",
-    "use_count": 87,
-    "view_count": 87
+    "use_count": 91,
+    "view_count": 91
   },
   "hermes-agent-skill-authoring": {
     "archived_at": null,

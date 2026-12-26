@@ -64,10 +64,16 @@ Branch naming conventions:
 
 ## 2. Making Commits
 
-Use the agent's file tools (`write_file`, `patch`) to make changes, then commit:
+Use the agent's file tools (`write_file`, `patch`) to make changes, then commit.
+
+**Always stage explicit paths — never `git add -A` / `git add .`.** Test runs
+leave artifacts in the worktree (junit `*.xml`, `.pytest_cache/`, `*.egg-info/`)
+that `git add -A` sweeps into the branch; a squash merge then lands them on
+main and the only exit is a deletion+gitignore cleanup PR. Run
+`git status --porcelain` first and stage only the source files you changed:
 
 ```bash
-# Stage specific files
+# Stage specific files (check porcelain output first, then name every file)
 git add src/auth.py src/models/user.py tests/test_auth.py
 
 # Commit with a conventional commit message
@@ -114,6 +120,14 @@ Closes #42"
 ```
 
 Options: `--draft`, `--reviewer user1,user2`, `--label "enhancement"`, `--base develop`
+
+**For any non-trivial body, write it to a file with `write_file` and pass
+`--body-file`.** Inline `--body`/`--body-plain` bodies containing markdown
+specials (backticks, `$`) get mangled by the shell, and gh can then print a
+usage hint and exit without creating the PR — errors hide when the command is
+piped to grep. After creating, verify existence: `gh pr list --state open
+--json number,title` (a missing PR after a seemingly successful create is the
+signature of this failure).
 
 ### Create-or-Update on a Reused Branch (automation scripts)
 
@@ -195,6 +209,31 @@ for cr in data.get('check_runs', []):
     print(f\"  {cr['name']}: {cr['status']} / {cr['conclusion'] or 'pending'}\")"
 ```
 
+### `gh pr checks` aggregates push-runs too (dual-trigger workflows)
+When the workflow file triggers on both `pull_request` and `push`, a branch
+PR shows TWO sets of checks — the PR-gate run and a push run on the same
+head. A flaky/timeout job in the push run makes `gh pr checks` report
+`fail=1` even though the PR-gate run is fully green. Never conclude "PR CI
+failed" from the aggregate: attribute the failing check to its run via the
+job link, then `gh run list --branch <B> --json databaseId,event,conclusion,headSha`
+to see per-run conclusions. For a flake on an otherwise-green head, rerun
+only the dead job — `gh run rerun <run_id> --failed` — instead of pushing an
+empty commit or re-triggering the whole suite.
+
+### Cheap terminal-state polling loop (no python needed)
+```bash
+for i in $(seq 1 25); do sleep 20; J=$(gh pr checks N --repo R --json bucket 2>/dev/null)
+  T=$(printf '%s' "$J" | grep -o '"bucket"' | wc -l)
+  P=$(printf '%s' "$J" | grep -o '"bucket":"pending"' | wc -l)
+  F=$(printf '%s' "$J" | grep -o '"bucket":"fail"' | wc -l)
+  echo "poll$i total=$T pending=$P fail=$F"
+  [ "$T" -ge EXPECTED ] && [ "$P" -eq 0 ] && { echo FINAL_fail=$F; break; }
+done
+```
+Wait for total ≥ EXPECTED (all runs registered) AND pending==0 — an early
+break on just pending==0 misses a second run that registers late, and a
+long-stuck pending==1 is a queued job, not a result.
+
 ### Poll Until Complete (git + curl)
 
 ```bash
@@ -274,7 +313,7 @@ When asked to auto-fix CI, follow this loop:
 1. Check CI status → identify failures
 2. Read failure logs → understand the error
 3. Use `read_file` + `patch`/`write_file` → fix the code
-4. `git add . && git commit -m "fix: ..." && git push`
+4. `git add <fixed files> && git commit -m "fix: ..." && git push` (explicit paths, never `git add .`)
 5. Wait for CI → re-check status
 6. Repeat if still failing (up to 3 attempts, then ask the user)
 
@@ -314,6 +353,27 @@ git branch -d $BRANCH
 ```
 
 Merge methods: `"merge"` (merge commit), `"squash"`, `"rebase"`
+
+### Merge gate and post-merge close-out
+Merging multiple PRs that never shared a CI tree: CI validated each branch
+against the OLD base, not the combination. Close the loop before reporting
+done:
+1. Immediately pre-merge, re-read `gh pr view N --json state,mergeable,headRefOid`
+   plus a fresh `gh pr checks N` — all pass, MERGEABLE; never merge on a
+   status read from an earlier turn.
+2. Merge sequentially (`gh pr merge N --squash`), then `git fetch` and record
+   the new main SHAs.
+3. Check out merged main and run the FULL local suite once — the combined
+   tree is the first time both changes coexist.
+4. Poll `gh run list --repo R --branch main --limit 1 --json status,conclusion`
+   to success. Done = main CI terminal green, not "merged".
+
+### Docs/brief delivery without opening a PR (PR-accumulation limits)
+A review brief or status doc that must get a full blob link but should not
+count against the open-PR budget: commit it to a `docs/<name>` branch and
+push — blobs at `https://github.com/<owner>/<repo>/blob/<full-sha>/<path>`
+are readable on any pushed branch with no PR open. Never merge docs to main
+unasked, and never open a throwaway PR just to make a blob visible.
 
 ### Enable Auto-Merge (curl)
 

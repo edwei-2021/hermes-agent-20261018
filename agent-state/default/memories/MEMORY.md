@@ -1,18 +1,18 @@
-LINE bot secrets 在 default profile secrets 檔（systemd 看不到 exports）。
+LINE bot token 在 default profile secrets 檔根目錄（systemd 看不到 exports）。
 §
 無 image-gen；PIL 可用；無 CJK 字型→產圖只用英文。hermes send 附件僅 TG；LINE 不支援附件→檔送TG＋文字通知。
 §
-LINE 群組 C3201eb06f757ac043500590b43cb4ddd = 購物/房地產研究室（唯一人類成員 U509b2abc1ac5a15e89771018ef8d5568＝Ed；agent 名 H）。交付改道註：TG群無回應≠沒接通，驗證用 hermes send -t telegram:-1004465846558（比價清單 purchase-compare.json）。
+LINE 群組 C3201eb06f757ac043500590b43cb4ddd=購物/房地產研究室（唯一人類Ed；agent名H）；12-25 API 404已不在群（最後訊息10-29）。TG群無回應≠沒接通，驗證用 hermes send -t telegram:-1004465846558。
 §
 Gateway 自動開機；全量重啟只從 Ed 終端機（優雅 SIGUSR1 defer）。LINE webhook→:8646；診斷 journalctl -u hermes-line-tunnel。
 §
-通知路由（Ed 12-10 定案）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 管家類只發 TG Home DM 6492216968，禁進房地產群 -1004465846558。泄漏源已修=profiles/sysops/scripts/tgwrap.sh 預設群ID（11-23遺留）→現預設=DM；scanner/watchdog tgwrap 預設群ID屬正用勿動；「群正典」主張已作廢勿再翻回。系統類已遷 sysops profile（12-06）。
+通知路由（Ed 12-10 定案）：任務結果→對應LINE（可＋TG雙投）；cron/系統/管理→只TG Home。sysops 管家類只發 TG Home DM 6492216968，禁進房地產群 -1004465846558。泄漏源已修=profiles/sysops/scripts/tgwrap.sh 預設群ID→現預設=DM；scanner/watchdog tgwrap 預設群ID屬正用勿動；「群正典」主張已作廢勿再翻回。系統類已遷 sysops profile（12-06）。
 §
 遮罩層把檔內 `XXX_TOKEN=值` 改寫成 ***→密鑰先寫純值檔再引用，驗證只用 len/sha。
 §
 資料>30MB→/mnt/d/h-data。
 §
-Ed 優先規則：新請求>排程；排程可提早跑、可暫停讓路；暫停成本高的先告知需等多久。
+Ed 優先規則：新請求>排程；可提早/暫停讓路，成本高先告知等多久。
 §
 Ed 要求(10-29)：上下文壓縮前先告知＋預估時間。
 §
@@ -26,7 +26,7 @@ TG 群「購買物品及房地產諮詢」=-1004465846558（bot 需群管理員�
 §
 資料池保存政策（Ed 11-04）：池只准更新禁刪；僅(1)過大(2)超一個月沒用到可「詢問Ed」後刪；任何session不得自行刪池。任務動工前先查 ~/.hermes/data/pool_registry.json 新鮮度閘，STALE 覆核後才可引用（Ed 11-14「一律用最新資料」）；每月看門狗 ur-lvr-pool-fresh-watch（1日09:00→TG Home）。
 §
-PDF(reportlab/pypdf)僅 toolchain python。heredoc 被擋→寫 .py 檔執行。
+PDF僅 toolchain python；heredoc 被擋→寫 .py 執行。
 §
 Ed 規則(11-07)：新任務必先檢驗舊池可否沿用；僅「舊池篩選條件不嚴於新任務」才可沿用，凡舊池經比率/白名單/geo預篩者非族群、禁沿用；不確定一律重掃（3D 級聯漏件＝複用 3A 比率前95預篩池）。
 §
@@ -34,22 +34,26 @@ Ed 規則(11-07、11-13修)：報告條目編號用永久識別號＝591 完整�
 §
 開機看門狗 hermes-boot-status→TG Home；systemd PATH缺~/.local/bin須絕對路徑。GitHub(12-01接)：gh=~/.local/bin/gh、帳號edwei-2021。H狀態備份(Ed 12-01)：repo hermes-agent-20261018/agent-state(含tasks/任務目錄)＋cron hermes-home-sync；**所有更新走PR**：sync推agent-state-sync＋sync-* tag開PR、main禁直推、合併＝回滾點(稽核修正版PR#1已合併)。sysops 管家bot不建（Ed 12-02否；維護維持default純腳本cron）。D碟大資料層：池正典/mnt/d/h-data/pools＋task-data-mirror、對話狀態每日04:10快照→D、週一09:00 h-data-backup-reminder请Ed備D。；PR不累積守則(Ed 12-13)：未合併PR不得累積達2個，須待Ed合併完成後才能啟動需開PR的新工作。
 §
-任務5A：執行前重掃驗池；v6.1口徑正典 ~/Task5/data/t5a/RESUME.md。
-§
 Ed規則(11-11):每日首次對話及關機前 date 查日期時間。
 §
-任務housedb(12-06):repo edwei-2021/hermes-housedb(public，Ed 12-14 定開發 repo 全公開便外部 AI 協查；本機 ~/HouseDB/proto)；DB /mnt/d/h-data/housedb/houses.db；cron crawl03:00＋digest08:30→TG購買群；5A∪1127A聯集種子52(九區全價帶售/套房/車位,PR#15)回填中；細則skill housedb-pipeline
+任務housedb(12-06):repo edwei-2021/hermes-housedb(public＝Ed 12-14定全公開；本機 ~/HouseDB/proto)；cron crawl03:00＋digest08:30→TG購買群；種子52（5A∪1127A，PR#15）回填中；細則skill housedb-pipeline
 §
-Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner cron sinyi-pool-daily 02:30；3A/3B/3C產出→~/HousePurchase）。任務1二手機車 cron mt07-mt10-daily-scan 18:00 ⚠11-03暫停待Ed通知resume。5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C＋auc5a＋1114D cron 12:30/19:30→TG群，拍定/承受須問Ed是否停追；**正典=profiles/watchdog/scripts/（wd_*.sh叫同名py）**，default/scripts 5份 watch_*.py 為孤兒複製檔勿改（12-14曾改錯份致歌林停追漏刪、重複告警）。1114D listing-watch-1114d 09:20（591 21123431/21099548春暉新世界，至賣出、僅變更）。規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否；常駐守門12-07取消→停工時機由Ed主動告知)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；reviewer(12-12：研究計畫審查bot，repo hermes-project-reviewer PR制、成果~/ProjectReview/reviews；TG群待Ed建→profile_routes＋重啟上線，重啟等群閒置)；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。
+Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）：任務3正常售房屋/地（591＋信義雙源、手動跑；skill tw-property-listing-scan/tw-auction-property-scan；管線~/Task3；信義scanner舊軌凍結；3A/3B/3C產出→~/HousePurchase）。任務1二手機車⚠暫停待Ed通知5A=t5a-playbook。1127A cron d93426b03c31 每3日14:00（中心25.056948,121.540387；11-28起1km口徑：公寓2-4樓≥15坪售/≤10坪套房租/車位；12-06資料層轉housedb，skill housedb-pipeline）。法拍看門狗1108A/B/C＋auc5a cron 12:30/19:30→TG群（1114D已刪）；拍定/承受須問Ed是否停追；**正典=profiles/watchdog/scripts/（wd_*.sh叫同名py）**，default/scripts 5份 watch_*.py 孤兒檔勿改（12-14改錯份教訓）。1114D 已依 Ed 令刪除（12-22）：cron 7b3e74f41951（新軌）＋1232eaef67c3（舊軌 watchdog）皆已 remove，程式碼與 state 保留。**教訓：12-16 房地產 8 支 cron 批次暫停＝我照 Ed 指令做的（session 550a8851），我遺忘後誤歸因 Ed——pause/resume 必即時落帳；追查先查 agent.log＋自身 session，禁推定使用者動手（Ed 只透過 H，唯一例外關機）。**規則：任務當天做過一次即不重做(10-27)。系統層(12-06拆出)→sysops profile：1206B 01:00關機提醒(Ed決定關否；常駐守門12-07取消→停工時機由Ed主動告知)、狀態備份PR制、LINE通道看門狗、strata用量、快照/備份提醒；其排程正典=profiles/sysops/scripts/，default舊腳本凍結；Ed規則工作排程結束尽量0:30前。多Bot：default=房地產dispatcher＋手動；scanner/watchdog/reporter/invest/rewriter/sysops；reviewer(12-12：研究計畫審查bot，repo hermes-project-reviewer PR制、成果~/ProjectReview/reviews；TG群待Ed建→profile_routes＋重啟上線，重啟等群閒置)；衛星禁持TG token；投递=local＋tgwrap.sh；profile_routes對default共用群無效。
 §
 教訓（升版）：Hermes 依賴 pm 自管（tools store ~/.hermes/tools、uv 內建；env venv 無 pip→uv pip install --python <venv>/bin/python3）；升版 `bash setup-hermes.sh --runtime-only` 會清掉非 Hermes 依賴（如 playwright）＋瀏覽器 build 錯位→升版後必驗 import playwright＋chromium launch、補裝＋smoke 重跑。12-10 v1.0.0(2e0157dd)：上游寫死24補丁每升必重打（~/TaskUpdate1210/）、smoke 8 綠、PR#9 併 main=61720349。
 §
-加密策略版庫(12-11): edwei-2021/hermes-crypto-strategy(private、tag=版號；repo工作樹=~/CryptoResearch/strategy/repo，外層strategy/是執行區需cp同步再commit)；v2演化池3活體+挑戰者N*，汰換閘門=配對Brier z≥2＋n≥300＋池齡≥168h→日報提案Ed准；日誌invest/macro/crypto_pool_log.jsonl；cron：資料刷7deba3a5c501週日06:00、外掃59fdf728cafc 07:30、日報9af4ee828c87 08:30；範圍BTC-only（ETH降為ETH/BTC參考）；12-14雙軌定案（細則skill）：原始=三類60分窗、延長=直2頭二類獨立基準；12-17 00:17 Ed令暫停：推播＋日報＋外掃三cron全停、週日資料刷留跑，待resume（N*汰換閘已成熟）
+加密策略版庫(12-11): repo edwei-2021/hermes-crypto-strategy(private、tag=版號)；細則＋cron ID＋雙軌定案全在 skill crypto-market-monitor；範圍BTC-only；12-17 00:17 Ed令暫停（推播＋日報＋外掃停、週日資料刷留跑）待resume（N*汰換閘已成熟）。
 §
 housedb 坑：①回填腳本（~/.hermes/scripts/）裸python3隨PATH飄移→已加HB_PY釘死；②DB在D碟，爬蟲重寫時唯讀查詢會被鎖數十秒→查詢必帶busy_timeout。
 §
 教訓(12-13/12-17):開工前以最新用戶訊息＋任務目錄/腳檔mtime重新錨定（壓縮摘要[進行中]會劫持舊任務）；**收尾門檻=CI終態非「已push」**——push後必輪詢到 run success/failure 才算交付段完成、才能回報（報告附run id；12-17 3.13 runner兩度假卡40min，不主動查就漏）。
 §
-分層重建：L0-L3覆核CLOSED；L4(core) main=2b84314（#8 U3 raw登記 12-20；#7 U2診斷 5e4e297）、L0(egressd) main=04ffbb0（#7 U1診斷 12-20，L4 ci L0_DIAG_PIN 釘此）、datacore main=7f4795e；工作樹~/Rebuild202612/（專家包review-20261220/，Q1信義出售Q4土地=degraded/probe，Q5 stage1待跑）；SPEC§13/14/15=送審正典。教訓：收編逐字＋pin=push頭＋CI查collected行＋失敗≠零筆空≠合法ID（查值）；CI分層job各有依賴界（L4 unit不裝L1、L0 unit不裝websockets）→新測按job安置，本地全綠≠CI綠。
+分層重建：五層本體完成（12-21）：L0＝egressd、L1 datacore main=7f4795e、L2+L3 opscore CLOSED、L4＝core；工作樹~/Rebuild202612/；SPEC§13/14/15=送審正典；L0_DIAG_PIN釘04ffbb0有效。教訓：收編逐字＋pin=push頭＋CI查collected行＋失敗≠零筆空≠合法ID；CI分層job有依賴界→新測按job安置，本地全綠≠CI綠；browser job有E1–E10發布閘，新browser測要改閘或放unit層假件；**git add -A禁絕**→逐檔add。G2′灰度常態：bsinyi unit:page＋L4雙閘∕policy f3ab57e5；對帳cron 4eab690c55e8 15:00→TG Home；回滾＝切回unit:request；子資源攔除已上線；生效重啟慣例＝drain閘＋cron
 §
-記憶新鮮度看門狗 ~/.hermes/scripts/mem_fresh_watch.py（掛 boot_status.sh 尾，Ed 12-20 定：一週沒動過的任務類記憶條目開機時問留/刪；規則教訓類永不問；無事項靜默）。
+記憶新鮮度看門狗 mem_fresh_watch.py（boot_status.sh尾）：任務條目一週無動開機問留/刪，留→ack30天；D碟housedb頂層為證據（drvfs禁walk）；規則教訓永不問；無事項靜默。
+§
+Ed令（12-21）：重建L0–L6＋P0–P9**自動往下執行**（含換軌）、每步保rollback點（tag∕PR合併＝回滾點）；改動大∕同問題修3次不收斂→提請外部專家查核。Ed准（12-22）：房地產任務只走新軌（L0–L6∕P0–P9）即可全部恢復；舊軌一律不 resume（pause＝回滾點）；細則RESUME-20261222.md。：單日495筆→16:16 IP被標；單IP安全線250/日（egressd 20954b0：b591 daily250、rate3/分、403獨立窗熔斷6h→12h→24h→48h到頂人工，已部署）→core fuse售150租80（core main fbda665已合併、CI綠、本機同步）。退避測egressd#21已併。12-26 UA真凶：591擋裸python-requests UA、瀏覽器UA即200，探測必與被測路徑三同；Float IP已生效。分軌（Ed 12-26）：本機＝台北市主（0eff492faeb3）、手機＝台南輔助（0aa4e8833b62）零重疊；watchdog fb064f1ee412自paused，再現403/429人工resume退回手機主；細則RESUME-20261222/1225.md。
+§
+Ed把我的LINE加入公共社群：只聊天不接長任務、長活走DM、只回有@我的訊息。Ed令(12-24)：新群加我須先報Ed同意才交流，獲准群交流記錄文字檔→~/LineGroups/。
+§
+LINE群C641b4169fd277bf4f1267290998b6a42＝新創交流群：Ed 12-25移出（現零在籍群）；再入組須僅at∕零工具∕通知禁投群。

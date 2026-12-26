@@ -59,6 +59,8 @@ not supply pytest after the runner clears `PYTHONPATH`.
 
 ### Path / Filesystem
 
+**Never `os.walk()` a `/mnt/<drive>` (drvfs) directory tree for mtime audits** — per-file stat over the 9P bridge is so slow that auditing a directory with many files in its subdirectories hangs for minutes. Audit only the directory's top-level entries (depth 0 / `os.scandir` one level); freshness signals (DB files, shm, lock files) live at top level anyway.
+
 **Line endings.** Git may warn `LF will be replaced by CRLF`. Cosmetic — the
 repo's `.gitattributes` normalizes. Don't let editors auto-convert committed
 POSIX-newline files to CRLF.

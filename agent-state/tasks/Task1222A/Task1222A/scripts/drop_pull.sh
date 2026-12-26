@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# drop_pull.sh — 本機下行：pull 591relay-drop → 新交件檔進 inbox 入庫 → 對帳回報
+# 輸出慣例（cron 依此判斷）：NOOP＝無新東西；其余行＝要回報的內容；ALERT 開頭＝異常
+set -uo pipefail
+G="$HOME/Task1222A/scripts/git_drop.sh"
+D="$HOME/Task1222A/drop-repo"
+INBOX="$HOME/Task1222A/inbox"
+RECEIVER="$HOME/Task1222A/scripts/receive_phone_drop.py"
+PY="/home/kevin/Rebuild202612/hermes-egressd/.venv/bin/python"
+NAME_RE='^591sale-[a-z0-9-]+-[0-9]{8}T[0-9]{6}Z\.jsonl\.gz$'
+
+"$G" pull >/dev/null 2>&1 || { echo "ALERT drop pull 失敗（token/網路？）"; exit 0; }
+cd "$D" || exit 0
+out=()
+shopt -s nullglob
+for f in drop/591sale-*.jsonl.gz; do
+  b="$(basename "$f")"
+  [[ "$b" =~ $NAME_RE ]] || continue
+  mv "$f" "$INBOX/$b"
+  out+=("收件 $b")
+done
+if [ ${#out[@]} -gt 0 ]; then
+  "$G" push "archive drop $(date -u +%Y%m%dT%H%M%SZ)" || echo "WARN drop 歸檔 push 失敗（檔已入 inbox，不影響入庫）"
+  printf '%s\n' "${out[@]}"
+  "$PY" "$RECEIVER" 2>&1 | sed 's/^/入庫: /'
+else
+  # 對帳：今天有没有檔案/超額（NOOP 不輸出＝cron 靜音）
+  if [ -f status/status.json ]; then
+    "$PY" - "$D/status/status.json" <<'PY' | grep -v '^NOOP$' || true
+import json, sys, datetime
+s = json.load(open(sys.argv[1]))
+today = datetime.date.today().strftime("%Y%m%d")
+p = s.get("pages_today", 0)
+if p > 250:
+    print(f"ALERT 手機今日 {p} 頁超 250 紅線——建議暫停手機任務")
+elif s.get("date") != today:
+    print("NOOP")  # 狀態非今日＝今天沒跑（可能有原因，由晨報掌握）
+elif s.get("breaker_level", 0) > 0:
+    print(f"ALERT 手機熔斷 L{s['breaker_level']}（level 到頂需人工重置）")
+else:
+    print("NOOP")
+PY
+  fi
+fi

@@ -271,6 +271,9 @@ platforms:
       chat_id: U509b2abc1ac5a15e89771018ef8d5568
       name: U509b2abc1ac5a15e89771018ef8d5568
       user_id: U509b2abc1ac5a15e89771018ef8d5568
+    channel_overrides:
+      C641b4169fd277bf4f1267290998b6a42:
+        allow_silence: true
   telegram:
     enabled: true
     home_channel:

@@ -12,6 +12,6 @@ Yahoo 台股即時盤延遲 15-20 分（授權延遲）。真即時用證交所 
 §
 1206A 加密貨幣（12/06起長跑，說停才停）：scripts/crypto_report.py＋cron 66ccdc42e9b1(*/5,no_agent,origin)。閘門：距基準|Δ|≥0.5%→推播且基準重設；否則靜音，連20分心跳(不重設基準，狀態 macro/crypto_push_state.json)。截止 macro/crypto_until.txt＝2030。動能讀 crypto_hist.json 時間戳視窗；MA源 Binance klines；全同向才給方向。
 §
-美股盤中追蹤（12/17改版＝定時回報）:scripts/us_track.py＋cron us-track-evening(4ec032d5ef4b,*/30 21-23週一~五)／us-track-latenight(1ce4061a4a25,*/30 0-5週二~六)均no_agent,已resume。盤中每30分固定推整份清單（標「定時」，收盤那則標「收盤」），無事件閘門無新聞（用戶要求，舊閘門版停用勿重建）；盤外空輸出靜音，腳本自判ET 09:30-16:00含DST。清單macro/us_track_config.json 10檔。ticks us_track_ticks_<sym>_<date>.csv照存。
+美股盤中追蹤（12/23改版＝每10分＋未來2小時走向）:scripts/us_track.py＋cron us-track-evening(4ec032d5ef4b,*/10 21-23週一~五)／us-track-latenight(1ce4061a4a25,*/10 0-5週二~六)均no_agent。盤中每10分推整份清單，每檔「未來2小時」＝VWAP/30分/RSI14(5m)/破開盤區/當日強弱透明投票（≥2偏多、≤-2偏空、否則盤整）＋爆漲反轉-2票（前一日≥5%，12/25生效）；缺口僅展示0票——回測證明缺口反彈/暴跌反抽票有害勿重建為計票。清單macro/us_track_config.json 21檔（12/23用戶指定焦點清單，舊10檔備份.bak_1223）。無事件閘門無新聞（用戶要求）；盤外空輸出靜音，收盤偵測＝K棒過時(支援13:00 ET提前收盤)自判含DST。ticks csv照存。
 §
 警報設計教訓(12/09用戶糾正):上櫃放空僅下午盤可下單→盤中高點回落類上午信號對放空當沖不可執行(跌段發生在可下單時段前段時,下午只剩30分,回補機會已失)。放空類警報須以『下單時段內仍能獲利回補』為前提。力旺3529每小時放空檢核已刪除勿重建。

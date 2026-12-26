@@ -1,0 +1,79 @@
+--- a/egressd_sidecar/cdp.py
++++ b/egressd_sidecar/cdp.py
+@@ -37,7 +37,10 @@
+ from .proxy import ProxyCredential, SessionRegistry
+ from .trace import TraceSink, redact_url
+ 
+-import websockets
++try:  # CI 分層依賴界：L0 unit job 不裝 browser extra；只有真連 CDP 才需要
++    import websockets
++except ModuleNotFoundError:  # pragma: no cover
++    websockets = None
+ 
+ 
+ # These CDP events are transient. The caller owns interpretation and storage.
+@@ -67,6 +70,9 @@
+ 
+     @classmethod
+     async def connect(cls, url: str) -> "CDPConnection":
++        if websockets is None:  # browser extra 未裝（L0 unit 環境）
++            raise CDPError("websockets_missing",
++                           "install browser extra to connect CDP")
+         ws = await websockets.connect(url, max_size=32 * 1024 * 1024,
+                                       ping_interval=None,
+                                       open_timeout=15,
+@@ -110,7 +116,7 @@
+                         r = h(msg.get("params", {}), msg.get("sessionId"))
+                         if asyncio.iscoroutine(r):
+                             asyncio.ensure_future(r)
+-        except (websockets.ConnectionClosed, Exception):
++        except Exception:  # 含 websockets.ConnectionClosed（原 tuple 本就含 Exception）
+             self.closed.set()
+             for fut in self._pending.values():
+                 if not fut.done():
+@@ -164,7 +170,12 @@
+ 
+     def __init__(self, conn: CDPConnection, browser_proc, gate, registry,
+                  *, log=None, acquire_timeout_s: float = 0.0,
+-                 on_event: Callable[[dict], None] | None = None):
++                 on_event: Callable[[dict], None] | None = None,
++                 page_unit: bool = False):
++        # page_unit：只有上層明確要頁次制時才掛 Page.enable＋getFrameTree。
++        # 預設 False ＝ attach 流量與 baseline 逐呼叫相同（B6 邊界政策守則：
++        # 無必要不對真站加 CDP 呼叫）。
++        self.page_unit = page_unit
+         self.conn = conn
+         self.proc = browser_proc
+         self.gate = gate
+@@ -441,7 +452,7 @@
+                 "handleAuthRequests": True}, session_id=sid)
+             await self.conn.send("Network.enable", {}, session_id=sid)
+             frame_id = None
+-            if self._targets[sid].target_type == "page":
++            if self.page_unit and self._targets[sid].target_type == "page":
+                 try:
+                     await self.conn.send("Page.enable", {}, session_id=sid)
+                     tree = await self.conn.send("Page.getFrameTree", {},
+@@ -455,7 +466,10 @@
+                                main_frame_id=frame_id)
+             if self._on_event is not None:
+                 domains = ["Runtime.enable", "Log.enable"]
+-                if self._targets[sid].target_type == "iframe":
++                if self._targets[sid].target_type in {"page", "iframe"}:
++                    # baseline（v0.4.2 U1）：page 也要 Page.enable 才有
++                    # console 事件的 frameId。page_unit 下重複 enable 為
++                    # CDP 冪等操作，不得在此縮窄。
+                     domains.append("Page.enable")
+                 for domain in domains:
+                     try:
+--- a/tests/test_pageunit_integration.py
++++ b/tests/test_pageunit_integration.py
+@@ -255,7 +255,7 @@
+         self.gov = DirectGovernor(self.core)
+         self.ledger = PairingLedger(self.gov)
+         self.browser = ManagedBrowser(self.conn, None, BrowserGate(self.ledger),
+-                                      None)
++                                      None, page_unit=True)
+         self.browser.bctx_to_context["browser_ctx"] = "ctx"
+         self.browser._targets["sid"] = _Target("sid", "browser_ctx", "tab", "page")
+         self.browser._pages.attach("sid", "tab", "page", "ctx",

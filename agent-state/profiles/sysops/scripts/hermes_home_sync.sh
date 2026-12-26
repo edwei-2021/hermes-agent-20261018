@@ -47,7 +47,7 @@ done
 
 # 任務目錄（設定/腳本/報告層；資料池與 raw 檔另有 D 碟鏡像）
 mkdir -p agent-state/tasks
-for t in ~/Task* ~/共同任務A ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing; do
+for t in ~/Task* ~/共同任務A ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing ~/Rebuild202612 ~/HouseDB; do
   [ -d "$t" ] && $RT "$t" "agent-state/tasks/$(basename "$t")" || true
 done
 

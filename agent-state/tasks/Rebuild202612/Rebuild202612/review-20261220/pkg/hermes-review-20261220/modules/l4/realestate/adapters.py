@@ -1,0 +1,367 @@
+"""五源正式 parser／分頁（SPEC §0-B2：經 EgressdPort，唯一出口 egressd）。
+
+正典出處：出售 591＝Task3 house_scan_1103（bff v1，type=2 中古屋、
+off += max(len(lst),1) 依原始窗口推進）；出租 591＝tsmc5/rent_scan_v3
+（bff v3 items）；信義出租＝sinyi/sinyi_scan rent_sitemap＋rent_detail；
+信義出售＝同檔 SCRAPE_JS＋parse（JS 殼需瀏覽器，PV venv）；
+法拍＝toestate.tw 轉正源（舊管線正典；司法院 aomp JSON 線 12-19 實測 DNS 已死）；
+實價＝plvr DownloadSeason zip（Ed 11-04 池正典），pk 用官方「編號」。
+
+誠實邊界：任何 cap（限頁／限件）耗盡而源還有更多 → 拋 Capped（帶 .source），
+由 scan 標 partial／full_round=False——嚴禁把「抽樣」寫成「完整列舉」。
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import time
+import unicodedata
+import zipfile
+from urllib.parse import unquote, quote
+from xml.etree import ElementTree
+
+UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/129.0 Safari/537.36")
+H591 = {"User-Agent": UA, "Accept": "application/json"}
+PROP_FORM = {"公寓": "apartment", "華廈": "mansion", "电梯大楼": "building",
+             "電梯大樓": "building", "透天": "townhouse", "土地": "land",
+             "車位": "parking", "倉庫": "storage", "店鋪": "shop"}
+PAUSE = 0.35          # 591 舊鏈正典節奏（桶級 10/分另有閘，這裡是雙保險）
+
+
+class Capped(Exception):
+    """cap 命中且源還有更多 → 本輪非完整列舉（帶 .source 供 scan 隔離判別）。"""
+
+    def __init__(self, source: str, why: str):
+        self.source = source
+        self.code = "capped"
+        super().__init__(f"{why}（本輪為抽樣，非完整列舉）")
+
+
+class SourceDegraded(Exception):
+    """頁面上得去但內容不可解析（0 卡／殼不水合）＝失敗不是缺席（帶 .source）。"""
+
+    def __init__(self, source: str, why: str):
+        self.source = source
+        self.code = "degraded"
+        super().__init__(f"{source}: {why}")
+
+
+def _bff_page(response, field: str) -> tuple[list, int]:
+    """A successful HTTP status alone cannot prove a complete 591 snapshot."""
+    try:
+        payload = response.json()
+    except (TypeError, ValueError) as exc:
+        raise SourceDegraded("591", f"invalid {field} JSON: {exc}") from exc
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict) or field not in data or "total" not in data:
+        raise SourceDegraded("591", f"missing {field}/total in BFF response")
+    rows = data[field]
+    raw_total = data["total"]
+    if type(raw_total) is int:
+        total = raw_total
+    elif isinstance(raw_total, str) and raw_total.isdecimal():
+        total = int(raw_total)
+    else:
+        raise SourceDegraded("591", "invalid BFF total")
+    if (not isinstance(rows, list) or total < 0 or
+            (total == 0 and rows) or
+            not all(isinstance(row, dict) for row in rows)):
+        raise SourceDegraded("591", f"invalid {field}/total shape")
+    return rows, total
+
+
+def _num(s):
+    if s is None:
+        return None
+    if isinstance(s, (int, float)):
+        return float(s)
+    m = re.search(r"[\d.]+", str(s).replace(",", ""))
+    return float(m.group(0)) if m else None
+
+
+# ---------------------------------------------------------------- 出售 591
+def rows_sale_591(port, *, regionid: int, price="0_1500", max_pages=3, city=""):
+    """bff v1 正常售（中古屋 type=2）。完整耗盡才正常結束；cap → Capped。"""
+    off, seen = 0, set()
+    for page in range(max_pages):
+        r = port.get("https://bff-house.591.com.tw/v1/web/sale/list",
+                     params={"type": 2, "category": 1, "regionid": regionid,
+                             "price": price, "firstRow": off, "shType": "list",
+                             "sort": 1},
+                     headers={**H591, "Referer": "https://sale.591.com.tw/"})
+        lst, total = _bff_page(r, "house_list")
+        if not lst:
+            if total == 0:
+                return                         # Explicit, validated empty set.
+            raise SourceDegraded("591", f"empty sale page before total={total}")
+        for t in lst:
+            if t.get("type") != "2":
+                continue                       # 只留中古屋（正典規則）
+            hid = t.get("houseid")
+            if hid is None or hid == "":
+                raise SourceDegraded("591", "sale row missing houseid")
+            if hid in seen:
+                continue
+            seen.add(hid)
+            yield {"pk": str(hid), "tx_kind": "sale",
+                   "prop_form": PROP_FORM.get(t.get("build_purpose", ""), "house"),
+                   "title": t.get("title"), "price": _num(t.get("price")),
+                   "unit_price": _num(t.get("unitprice")),
+                   "town": f"{t.get('region_name', '')}{t.get('section_name', '')}",
+                   "street": t.get("street_name"), "address": t.get("address"),
+                   "ping": _num(t.get("area")), "floor": t.get("floor"),
+                   "houseage": _num(t.get("houseage")),
+                   "community_name": t.get("community_name"),
+                   "posttime": t.get("posttime"),
+                   "url": f"https://sale.591.com.tw/home/house/detail/2/{hid}.html",
+                   "city": city}
+        off += max(len(lst), 1)                # 依原始回傳窗口推進（含置頂廣告）
+        if off >= total:
+            return
+        time.sleep(PAUSE)
+    raise Capped("591", f"出售頁數上限 {max_pages}")
+
+
+# ---------------------------------------------------------------- 出租 591
+def rows_rent_591(port, *, regionid: int, max_pages=3):
+    """bff v3 出租（items）。正典 rent_scan_v3 參數組。"""
+    seen = set()
+    for page in range(1, max_pages + 1):
+        r = port.get("https://bff-house.591.com.tw/v3/web/rent/list",
+                     params={"timestamp": int(time.time() * 1000),
+                             "regionid": regionid, "group": 0,
+                             "firstRow": 30 * (page - 1), "page": page,
+                             "shType": "list", "sort": 1},
+                     headers={**H591, "Referer": "https://rent.591.com.tw/"})
+        items, total = _bff_page(r, "items")
+        if not items:
+            if total == 0:
+                return
+            raise SourceDegraded("591", f"empty rent page before total={total}")
+        for t in items:
+            hid = t.get("id")
+            if hid is None or hid == "":
+                raise SourceDegraded("591", "rent row missing id")
+            if hid in seen:
+                continue
+            seen.add(hid)
+            price = _num(t.get("price"))
+            if t.get("price_unit") == "萬/月" and price is not None:
+                price *= 10000
+            yield {"pk": str(hid), "tx_kind": "rent",
+                   "title": t.get("title"), "price": price,
+                   "price_unit": t.get("price_unit"), "address": t.get("address"),
+                   "town": t.get("region_name", ""), "floor": t.get("floor"),
+                   "houseage": _num(t.get("houseage")),
+                   "community_name": t.get("community_name"),
+                   "url": f"https://rent.591.com.tw/detail/{t.get('type', 1)}-{hid}"}
+        if 30 * page >= total:
+            return
+        time.sleep(PAUSE)
+    raise Capped("591", f"出租頁數上限 {max_pages}")
+
+
+# ---------------------------------------------------------------- 法拍 toestate
+def rows_court_toestate(port, *, city="台北市", max_pages=1):
+    """toestate 清單（房屋 pill 預設）。pk＝官方 key（法院|年|字|號|標別|拍賣日）。"""
+    for page in range(1, max_pages + 1):
+        url = f"https://toestate.tw/foreclosures?city={quote(city)}" + \
+              (f"&page={page}" if page > 1 else "")
+        r = port.get(url, headers={"User-Agent": UA})
+        table = re.search(r"<tbody\b[^>]*>(.*?)</tbody\s*>", r.text, re.S | re.I)
+        if table is None:
+            raise SourceDegraded("court", f"page {page} missing foreclosure table")
+        got = 0
+        for block in re.findall(r"<tr\b[^>]*>(.*?)</tr\s*>", table.group(1), re.S | re.I):
+            m = re.search(r"/foreclosures/lot\?key=([^\"']+)", block)
+            if not m:
+                continue
+            key = unquote(m.group(1))
+            txt = re.sub(r"<[^>]+>", "|", block)
+            txt = unicodedata.normalize("NFKC", re.sub(r"\|+", "|", txt))
+            addr = re.search(r"\|([^|]*(?:市|縣)[^|]*(?:路|街|道|區)[^|]*?)\|", txt)
+            date = re.search(r"(\d{4}-\d{2}-\d{2})", txt)
+            court = re.search(r"\|\s*([ㄱ-龥]{2,8}地院)\s*\|", txt)
+            rnd = re.search(r"(第\d拍|拍定|流標|應買)", txt)
+            price = re.search(r"\|\s*(\d[\d,]*)\s*\|\s*萬", txt) \
+                or re.search(r"(\d[\d,]{2,})\s*\|\s*萬", txt)
+            ping = re.search(r"\|\s*([\d.]+)\s*\|[^|]*\|\s*([\d.]+)\s*\|", txt)
+            parts = key.split("|")
+            yield {"pk": key, "aid": key, "tx_kind": "auction",
+                   "prop_form": "house",
+                   "court": court.group(1) if court else "",
+                   "case_no": "-".join(parts[1:4]) + (f"-標別{parts[4]}" if parts[4] else ""),
+                   "sale_date": date.group(1) if date else "",
+                   "address": (addr.group(1).strip() if addr else ""),
+                   "round": rnd.group(1) if rnd else "",
+                   "min_price_wan": _num(price.group(1)) if price else None,
+                   "ping": _num(ping.group(1)) if ping else None,
+                   "city": city,
+                   "url": f"https://toestate.tw/foreclosures/lot?key={m.group(1)}"}
+            got += 1
+        if not got:
+            if re.search(r"查無資料|尚無資料|無資料|沒有資料|no\s+results", table.group(1), re.I):
+                return
+            raise SourceDegraded("court", f"page {page} has no parseable lot link")
+        time.sleep(PAUSE)
+    raise Capped("court", f"法拍頁數上限 {max_pages}")
+
+
+# ---------------------------------------------------------------- 實價 plvr
+def rows_lvr_zip(port, *, season="115S3", city_prefix="a", file="a_lvr_land_a.csv",
+                 limit=None):
+    """國土署實價登錄 season zip（Ed 11-04 正典源）。pk＝官方「編號」。"""
+    url = ("https://plvr.land.moi.gov.tw/DownloadSeason"
+           f"?season={season}&type=zip&fileName=lvr_landcsv.zip")
+    r = port.get(url, headers={"User-Agent": UA}, timeout_s=180.0)
+    try:
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            raw = z.read(file).decode("utf-8-sig")
+    except (zipfile.BadZipFile, KeyError, UnicodeError) as exc:
+        raise SourceDegraded("lvr", f"invalid season archive: {exc}") from exc
+    reader = csv.DictReader(io.StringIO(raw))
+    required = {"編號", "鄉鎮市區", "交易標的"}
+    if not reader.fieldnames or not required.issubset(reader.fieldnames):
+        raise SourceDegraded("lvr", f"missing season CSV columns: {sorted(required)}")
+    n = 0
+    for row in reader:
+        no = (row.get("編號") or "").strip()
+        if no == "serial number":
+            # plvr CSV 雙表頭（中文＋英文列）——英文表頭列不是資料。
+            continue
+        if not no:
+            if any(str(value or "").strip() for value in row.values()):
+                raise SourceDegraded("lvr", "nonempty CSV row missing 編號")
+            continue
+        yield {"pk": f"{season}:{city_prefix}:{no}", "tx_kind": "sale",
+               "dataset": "actual_price",
+               "district": row.get("鄉鎮市區"), "object": row.get("交易標的"),
+               "address": row.get("土地位置建物門牌"),
+               "area_sqm": _num(row.get("建物移轉總面積平方公尺")),
+               "land_sqm": _num(row.get("土地移轉總面積平方公尺")),
+               "total_price": _num(row.get("總價元")),
+               "unit_price_sqm": _num(row.get("單價元平方公尺")),
+               "build_form": row.get("建物型態"), "finish_date": row.get("建築完成年月"),
+               "season": season}
+        n += 1
+        if limit and n >= limit:
+            raise Capped("lvr", f"限 {limit} 筆（season {season} 全量更多）")
+
+
+# ---------------------------------------------------------------- 信義出租（免瀏覽器）
+RENT_DETAIL = None  # 延後綁定，見函式內正典 regex
+
+
+def rows_sinyi_rent(port, *, limit=8):
+    """rent.xml sitemap（全站正源）→ 詳情 SSR。cap=limit 詳情（本輪抽樣）。"""
+    r = port.get("https://www.sinyi.com.tw/rent.xml", headers={"User-Agent": UA})
+    try:
+        root = ElementTree.fromstring(r.text)
+    except ElementTree.ParseError as exc:
+        raise SourceDegraded("sinyi", f"rent sitemap is not XML: {exc}") from exc
+    if root.tag.rsplit("}", 1)[-1] != "urlset":
+        raise SourceDegraded("sinyi", "rent sitemap is not a urlset")
+    locs = [(el.text or "") for el in root.iter()
+            if el.tag.rsplit("}", 1)[-1] == "loc"]
+    codes = list(dict.fromkeys(
+        code for loc in locs
+        for code in re.findall(r"rent/houseno/([A-Z0-9]+)", loc)))
+    if not codes:
+        raise SourceDegraded("sinyi", "rent sitemap has no detail links")
+    n = 0
+    for index, code in enumerate(codes):
+        try:
+            d = port.get(f"https://www.sinyi.com.tw/rent/houseno/{code}",
+                         headers={"User-Agent": UA}, timeout_s=25.0).text
+        except Exception as exc:                  # noqa: BLE001 —— 缺一筆就不完整
+            raise SourceDegraded("sinyi", f"rent detail {code} failed: {exc}") from exc
+        m = re.search(r"<title>([^<]*)</title>", d)
+        title = (m.group(1) if m else "").strip()
+        mc = re.match(r"(台北市|新北市|桃園市|台中市|台南市|高雄市)"
+                      r"([一-龥]{1,4}[區市鄉鎮])", title)
+        if not mc:
+            raise SourceDegraded("sinyi", f"rent detail {code} lacks expected title")
+        mp = re.search(r"租金([\d,，]+)", title) or re.search(r"([\d,]{2,})\s*元/月", d)
+        mp2 = re.search(r"坪數[：:]\s*([\d.]+)\s*坪", d)
+        yield {"pk": code, "tx_kind": "rent", "source": "sinyi",
+               "city": mc.group(1), "town": mc.group(2), "title": title[:70],
+               "price": _num((mp or mp).group(1)) if mp else None,
+               "ping": _num(mp2.group(1)) if mp2 else None,
+               "url": f"https://www.sinyi.com.tw/rent/houseno/{code}"}
+        n += 1
+        if n >= limit:
+            if index < len(codes) - 1:
+                raise Capped("sinyi", f"租屋詳情限 {limit} 筆（sitemap 全量更多）")
+            return
+        time.sleep(PAUSE)
+
+
+# ---------------------------------------------------------------- 信義出售（瀏覽器）
+CARD_TYPE = r"(透天|華廈|公寓|別墅|别墅|店鋪|店面|產品增建|大樓|土地|車位|廠房|辦公室)"
+SCRAPE_JS = """(() => {
+  const sel='a[href*="/buy/house/"]';
+  const cards=[...document.querySelectorAll(sel)].filter(a=>a.closest('[class*="list-item"]'));
+  const seen=new Set(); const out=[];
+  for(const a of cards){const m=a.getAttribute('href').match(/house\\/([A-Z0-9]+)/);
+    if(!m)continue; const code=m[1]; if(seen.has(code))continue; seen.add(code);
+    out.push([code, a.textContent.replace(/\\s+/g,'|').slice(0,420)]);}
+  return JSON.stringify(out);
+})()"""
+
+
+def _sinyi_card_row(code, txt):
+    """卡片文字 → 列（正典 sinyi_scan.parse 子集：地址∕型態∕建坪∕價）。
+
+    卡片以「|」分段（台北市|中山區|民權東路二段|…號|公寓2|…），故逐段判定，
+    不用一口氣的全地址 regex（段間隔管線符）。
+    """
+    a = unicodedata.normalize("NFKC", txt)
+    toks = [t.strip() for t in a.split("|") if t.strip()]
+    city = next((t for t in toks if re.fullmatch(r"[\u4e00-\u9fa5]{2}(?:市|縣)", t)), None)
+    if city is None:
+        city = next((c for c in ("台北市", "新北市", "桃園市", "台中市",
+                                 "台南市", "高雄市") if c in a), None)
+    town = next((t for t in toks if re.fullmatch(r"[\u4e00-\u9fa5]{1,4}(?:區|鄉|鎮)", t)), None)
+    street = next((t for t in toks if re.search(r"(?:路|街|道|段).{0,12}號", t)), None)
+    typ = re.search(CARD_TYPE + r"\d", a) or re.search(CARD_TYPE, a)
+    typ = typ.group(1) if typ else ""
+    age = (re.search(r"([0-9]{1,2}\.[0-9])年", a) or [None, None])[1]
+    area = (re.search(r"建坪\|?([0-9.]+)", a) or [None, None])[1]
+    prices = [int(x.replace(",", "")) for x in re.findall(r"([0-9,]{2,9})萬", a)]
+    return {"pk": code, "tx_kind": "sale", "source": "sinyi",
+            "prop_form": PROP_FORM.get(typ, "house"),
+            "city": city, "town": town or "", "street": street or "",
+            "ping": _num(area), "houseage": _num(age),
+            "price": (min(prices) * 10000) if prices else None,
+            "url": f"https://www.sinyi.com.tw/buy/house/{code}"}
+
+
+def rows_sinyi_sale(port, *, city_slug="taipei", zip3="103", max_pages=1):
+    """buy/list JS 殼 → L0 受管瀏覽器渲染（政策紀律 1：禁止裸 launch 直連）。
+
+    port 不用——渲染出口走 sidecar 代理（同桶∕同熔斷∕同每日額度），
+    非 EgressdPort。受管瀏覽器不可用 → RuntimeError → 源隔離，
+    絕不降級回裸 playwright。
+    """
+    import json as _json
+    from .managed_browser import render
+    base = f"https://www.sinyi.com.tw/buy/list/{city_slug}/{zip3}-zip"
+    n_new = 0
+    for n in range(1, max_pages + 1):
+        out = render(base + ("" if n == 1 else f"/{n}"),
+                     js=SCRAPE_JS,
+                     wait_js="document.querySelectorAll('a[href*=\"/" "buy/house/\"]').length > 0",
+                     settle_s=1.5, user_agent=UA)
+        rows = _json.loads(out) if isinstance(out, str) else (out or [])
+        if not rows and n == 1:
+            # 第一頁 0 卡＝失敗不是缺席（選擇器失效／headless 被站擋，12-20 實測：
+            # 信義 list 已轉 Next.js SPA，骨架不水合→0 卡），必須如實報錯。
+            raise SourceDegraded("sinyi", "第一頁渲染 0 卡：選擇器失效或受管瀏覽器被站側抵製")
+        for code, txt in rows:
+            yield _sinyi_card_row(code, txt)
+            n_new += 1
+        if not rows:
+            break
+    raise Capped("sinyi", f"出售清單頁上限 {max_pages}（zip {zip3}）")

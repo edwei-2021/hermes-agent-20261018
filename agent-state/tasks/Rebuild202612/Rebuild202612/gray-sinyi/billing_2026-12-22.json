@@ -1,0 +1,297 @@
+{
+ "ts": "2026-12-22 15:03:11",
+ "elapsed_s": 133.6,
+ "pages_requested": {
+  "list": 1,
+  "detail": 8
+ },
+ "pages_done": [
+  {
+   "kind": "list",
+   "rows": 18
+  },
+  {
+   "kind": "detail",
+   "code": "1680ZZ",
+   "title": "推薦＊圓山捷運幸福成家 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "6335YH",
+   "title": "近捷運文化新都 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "9776VZ",
+   "title": "長安雋亮麗美２房 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "4561RU",
+   "title": "民權西路捷運車位高樓美居 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "0078XZ",
+   "title": "捷運電梯富貴一起發 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "8592WN",
+   "title": "五福臨門捷運三房敦品苑 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "8487DQ",
+   "title": "寧夏夜市收租置產金店 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "2440WN",
+   "title": "電梯收租套房 - 信義房屋"
+  }
+ ],
+ "errors": [],
+ "audit_bsinyi_events": {
+  "page_open": 9,
+  "acquire_ok": 583,
+  "page_heartbeat": 37,
+  "complete": 583,
+  "page_close": 9
+ },
+ "audit_samples": [
+  {
+   "ts": 1797922875.929,
+   "event": "page_open",
+   "bucket": "bsinyi",
+   "page_id": "36e0561ac04c451a826b5c8a3b88f686",
+   "context_id": "l4-render",
+   "top_target_id": "4DEE9A1CB5D2E47FE1DD32AF07AD4C8B"
+  },
+  {
+   "ts": 1797922875.929,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('77D278F83EE44C895FC9470198ADB4A9', 'interception-job-1.0')",
+   "permit_id": "ae4ca516e6874b3b9fb9377eb988297b",
+   "probe": false,
+   "waited_s": 0.002
+  },
+  {
+   "ts": 1797922876.768,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "36e0561ac04c451a826b5c8a3b88f686",
+   "ok": true
+  },
+  {
+   "ts": 1797922877.779,
+   "event": "page_heartbeat",
+   "bucket": "bsinyi",
+   "page_id": "36e0561ac04c451a826b5c8a3b88f686",
+   "ok": true
+  },
+  {
+   "ts": 1797922877.894,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "ae4ca516e6874b3b9fb9377eb988297b",
+   "http_status": 200,
+   "trace_id": "('77D278F83EE44C895FC9470198ADB4A9', 'interception-job-1.0')"
+  },
+  {
+   "ts": 1797922877.901,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('77D278F83EE44C895FC9470198ADB4A9', 'interception-job-4.0')",
+   "permit_id": "8ffce370ca824ad599ceefb362d9f002",
+   "probe": false,
+   "waited_s": 0.001
+  },
+  {
+   "ts": 1797922877.935,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('77D278F83EE44C895FC9470198ADB4A9', 'interception-job-5.0')",
+   "permit_id": "0955e2a0f37b45c8816c5ebf61ca16d7",
+   "probe": false,
+   "waited_s": 0.001
+  },
+  {
+   "ts": 1797922877.936,
+   "event": "acquire_ok",
+   "bucket": "bsinyi",
+   "op": "get",
+   "trace_id": "('77D278F83EE44C895FC9470198ADB4A9', 'interception-job-2.0')",
+   "permit_id": "7553094258824a4d94febb395f85ad6e",
+   "probe": false,
+   "waited_s": 0.0
+  },
+  {
+   "ts": 1797922979.982,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "5f4570ab866947b4bd887415b5012753",
+   "http_status": 200,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-255.0')"
+  },
+  {
+   "ts": 1797922979.994,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "ead4233eb9a34ab5979dc98185a0768e",
+   "http_status": 399,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-254.0')"
+  },
+  {
+   "ts": 1797922980.027,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "023c53d80fae4e2685606690fe79e009",
+   "http_status": 399,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-256.0')"
+  },
+  {
+   "ts": 1797922980.077,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "38a61957c49746f3919aafb8e0360726",
+   "http_status": 200,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-250.0')"
+  },
+  {
+   "ts": 1797922980.712,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "5fda422aa89a44e0883f2d46591ad7cb",
+   "http_status": 200,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-252.0')"
+  },
+  {
+   "ts": 1797922980.755,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "4fd23a9977514a4a87034b9daa34fe32",
+   "http_status": 200,
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-247.0')"
+  },
+  {
+   "ts": 1797922981.275,
+   "event": "complete",
+   "bucket": "bsinyi",
+   "permit_id": "152b5e26e0da4cd5aa363fba0169eb50",
+   "error": "closed_before_completion",
+   "trace_id": "('EA5514C41D119D1DE009604F5FAEBCE1', 'interception-job-150.0')"
+  },
+  {
+   "ts": 1797922981.276,
+   "event": "page_close",
+   "bucket": "bsinyi",
+   "page_id": "01e4e584e7af47c7b6c6f6161e6da3f6",
+   "ok": true
+  }
+ ],
+ "gov_before": {
+  "policy": {
+   "unit": "page",
+   "rate_per_min": 10.0,
+   "burst": 3,
+   "concurrency": 2,
+   "daily": 3000,
+   "protected": true,
+   "page_hard_cap": 200,
+   "child_inflight_cap": 64,
+   "page_lease_s": 180,
+   "max_page_waiters": 32,
+   "gate_weight": 1,
+   "breaker": {
+    "window_s": 60,
+    "trip_count": 2,
+    "base_s": 21600,
+    "max_s": 172800,
+    "jitter": 0.2
+   }
+  },
+  "breaker": {
+   "open": false,
+   "level": 0,
+   "open_until_in_s": null,
+   "protected": true,
+   "probe_outstanding": false,
+   "give_up": false
+  },
+  "daily": {
+   "used": 189,
+   "limit": 3000,
+   "date": "2026-12-22"
+  },
+  "concurrency": {
+   "in_use": 0,
+   "limit": 2
+  },
+  "pages_open": 0,
+  "tokens": 0.002,
+  "violations": 1,
+  "counters": {
+   "acquired": 2794,
+   "denied": 2502,
+   "throttle": 0,
+   "completed": 2793,
+   "errors": 52
+  },
+  "outstanding": []
+ },
+ "gov_after": {
+  "policy": {
+   "unit": "page",
+   "rate_per_min": 10.0,
+   "burst": 3,
+   "concurrency": 2,
+   "daily": 3000,
+   "protected": true,
+   "page_hard_cap": 200,
+   "child_inflight_cap": 64,
+   "page_lease_s": 180,
+   "max_page_waiters": 32,
+   "gate_weight": 1,
+   "breaker": {
+    "window_s": 60,
+    "trip_count": 2,
+    "base_s": 21600,
+    "max_s": 172800,
+    "jitter": 0.2
+   }
+  },
+  "breaker": {
+   "open": false,
+   "level": 0,
+   "open_until_in_s": null,
+   "protected": true,
+   "probe_outstanding": false,
+   "give_up": false
+  },
+  "daily": {
+   "used": 772,
+   "limit": 3000,
+   "date": "2026-12-22"
+  },
+  "concurrency": {
+   "in_use": 0,
+   "limit": 2
+  },
+  "pages_open": 0,
+  "tokens": 2.0,
+  "violations": 1,
+  "counters": {
+   "acquired": 3377,
+   "denied": 2502,
+   "throttle": 0,
+   "completed": 3376,
+   "errors": 68
+  },
+  "outstanding": []
+ }
+}
