@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""591 手機端擷取器（Termux，純 stdlib）。
+
+目的（Ed 12-22 定案）：591 標記的是家用 IP（單日 495 頁→16:16 被標），
+手機 4G/5G 是另一支出口 IP ⇒ 手機端以**同一套 b591 紅線**自治理，分流出售掛
+列表頁，產出 gz 檔經 Telegram bot 交件回本機入庫。
+
+紅線常數（推導見 HANDOFF-SPEC.md，正典=hermes-egressd/policy/buckets.yaml b591）：
+  DAILY_CAP   250   單 IP 日額天花板（12-22 實證 495→被標、~200/日無事）
+  DAILY_TARGET 220  每日目標（≥200 門檻＋30 重試餘裕）
+  MIN_INTERVAL 20s  每分 3 頁（60/3）；burst 3 由逐頁節奏自然滿足
+熔斷（403/401/429/封鎖特徵）：6h→12h→24h→48h 到頂後停手等人工。
+
+v10（Ed 12-25 令「優先台南」）：蒐集範圍由 repo cmd 驅動——
+  city=<code>        城市碼（預設 tp）；城市↔regionid 對應一律先探測驗證，禁硬編
+  regionid=<n>       H 讀完探測結果後回填 → 寫入 state/citymap.json 生效
+  cityname=<中文名>  回填城市顯示名
+  sections=<id:名,>  回填區 id↔區名表（探測產物）
+  firstd=<id,id>     優先區掃描順序（先掃這些區再全市）
+  sectionprobe=1     回填 rid 後做「區 id 探測」（1..39 單頁）
+  reset=1            清該城 citydone 旗標
+mode=probe：城市探測（regionid 1..12 各 1 頁），產物 out/probe-*.json 隨上行送 H。
+
+交件格式：591sale-<device>-<UTC YYYYMMDDTHHMMSSZ>.jsonl.gz
+  第 1 行＝批次 metadata（kind=batch-meta）
+  其後每行＝一筆掛牌列（欄位與 core adapters.rows_sale_591 逐字一致）
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+# ── 政策常數（勿放寬；改常數要回 SPEC 改推導）───────────────────────────
+DAILY_CAP = 250
+DAILY_TARGET = int(os.environ.get("PHONE591_TARGET", "220"))  # 冒煙測試可覆寫小值
+MIN_INTERVAL = 20.0            # 秒/頁（每分 3）
+JITTER = 5.0                   # 0~5s 隨機抖動，避免機械節拍
+BREAKER_STEPS_H = (6, 12, 24, 48)   # 到頂後不再自動，等人工
+PAGE_WINDOW = 30               # 591 BFF 每頁窗口（正典同 core）
+URL = "https://bff-house.591.com.tw/v1/web/sale/list"
+UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+HEADERS = {"User-Agent": UA, "Accept": "application/json",
+           "Referer": "https://sale.591.com.tw/"}
+
+DEVICE = os.environ.get("PHONE591_DEVICE", "phone-a")
+HOME = Path.home()
+STATE_DIR = Path(os.environ.get("PHONE591_STATE", HOME / ".phone591"))
+OUT_DIR = Path(os.environ.get("PHONE591_OUT", HOME / "591relay"))
+TOKEN_FILE = Path(os.environ.get("PHONE591_TOKEN_FILE", str(HOME / ".phone591" / "bot_token")))
+TG_CHAT = os.environ.get("PHONE591_TG_CHAT", "-1004465846558")
+
+# 城市（v10）：只認實測回填過的對應；未驗證＝不動手（禁凭記憶硬填 regionid）
+CITY_CODE = os.environ.get("PHONE591_CITY", "tp")
+
+PROP_FORM = {"公寓": "apartment", "華廈": "mansion", "电梯大楼": "building",
+             "電梯大樓": "building", "透天": "townhouse", "土地": "land",
+             "車位": "parking", "倉庫": "storage", "店鋪": "shop"}
+
+
+def _num(s):
+    try:
+        return float(s)
+    except (TypeError, ValueError):
+        return None
+
+
+def now_h() -> float:
+    return time.time()
+
+
+def load_state() -> dict:
+    p = STATE_DIR / "state.json"
+    try:
+        st = json.loads(p.read_text())
+    except Exception:
+        st = {}
+    today = datetime.now().strftime("%Y-%m-%d")
+    if st.get("date") != today:
+        st.update({"date": today, "pages": 0})   # 日額隔日重置（熔斷狀態不重置）
+    st.setdefault("pages", 0)
+    st.setdefault("breaker_until", 0)
+    st.setdefault("breaker_level", 0)
+    return st
+
+
+def save_state(st: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    (STATE_DIR / "state.json").write_text(json.dumps(st, ensure_ascii=False))
+
+
+def trip_breaker(st: dict, why: str) -> None:
+    st["breaker_level"] = min(st.get("breaker_level", 0) + 1, len(BREAKER_STEPS_H))
+    h = BREAKER_STEPS_H[st["breaker_level"] - 1]
+    st["breaker_until"] = now_h() + h * 3600
+    save_state(st)
+    log(f"熔斷 L{st['breaker_level']}：{why} → 停 {h}h（至 {datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}）")
+
+
+def log(msg: str) -> None:
+    print(f"[{datetime.now().strftime('%m-%d %H:%M:%S')}] {msg}", flush=True)
+
+
+def http_get(params: dict) -> tuple[int, bytes]:
+    q = urllib.parse.urlencode(params)
+    req = urllib.request.Request(f"{URL}?{q}", headers=HEADERS)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read() if e.fp else b""
+
+
+def trip_rows(data: dict) -> list[dict]:
+    d = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(d, dict) or "house_list" not in d or "total" not in d:
+        raise ValueError("missing house_list/total")
+    return d["house_list"], int(d["total"])
+
+
+def conv_row(t: dict, city_name: str) -> dict | None:
+    """欄位與 core adapters.rows_sale_591 逐字一致（交件契約，勿單邊改）。"""
+    if t.get("type") != "2":
+        return None
+    hid = t.get("houseid")
+    if hid is None or hid == "":
+        return None
+    return {"pk": str(hid), "tx_kind": "sale",
+            "photo": str(t.get("photo_url") or "").split("!")[0],
+            "prop_form": PROP_FORM.get(t.get("build_purpose", ""), "house"),
+            "title": t.get("title"), "price": _num(t.get("price")),
+            "unit_price": _num(t.get("unitprice")),
+            "town": f"{t.get('region_name', '')}{t.get('section_name', '')}",
+            "street": t.get("street_name"), "address": t.get("address"),
+            "ping": _num(t.get("area")), "floor": t.get("floor"),
+            "houseage": _num(t.get("houseage")),
+            "community_name": t.get("community_name"),
+            "posttime": t.get("posttime"),
+            "url": f"https://sale.591.com.tw/home/house/detail/2/{hid}.html",
+            "city": city_name}
+
+
+def today_rows_path() -> Path:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    return OUT_DIR / f"rows-{datetime.now().strftime('%Y%m%d')}.jsonl"
+
+
+# ── 城市對應（v10）─────────────────────────────────────────────────────
+def load_citymap() -> dict:
+    """回傳（並必要時落地）citymap；cmd 回填鍵在此生效。"""
+    p = STATE_DIR / "citymap.json"
+    try:
+        cm = json.loads(p.read_text())
+    except Exception:
+        cm = {}
+    cm.setdefault("tp", {"regionid": 1, "city": "台北市", "sections": {}})
+    rid = os.environ.get("PHONE591_RID", "").strip()
+    if rid.isdigit():
+        ent = cm.setdefault(CITY_CODE, {})
+        ent["regionid"] = int(rid)
+        nm = os.environ.get("PHONE591_CITYNAME", "").strip()
+        if nm:
+            ent["city"] = nm
+        ent.setdefault("city", CITY_CODE)
+        ent.setdefault("sections", {})
+        sm = os.environ.get("PHONE591_SECMAP", "").strip()
+        if sm:
+            for pair in sm.split(","):
+                if ":" in pair:
+                    k, v = pair.split(":", 1)
+                    if k.strip():
+                        ent["sections"][k.strip()] = v.strip()
+        fd = os.environ.get("PHONE591_FIRSTD", "").strip()
+        if fd:
+            ent["first_districts"] = [x.strip() for x in fd.split(",") if x.strip()]
+        if os.environ.get("PHONE591_RESET", "").strip() == "1":
+            st = load_state()
+            st.pop(f"citydone_{CITY_CODE}", None)
+            save_state(st)
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(cm, ensure_ascii=False))
+        log(f"citymap 更新：{CITY_CODE} → {cm[CITY_CODE]}")
+    return cm
+
+
+def _fetch_page(params: dict) -> tuple[list[dict], int]:
+    """單頁抓取（含熔斷/日額記帳）。回傳 (列, total)；熔斷/超限丟 Skipped。"""
+    st = load_state()
+    if now_h() < st["breaker_until"]:
+        raise Skipped(f"熔斷中（至 {datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}）")
+    if st["pages"] >= DAILY_CAP:
+        raise Skipped(f"今日已達日額 {st['pages']}/{DAILY_CAP}")
+    code, body = http_get(params)
+    st["pages"] += 1
+    save_state(st)
+    if code in (401, 403, 409, 429):
+        trip_breaker(st, f"HTTP {code}")
+        raise Skipped(f"HTTP {code} 熔斷")
+    try:
+        lst, total = trip_rows(json.loads(body))
+    except Exception as e:
+        trip_breaker(st, f"回應結構異常：{e}")
+        raise Skipped(f"回應結構異常：{e}")
+    return lst, total
+
+
+class Skipped(Exception):
+    pass
+
+
+def _scan_seq(params_base: dict, off_key: str, seen: set, fh, city_name: str):
+    """從 off_key 續掃到日額/總量收斂。回傳 (新列數, complete, pages_used)。"""
+    st = load_state()
+    off = st.get(off_key, 0)
+    rows_new = 0
+    pages_used = 0
+    complete = False
+    while st["pages"] < DAILY_TARGET:
+        params = dict(params_base, firstRow=off, shType="list", sort=1)
+        try:
+            lst, total = _fetch_page(params)
+        except Skipped as e:
+            log(f"序列中斷：{e}")
+            break
+        pages_used += 1
+        st = load_state()
+        st[off_key] = off + PAGE_WINDOW
+        save_state(st)
+        for t in lst:
+            r = conv_row(t, city_name)
+            if r and r["pk"] not in seen:
+                seen.add(r["pk"])
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+                rows_new += 1
+        fh.flush()
+        log(f"p{st['pages']} {off_key} off={off} 頁列 {len(lst)}/{total} 新收 {rows_new}")
+        if off + PAGE_WINDOW >= total or not lst:
+            complete = True
+            break
+        off += PAGE_WINDOW
+        time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+    return rows_new, complete, pages_used
+
+
+def scan() -> dict:
+    cm = load_citymap()
+    ent = cm.get(CITY_CODE)
+    if not ent or "regionid" not in ent:
+        log(f"城市碼 {CITY_CODE} 未經回填驗證，不動手（等 mode=probe → H 回填）")
+        return {"skipped": "city_unverified"}
+    st = load_state()
+    if st.get(f"citydone_{CITY_CODE}"):
+        log(f"{ent['city']} 本週期已掃完（citydone）。要重掃請下 cmd reset=1")
+        return {"skipped": "city_done"}
+    day = datetime.now().strftime("%Y%m%d")
+    cname = ent.get("city", CITY_CODE)
+    rid = ent["regionid"]
+    path = today_rows_path()
+    seen = set()
+    if path.exists():
+        for l in path.read_text(encoding="utf-8").split("\n"):
+            try:
+                seen.add(json.loads(l, strict=False)["pk"])
+            except Exception:
+                pass  # 斷列殘片跳過；交件端癒合後自然去重
+    fh = path.open("a", encoding="utf-8")
+    total_new = 0
+    try:
+        # 階段 1：優先區（Ed 12-25：台南東區→北區優先）
+        secs = ent.get("sections", {})
+        fd = ent.get("first_districts", [])
+        if fd and not st.get(f"fdone_{CITY_CODE}"):
+            for did in fd:
+                st = load_state()
+                if st.get(f"fd_{CITY_CODE}_{did}_done"):
+                    continue
+                want = secs.get(str(did), "")
+                params = {"type": 2, "category": 1, "regionid": rid,
+                          "sectionid": did}
+                log(f"優先區 {cname} {want or did}（sectionid={did}）開掃")
+                start_byte = path.stat().st_size if path.exists() else 0
+                n, comp, used = _scan_seq(params, f"off_{day}_d{CITY_CODE}_{did}",
+                                          seen, fh, cname)
+                total_new += n
+                if comp:
+                    st = load_state()
+                    st[f"fd_{CITY_CODE}_{did}_done"] = 1
+                    save_state(st)
+                # 假區警報：只看本區這輪新增的列，回應 section_name 與預期
+                # 不符 → 參數錯，停手覆核（用全檔尾會把上一區的列誤計）
+                if used and want:
+                    mismatch = _town_mismatch(path, want, start_byte)
+                    if mismatch > 0.8:
+                        log(f"WARN 優先區 {want} 回傳區名不符率 {mismatch:.0%}，"
+                            f"sectionid 對應可能有誤，本城停手待覆核")
+                        return {"skipped": "district_param_suspect"}
+            st = load_state()
+            done_all = all(st.get(f"fd_{CITY_CODE}_{d}_done") for d in fd)
+            if done_all:
+                st[f"fdone_{CITY_CODE}"] = 1
+                save_state(st)
+                log(f"優先區完成 → 轉全市")
+            else:
+                return {"phase": "districts", "rows": total_new}
+        # 階段 2：全市
+        params = {"type": 2, "category": 1, "regionid": rid}
+        n, comp, _ = _scan_seq(params, f"off_{day}_all_{CITY_CODE}",
+                               seen, fh, cname)
+        total_new += n
+        if comp:
+            st = load_state()
+            st[f"citydone_{CITY_CODE}"] = datetime.now().strftime("%Y-%m-%d")
+            save_state(st)
+            log(f"{cname} 全市掃完")
+    finally:
+        fh.close()
+    return {"city": CITY_CODE, "rows": total_new,
+            "pages": load_state()["pages"],
+            "breaker_level": load_state().get("breaker_level", 0)}
+
+
+def _town_mismatch(path: Path, want: str, start_byte: int = 0) -> float:
+    """本輪新增區段（start_byte 起）尾 200 列中 town 不含 want 的比例。"""
+    try:
+        with path.open(encoding="utf-8") as fh:
+            fh.seek(start_byte)
+            tail = fh.read().split("\n")[-200:]
+    except Exception:
+        return 0.0
+    bad = tot = 0
+    for l in tail:
+        try:
+            r = json.loads(l, strict=False)
+        except Exception:
+            continue
+        tot += 1
+        if want not in str(r.get("town", "")):
+            bad += 1
+    return bad / tot if tot else 0.0
+
+
+def probe() -> dict:
+    """城市/區探測：只翻第一頁看結構，產物 JSON 隨上行送 H 判讀。"""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    result = {"kind": "probe", "device": DEVICE, "ts_utc": ts,
+              "pages_budget_left_at_end": 0, "cities": {}, "sections": {}}
+    try:
+        if os.environ.get("PHONE591_SECTIONPROBE", "") == "1":
+            rid = int(os.environ.get("PHONE591_RID", "0"))
+            if not rid:
+                raise Skipped("sectionprobe 需要 regionid= 先行回填")
+            for sid in range(1, 40):
+                params = {"type": 2, "category": 1, "regionid": rid,
+                          "sectionid": sid, "firstRow": 0,
+                          "shType": "list", "sort": 1}
+                try:
+                    lst, total = _fetch_page(params)
+                except Skipped:
+                    break
+                names = [str(t.get("section_name", "")) for t in lst]
+                dom = max(set(names), key=names.count) if names else ""
+                mixed = len(set(n for n in names if n))
+                result["sections"][str(sid)] = {
+                    "dominant": dom, "distinct": mixed, "total": total}
+                time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+        else:
+            for rid in range(1, 13):
+                params = {"type": 2, "category": 1, "regionid": rid,
+                          "firstRow": 0, "shType": "list", "sort": 1}
+                try:
+                    lst, total = _fetch_page(params)
+                except Skipped:
+                    break
+                first = lst[0] if lst else {}
+                result["cities"][str(rid)] = {
+                    "total": total,
+                    "sections_sample": sorted({str(t.get("section_name", ""))
+                                               for t in lst})[:25],
+                    "city_like_fields": {k: v for k, v in first.items()
+                                         if "city" in k.lower()},
+                    "keys": sorted(first.keys())[:60]}
+                time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+    except Skipped as e:
+        result["stopped"] = str(e)
+    result["pages_budget_left_at_end"] = DAILY_CAP - load_state()["pages"]
+    pfile = OUT_DIR / f"probe-{DEVICE}-{ts}.json"
+    pfile.write_text(json.dumps(result, ensure_ascii=False, indent=1),
+                     encoding="utf-8")
+    log(f"探測完成 → {pfile.name}")
+    return {"probe_file": pfile.name}
+
+
+def deliver() -> str | None:
+    """打包今日批次＋送 TG sendDocument。回傳檔名。"""
+    path = today_rows_path()
+    if not path.exists() or path.stat().st_size == 0:
+        log("今日無資料可交")
+        return None
+    try:
+        token = TOKEN_FILE.read_text().strip()
+    except FileNotFoundError:
+        log(f"無 bot token（{TOKEN_FILE} 不存在），交件略過（檔留在 {path}）")
+        return None
+    if not token:
+        log("無 bot token，交件略過（檔留在 " + str(path) + "）")
+        return None
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    name = f"591sale-{DEVICE}-{ts}.jsonl.gz"
+    out = OUT_DIR / name
+    lines = [l for l in path.read_text(encoding="utf-8").split("\n") if l.strip()]
+    meta = {"kind": "batch-meta", "device": DEVICE, "ts_utc": ts,
+            "source": f"591-sale-{CITY_CODE}-all", "rows": len(lines),
+            "pages": load_state()["pages"],
+            "egress": "mobile", "schema": "t03-591-row-v1"}
+    with gzip.open(out, "wt", encoding="utf-8") as g:
+        g.write(json.dumps(meta, ensure_ascii=False) + "\n")
+        g.write("\n".join(lines) + "\n")
+    # git 上行錨點：TG 成敗與否都留檔路徑（push_drop.sh 讀它）
+    (OUT_DIR / "last_gz.txt").write_text(str(out), encoding="utf-8")
+    body = out.read_bytes()
+    boundary = "----ph591" + ts
+    parts = (
+        f"--{boundary}\r\nContent-Disposition: form-data; name=chat_id\r\n\r\n"
+        f"{TG_CHAT}\r\n"
+        f"--{boundary}\r\nContent-Disposition: form-data; name=caption\r\n\r\n"
+        f"591 relay {DEVICE}：{len(lines)} 列／{meta['pages']} 頁\r\n"
+        f"--{boundary}\r\nContent-Disposition: form-data; name=document; "
+        f'filename="{name}"\r\nContent-Type: application/gzip\r\n\r\n'
+    ).encode() + body + f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendDocument", data=parts,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+        if resp.get("ok"):
+            log(f"交件成功 → TG {TG_CHAT}：{name}（{len(lines)} 列）")
+            return name
+        log(f"交件失敗：{resp}")
+    except Exception as e:
+        log(f"交件異常：{e}")
+    return None
+
+
+if __name__ == "__main__":
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    mode = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if mode == "deliver":
+        sys.exit(0 if deliver() else 1)
+    if mode == "probe":
+        probe()
+        log("探測輪結束（不交資料件；probe 檔由 push_drop 上行）")
+        sys.exit(0)
+    result = scan()
+    if not result.get("skipped"):
+        deliver()
+    log(f"本輪結束：{result}")

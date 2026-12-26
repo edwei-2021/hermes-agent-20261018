@@ -1,0 +1,17 @@
+{
+ "file": "591sale-selftest-20261225T045600Z.jsonl.gz",
+ "device": "selftest",
+ "ts_utc": "20261225T045600Z",
+ "declared_rows": 0,
+ "pages": null,
+ "ingested": 0,
+ "bad_rows": 0,
+ "ingest_result": {
+  "inserted": 0,
+  "updated": 0,
+  "unchanged": 0,
+  "marked_gone": 0,
+  "round": 3
+ },
+ "received_at": 1798174207
+}

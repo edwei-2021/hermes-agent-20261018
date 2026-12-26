@@ -11,3 +11,94 @@ index dda0ba73f4..f40675bcb3 100644
  _SCRATCH_PRUNE_STAMP = ".last_prune"
  _SCRATCH_PRUNE_INTERVAL_SECONDS = 3600
  _scratch_pruned_roots: set[Path] = set()
+diff --git a/plugins/platforms/line/adapter.py b/plugins/platforms/line/adapter.py
+index 9ba7a4a035..a194169a22 100644
+--- a/plugins/platforms/line/adapter.py
++++ b/plugins/platforms/line/adapter.py
+@@ -221,6 +221,18 @@ def _allowed_for_source(
+     return bool(sid) and sid in {"dm": user_ids, "group": group_ids, "room": room_ids}[chat_type]
+ 
+ 
++def _group_message_addressed(text: str, bot_display_name: str) -> bool:
++    """True when group text carries an @mention of this bot.
++
++    LINE renders a mention as "@<displayName>" inline and sends no mention metadata for
++    text messages, so a hand-typed "@<displayName>" is indistinguishable here. This flag
++    never forces silence — it only lets the agent's own silence stand (reply_expected=False)
++    instead of the gateway delivering its "message needed a reply" fallback on chatter
++    that was never addressed to us.
++    """
++    return bool(bot_display_name) and ("@" + bot_display_name) in (text or "")
++
++
+ class _LineClient:
+     """Thin aiohttp wrapper around the LINE Messaging API (no ``line-bot-sdk`` dependency)."""
+ 
+@@ -269,13 +281,19 @@ class _LineClient:
+ 
+     async def get_bot_user_id(self) -> Optional[str]:
+         """Fetch this channel's own userId so we can filter self-messages."""
+-        import aiohttp
++        return (await self.get_bot_info())[0]
++
++    async def get_bot_info(self) -> tuple[Optional[str], Optional[str]]:
++        """(userId, displayName) of this channel; (None, None) when the call fails."""
+         try:
+             async with self._session(10.0) as session:
+                 async with session.get(LINE_BOT_INFO_URL, headers=self._headers) as resp:
+-                    return None if resp.status >= 400 else (await resp.json()).get("userId")
++                    if resp.status >= 400:
++                        return None, None
++                    info = await resp.json()
++                    return info.get("userId"), info.get("displayName")
+         except Exception:
+-            return None
++            return None, None
+ 
+ 
+ def _text_message(text: str) -> dict[str, Any]:
+@@ -420,6 +438,7 @@ class LineAdapter(BasePlatformAdapter):
+         # LINE redelivers webhooks for up to a day on non-2xx; no TTL, just a size bound.
+         self._dedup = MessageDeduplicator(max_size=1000, ttl_seconds=float("inf"))
+         self._bot_user_id: Optional[str] = None
++        self._bot_display_name: Optional[str] = None  # feeds _group_message_addressed (mention gate)
+         self._media_tokens: dict[str, tuple[str, float]] = {}  # token → (path, expiry)
+         self._media_temp_paths: set[str] = set()
+         self._media_ttl = MEDIA_TOKEN_TTL_SECONDS
+@@ -437,11 +456,13 @@ class LineAdapter(BasePlatformAdapter):
+         if not self._acquire_platform_lock("line", tok_hash, "LINE channel"):
+             return False
+         self._client = _LineClient(self.channel_access_token)
+-        try:  # best-effort self-userId for self-echo filtering (LINE rarely echoes anyway)
+-            self._bot_user_id = await self._client.get_bot_user_id()
++        try:  # best-effort self-userId for self-echo filtering (LINE rarely echoes anyway);
++              # displayName feeds the group-mention gate below.
++            self._bot_user_id, self._bot_display_name = await self._client.get_bot_info()
+         except Exception as exc:
+-            logger.debug("LINE: get_bot_user_id failed: %s", exc)
++            logger.debug("LINE: get_bot_info failed: %s", exc)
+             self._bot_user_id = None
++            self._bot_display_name = None
+         try:
+             from aiohttp import web
+         except ImportError:
+@@ -570,9 +591,18 @@ class LineAdapter(BasePlatformAdapter):
+         source_obj = self.build_source(
+             chat_id=chat_id, chat_type=chat_type, user_id=user_id, user_name=user_id, chat_name=chat_id,
+             message_id=message_id)
++        # Group/room chatter not carrying an @mention of this bot is addressed to someone else:
++        # mark it so the agent's intentional silence stands (delivery stays quiet) instead of
++        # tripping the gateway's "message needed a reply" fallback. Agent still sees and can log
++        # the message; a reply, if given, delivers normally. None (DM, or name unknown) keeps
++        # the prior behavior.
++        reply_expected: Optional[bool] = None
++        if chat_type in ("group", "room") and self._bot_display_name:
++            reply_expected = _group_message_addressed(text, self._bot_display_name)
+         await self.handle_message(MessageEvent(
+             text=text, message_type=_LINE_MESSAGE_TYPES.get(msg_type, MessageType.TEXT), source=source_obj,
+-            raw_message=event, message_id=message_id, media_urls=media_urls, media_types=media_types))
++            raw_message=event, message_id=message_id, media_urls=media_urls, media_types=media_types,
++            reply_expected=reply_expected))
+ 
+     async def _handle_postback_event(self, event: dict[str, Any]) -> None:
+         """User tapped the slow-LLM postback button — deliver the cached payload. READY replies (push

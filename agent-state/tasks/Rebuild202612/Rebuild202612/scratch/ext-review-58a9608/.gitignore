@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.audit.jsonl
+# 除錯輔助腳本與執行產物不入庫（可重現：見 conformance/CONFORMANCE.md）
+conformance/h1-test-results/
+conformance/read_report.py
+conformance/parse_logs.py
+conformance/peek.py
+conformance/peek2.py
+conformance/peek3.py
+conformance/peek4.py
+conformance/peek5.py
+conformance/peek6.py
+conformance/peek7.py
+conformance/peek8.py
+conformance/peek9.py
+conformance/rerun_stages.py
+
+# junit 本機產物不入庫
+*.xml
+.pytest_cache/
+*.egg-info/

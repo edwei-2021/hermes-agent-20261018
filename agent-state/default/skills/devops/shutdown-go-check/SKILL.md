@@ -21,7 +21,8 @@ metadata:
 
 ## 步驟（依序，全部用工具實查，不憑記憶）
 
-1. **工作樹**：對每個進行中 repo `git status --porcelain`＋`git status -sb`——髒檔或未推 commit 先收尾（推 push 需在場回合；推不了就明說「只差 push，開機先補」）。
+0. **就緒腳本（正典，先看這個）**：`python3 ~/.hermes/profiles/sysops/scripts/shutdown_ready_check.py --until <明早時間>`（自己在對話中跑時加 `--self <平台名>` 濾掉自檢流量；exit 1=紅燈）。它只看**活動證據**：各 profile cron 輸出 mtime、gateway log window 內 LLM/訊息活動、strata 推論、DB wal、pending 佇列，並列關機窗內會被跳過的排程（once 標「漏跑需補」）。紅燈＝有活動在飛，先暫停來源、等一個靜音窗（預設 15 分，2×最短啟用間隔推導）複跑轉黃/綠才算數。
+1. **工作樹**：對每個進行中 repo `git status --porcelain`＋`git status -sb`——髒檔或未推 commit 先收尾（推 push 需在場回合；推不了就明說「只差 push，開機先補」）。未推工作以 `git -C <repo> branch -vv` 逐 repo 判，勿用 `git log --branches --not --remotes` 計數。
 2. **在飛的工作**：無進行中子代理／背景建置／輪詢迴程；有 CI 等外部終態未到的，先輪詢到終態或明確標示未完成。
 3. **排程**：讀 `~/.hermes/cron/jobs.json` **＋各 profile 的 cron/jobs.json**，逐支看 enabled/state 實際值：paused／disabled→關機無損；enabled 且 next_run 落在關機時段→逐支標「會跳過一次，有無阻害、能否日後補」，勿讓它靜默消失。
 4. **進度落帳**：把當日里程碑寫進記憶／任務目錄，關機後下次 session 才重得錨點（搭配既有規則：開工前 date＋mtime 重新錨定）。記憶區接近滿、patch 屢次因超額失敗時（工具連續報 stop retrying）：立即改落任務目錄 `RESUME-<date>.md`（各倉現行 SHA、open PR 數、等誰回什麼、下次開工第一件事、排程現況），並在回報裡誠實標「記憶區滿，以檔案代替」——不可因寫不進記憶就略過落帳。
@@ -29,5 +30,11 @@ metadata:
 
 ## Pitfalls
 
+- 「未推 commit」誤報：PR 走 squash 合併後，本地分支上的原始 commit SHA 不在遠端，`git log --branches --not --remotes` 會把它們全算成未推——內容已在 main＝無損殘枝，不影響關機；判準看 `branch -vv` 的 upstream（`[origin/x: gone]`∕內容已併入 main＝可留）。shell 迴圈掃多目錄時每個 repo 前重設累計變數，否則非 repo 目錄頂著上一筆殘值全成假陽性。
 - 排程狀態憑記憶宣稱「都停了」→漏看別 profile 還排著的 job，關機靜默跳過。只認 jobs.json 實查值。
+- **12-26 教訓：查了 subagent∕repo∕cron enabled 就回綠燈＝假綠燈**。invest 的 us-track-evening∕latenight 每 10 分鐘真在跑（起 session、寫 DB、吃 GPU），不在 spawn-tree∕terminal 檢查範圍內，被漏掉；Ed 親眼看到投資小組在做事。根因＝把「設定沒有在排」當成「現在沒有在動」；活動有無只能靠足跡（輸出 mtime∕log∕strata∕wal），即步驟 0 腳本。
+- 市場休市∕非交易時段 ≠ job 不會跑：cron 照 schedule 觸發，只是輸出空（silent）。別拿「今晚休市」當作活动在飛的解釋。
+- DB wal mtime 是 weak 訊號（gateway 重啟∕session GC 會一次碰全部 profile 的 wal）→ 腳本列 INFO，不單獨構成新紅燈；要配 cron/log 訊號交叉。
+- **配對模型（Ed 12-26 定案，正典判準）**：每工作啟動記 start、結束記 end（runlog.sh，已加 pid），全配對＝直接綠、不用等靜音窗；開帳未收＝紅→收尾或強制停止（pid 已不存在＝補 end 標「孤帳結清」）。12-26 結清 9 筆 11 月歷史欠帳；腳本內建 ledger_open 檢查。配對模型的代價＝寫帳紀律必須活：任何新 agent 型 cron∕手動任務開工∕收尾都要 call runlog，否則帳本失真。
+- 腳本坑（已修）：jobs.json 的 once run_at 帶 tz→與 naive now 比較拋錯被吞＝once 漏報，必 astimezone 去 tz；no_agent tick（5∼30分監控類）自己會收尾，完成超 5 分鐘列 INFO 不列紅，否則每輪必紅永不會綠；對話中的 self 流量用 inbound∕close 配對判「對話進行中」，不是一有 log 就紅。
 - 週期性 cron（週刷類）錯.once 通常無害，但要**主動講**「隔日會跳過一次、之後補跑即可」，讓 Ed 自己決定要不要開機跑。

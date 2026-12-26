@@ -1,0 +1,376 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -54,6 +54,10 @@
+       - name: B5 auto-attach listener-order regression (browser extra only)
+         # 同 B4 慣例：unit job 依 importorskip skip；真正執行閘在這裡。
+         run: python -m pytest tests/test_autoattach_order_review.py -v
++      - name: B6 diagnostic event transit (real Chromium + controlled CDP)
++        run: |
++          python -m pytest tests/test_event_transit.py -v --junit-xml=event.xml
++          python tools/check_diagnostic_junit.py --junit event.xml --min-tests 5
+       - name: Evidence gate (8 executed, zero skipped, zero failures)
+         if: always()
+         run: python tools/check_browser_evidence.py --junit browser.xml
+--- a/egressd_sidecar/cdp.py
++++ b/egressd_sidecar/cdp.py
+@@ -37,6 +37,14 @@
+ from .trace import TraceSink, redact_url
+ 
+ import websockets
++
++
++# These CDP events are transient. The caller owns interpretation and storage.
++_DIAGNOSTIC_METHODS = (
++    "Runtime.exceptionThrown", "Runtime.consoleAPICalled", "Log.entryAdded",
++    "Page.frameNavigated", "Page.domContentEventFired", "Page.loadEventFired",
++)
++_MAX_DIAGNOSTIC_EVENT_BYTES = 8 * 1024
+ 
+ 
+ class CDPError(RuntimeError):
+@@ -107,12 +115,24 @@
+                 if not fut.done():
+                     fut.set_exception(ConnectionError("CDP 連線中斷"))
+             self._pending.clear()
++        finally:
++            self.closed.set()
+ 
+     async def close(self):
+         with contextlib.suppress(Exception):
+             await self._ws.close()
+         if self._reader:
+-            self._reader.cancel()
++            # A synchronous diagnostic handler must finish consuming the last
++            # received frame before the owner flushes its evidence file.
++            try:
++                await asyncio.wait_for(asyncio.shield(self._reader), 5)
++                return True
++            except (asyncio.TimeoutError, Exception):
++                self._reader.cancel()
++                with contextlib.suppress(asyncio.CancelledError, Exception):
++                    await self._reader
++                return False
++        return True
+ 
+ 
+ def _browser_ws_url(port: int) -> str:
+@@ -142,13 +162,19 @@
+     """
+ 
+     def __init__(self, conn: CDPConnection, browser_proc, gate, registry,
+-                 *, log=None, acquire_timeout_s: float = 0.0):
++                 *, log=None, acquire_timeout_s: float = 0.0,
++                 on_event: Callable[[dict], None] | None = None):
+         self.conn = conn
+         self.proc = browser_proc
+         self.gate = gate
+         self.registry = registry
+         self.log = log or (lambda ev, **f: None)
+         self.acquire_timeout_s = acquire_timeout_s
++        self._on_event = on_event
++        self._diagnostic_counts = {"enable_failures": 0,
++                                   "callback_failures": 0,
++                                   "dispatch_dropped": 0}
++        self._diagnostic_incomplete = False
+         self.contexts: dict[str, str] = {}          # context_id -> bctx id
+         self.bctx_to_context: dict[str, str] = {}
+         self.credentials: dict[str, object] = {}    # context_id -> ProxyCredential
+@@ -171,7 +197,9 @@
+     async def launch(cls, gate, registry, proxy_port: int,
+                      *, executable: str, headless: bool = True,
+                      extra_args=(), log=None,
+-                     acquire_timeout_s: float = 0.0) -> "ManagedBrowser":
++                     acquire_timeout_s: float = 0.0,
++                     on_event: Callable[[dict], None] | None = None
++                     ) -> "ManagedBrowser":
+         udd = os.path.mkdtemp(prefix="managed_chrome_") \
+             if hasattr(os, "mkdtemp") else _mkdtemp()
+         args = [executable,
+@@ -211,7 +239,7 @@
+                 raise RuntimeError("讀不到 DevToolsActivePort")
+             conn = await CDPConnection.connect(_browser_ws_url(port))
+             mb = cls(conn, proc, gate, registry, log=log,
+-                     acquire_timeout_s=acquire_timeout_s)
++                     acquire_timeout_s=acquire_timeout_s, on_event=on_event)
+             conn.on("Target.attachedToTarget", mb._on_attached)
+             conn.on("Target.detachedFromTarget", mb._on_detached)
+             conn.on("Page.loadEventFired", mb._on_load)
+@@ -221,6 +249,11 @@
+             conn.on("Network.responseReceived", mb._on_response)
+             conn.on("Network.loadingFinished", mb._on_finished)
+             conn.on("Network.loadingFailed", mb._on_failed)
++            if on_event is not None:
++                # Register before auto-attach, including the first target.
++                for method in _DIAGNOSTIC_METHODS:
++                    conn.on(method, lambda params, sid, method=method:
++                            mb._on_diagnostic(method, params, sid))
+             # Q1 有界診斷（專家覆核 12-20 可選擴充 #2；Ed 12-20 分層定案）：
+             # env 存在才掛，且**只掛 Network 域**＝准入決定的本層親筆帳
+             # （URL 去 query、狀態碼、攔截原因；無 body/headers/cookies）。
+@@ -256,6 +289,9 @@
+     async def close(self):
+         if getattr(self, "_closed", False):
+             return
++        if self._on_event is not None and self.conn.closed.is_set():
++            # The reader stopped before the planned browser shutdown.
++            self._diagnostic_incomplete = True
+         self._closed = True
+         if self._expire_task:
+             self._expire_task.cancel()
+@@ -280,7 +316,9 @@
+                 except subprocess.TimeoutExpired:
+                     self.proc.kill()
+                     await asyncio.to_thread(self.proc.wait, timeout=8)
+-            await self.conn.close()
++            drained = await self.conn.close()
++            if self._on_event is not None and not drained:
++                self._diagnostic_incomplete = True
+             _tr = getattr(self, "_trace", None)
+             if _tr is not None:                    # 診斷緩衝收尾落盤
+                 _tr.flush()
+@@ -390,6 +428,17 @@
+                 "patterns": [{"urlPattern": "*"}],
+                 "handleAuthRequests": True}, session_id=sid)
+             await self.conn.send("Network.enable", {}, session_id=sid)
++            if self._on_event is not None:
++                domains = ["Runtime.enable", "Log.enable"]
++                if self._targets[sid].target_type in {"page", "iframe"}:
++                    domains.append("Page.enable")
++                for domain in domains:
++                    try:
++                        await self.conn.send(domain, {}, session_id=sid)
++                    except Exception:
++                        # Diagnostics cannot change Fetch admission or resume.
++                        self._diagnostic_counts["enable_failures"] += 1
++                        self._diagnostic_incomplete = True
+         finally:
+             # 無論 enable 成敗都要 resume，否則 target 永遠卡在等 debugger；
+             # 若 Fetch 啟用失敗，網路請求將因 407 無人應答而自然餓死（fail-closed）。
+@@ -414,6 +463,36 @@
+         if t and t.browser_context_id in self.bctx_to_context:
+             return self.bctx_to_context[t.browser_context_id]
+         return "UNMANAGED"
++
++    def diagnostic_status(self) -> dict:
++        """Generic transport status; never contains page data or secrets."""
++        return {**self._diagnostic_counts,
++                "incomplete": self._diagnostic_incomplete}
++
++    def _on_diagnostic(self, method: str, params: dict, sid: str | None):
++        """Synchronous, bounded dispatch; the trusted sink must offer_nowait."""
++        target = self._targets.get(sid)
++        if target is None:
++            self._diagnostic_counts["dispatch_dropped"] += 1
++            self._diagnostic_incomplete = True
++            return
++        envelope = {"version": 1, "method": method,
++                    "session_id": sid, "target_id": target.target_id,
++                    "context_id": self.bctx_to_context.get(
++                        target.browser_context_id),
++                    "timestamp_s": time.time(), "params": params}
++        try:
++            # Drop the entire event, never deliver a misleading truncated dict.
++            size = len(json.dumps(envelope, ensure_ascii=False,
++                                  separators=(",", ":")).encode("utf-8"))
++            if size > _MAX_DIAGNOSTIC_EVENT_BYTES:
++                self._diagnostic_counts["dispatch_dropped"] += 1
++                self._diagnostic_incomplete = True
++                return
++            self._on_event(envelope)
++        except Exception:
++            self._diagnostic_counts["callback_failures"] += 1
++            self._diagnostic_incomplete = True
+ 
+     async def _on_paused(self, params, sid):
+         key = (sid, params["requestId"])
+--- /dev/null
++++ b/tests/test_event_transit.py
+@@ -0,0 +1,108 @@
++"""B6: diagnostic transit and fail-open diagnostics, fail-closed egress.
++
++This file runs only in the browser job. The JUnit gate rejects all-skipped
++collection, and the final case uses the real governed Chromium loopback stack.
++"""
++import asyncio
++
++import pytest
++
++pytest.importorskip("websockets")
++from egressd_sidecar.cdp import ManagedBrowser, _Target
++from test_sidecar_browser import build_stack, open_page, settle_state, url
++
++
++class Connection:
++    def __init__(self, fail=None):
++        self.calls = []
++        self.fail = fail
++
++    async def send(self, method, params=None, session_id=None):
++        self.calls.append(method)
++        if method == self.fail:
++            raise RuntimeError("injected diagnostic enable failure")
++        return {}
++
++
++def browser(conn, sink):
++    mb = ManagedBrowser(conn, None, None, None, on_event=sink)
++    mb._targets["s"] = _Target("s", "b", "t", "page")
++    mb.bctx_to_context["b"] = "ctx"
++    return mb
++
++
++def test_b6_transport_status_drop_and_callback():
++    received = []
++    mb = browser(Connection(), received.append)
++    mb._on_diagnostic("Log.entryAdded", {"entry": {"level": "error"}}, "s")
++    assert received[0]["target_id"] == "t"
++    assert received[0]["context_id"] == "ctx"
++    assert mb.diagnostic_status()["incomplete"] is False
++    mb._on_diagnostic("Log.entryAdded", {"entry": {"text": "x" * 9000}}, "s")
++    assert len(received) == 1
++    assert mb.diagnostic_status()["dispatch_dropped"] == 1
++    mb._on_event = lambda _: (_ for _ in ()).throw(RuntimeError("sink failed"))
++    mb._on_diagnostic("Runtime.consoleAPICalled", {}, "s")
++    assert mb.diagnostic_status()["callback_failures"] == 1
++    assert mb.diagnostic_status()["incomplete"] is True
++
++
++def test_b6_enable_order_and_failure():
++    async def run():
++        c = Connection(fail="Log.enable")
++        mb = ManagedBrowser(c, None, None, None, on_event=lambda _: None)
++        await mb._on_attached({"sessionId": "s", "targetInfo":
++                               {"targetId": "t", "browserContextId": "b",
++                                "type": "page"}}, None)
++        assert c.calls == ["Fetch.enable", "Network.enable", "Runtime.enable",
++                           "Log.enable", "Page.enable",
++                           "Runtime.runIfWaitingForDebugger"]
++        assert mb.diagnostic_status()["enable_failures"] == 1
++        assert mb.diagnostic_status()["incomplete"] is True
++    asyncio.run(run())
++
++
++def test_b6_no_sink_keeps_original_enable_order():
++    async def run():
++        c = Connection()
++        mb = ManagedBrowser(c, None, None, None)
++        await mb._on_attached({"sessionId": "s", "targetInfo":
++                               {"targetId": "t", "browserContextId": "b",
++                                "type": "page"}}, None)
++        assert c.calls == ["Fetch.enable", "Network.enable",
++                           "Runtime.runIfWaitingForDebugger"]
++    asyncio.run(run())
++
++
++def test_b6_all_six_methods_dispatch():
++    received = []
++    mb = browser(Connection(), received.append)
++    methods = ("Runtime.exceptionThrown", "Runtime.consoleAPICalled",
++               "Log.entryAdded", "Page.frameNavigated",
++               "Page.domContentEventFired", "Page.loadEventFired")
++    for method in methods:
++        mb._on_diagnostic(method, {}, "s")
++    assert [e["method"] for e in received] == list(methods)
++
++
++def test_b6_real_chromium_loopback(tmp_path):
++    async def run():
++        events = []
++        stack = await build_stack(tmp_path, on_event=events.append)
++        try:
++            tid = await open_page(stack, "diag")
++            result = await stack["mb"].navigate(tid, url(stack, "/diag"))
++            assert not result.get("errorText"), result
++            await asyncio.sleep(0.5)
++            await stack["mb"].close()
++            selected = [e for e in events if e["context_id"] == "diag"]
++            methods = {e["method"] for e in selected}
++            assert {"Runtime.exceptionThrown", "Runtime.consoleAPICalled",
++                    "Page.loadEventFired"} <= methods, methods
++            assert stack["mb"].diagnostic_status()["incomplete"] is False
++            state = await settle_state(stack)
++            assert state["counters"]["acquired"] == state["counters"]["completed"]
++            assert await stack["ledger"].snapshot() == {}
++        finally:
++            await stack["cleanup"]()
++    asyncio.run(run())
+--- a/tests/test_sidecar_browser.py
++++ b/tests/test_sidecar_browser.py
+@@ -90,6 +90,10 @@
+             return self._send(200, b"slow done")
+         if path == "/page":
+             return self._send(200, b"<html><body>page</body></html>")
++        if path == "/diag":
++            return self._send(200, b'<html><body><div class="card"></div>'
++                              b'<script>console.error("fixture-secret");'
++                              b'throw new Error("fixture-secret")</script></body></html>')
+         if path == "/hangpage":
+             # E9：載入事件會等圖片 → navigate 逾時時圖片請求仍在途（in-flight）
+             return self._send(
+@@ -97,7 +101,7 @@
+         return self._send(200, b"ok")
+ 
+ 
+-async def build_stack(tmp_path, *, policy=None, lease_s=None):
++async def build_stack(tmp_path, *, policy=None, lease_s=None, on_event=None):
+     site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+     threading.Thread(target=site.serve_forever, daemon=True).start()
+     stack = {"site": site, "site_port": site.server_address[1]}
+@@ -115,7 +119,8 @@
+     sidelog: list[tuple] = []
+     mb = await ManagedBrowser.launch(
+         gate, registry, port, executable=chromium_exe(),
+-        log=lambda ev, **f: sidelog.append((ev, f)))
++        log=lambda ev, **f: sidelog.append((ev, f)),
++        **({"on_event": on_event} if on_event is not None else {}))
+     stack.update(gov=gov, registry=registry, proxy=proxy, pxlog=pxlog,
+                  ledger=ledger, gate=gate, mb=mb, sidelog=sidelog)
+ 
+--- /dev/null
++++ b/tools/check_diagnostic_junit.py
+@@ -0,0 +1,45 @@
++"""Fail CI when an optional-dependency test silently skips instead of running.
++
++Usage: python check_diagnostic_junit.py --junit event.xml --min-tests 4
++Place this check immediately after pytest writes the JUnit XML. Pytest's
++exit code can be zero when all selected tests skip, so the count is a gate.
++"""
++from __future__ import annotations
++
++import argparse
++import sys
++import xml.etree.ElementTree as ET
++from pathlib import Path
++
++
++def check(path: Path, min_tests: int) -> tuple[bool, str]:
++    if min_tests < 1:
++        return False, "min-tests must be positive"
++    try:
++        root = ET.parse(path).getroot()
++    except (OSError, ET.ParseError) as exc:
++        return False, f"unreadable JUnit XML: {exc}"
++    if root.tag not in {"testsuites", "testsuite"}:
++        return False, f"unexpected JUnit root: {root.tag}"
++    cases = root.findall(".//testcase")
++    skipped = sum(case.find("skipped") is not None for case in cases)
++    failed = sum(case.find("failure") is not None for case in cases)
++    errors = sum(case.find("error") is not None for case in cases)
++    ok = len(cases) >= min_tests and skipped == failed == errors == 0
++    summary = (f"diagnostic gate: executed={len(cases)}, min={min_tests}, "
++               f"skipped={skipped}, failed={failed}, errors={errors}")
++    return ok, summary
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--junit", type=Path, required=True)
++    parser.add_argument("--min-tests", type=int, required=True)
++    args = parser.parse_args(argv)
++    ok, summary = check(args.junit, args.min_tests)
++    print(summary, file=sys.stdout if ok else sys.stderr)
++    return 0 if ok else 1
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

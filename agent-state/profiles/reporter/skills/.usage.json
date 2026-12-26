@@ -160,7 +160,7 @@
     "view_count": 0
   },
   "tw-auction-property-scan": {
-    "archived_at": null,
+    "archived_at": "2026-12-24T05:05:30.238776+00:00",
     "created_at": "2026-10-25T15:54:24.508622+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -171,12 +171,12 @@
     "patch_count": 81,
     "patch_generation": 81,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 66,
     "view_count": 44
   },
   "tw-property-listing-scan": {
-    "archived_at": null,
+    "archived_at": "2026-12-24T05:05:30.557148+00:00",
     "created_at": "2026-10-28T08:55:26.005609+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -187,12 +187,12 @@
     "patch_count": 157,
     "patch_generation": 157,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 127,
     "view_count": 127
   },
   "tw-property-valuation": {
-    "archived_at": null,
+    "archived_at": "2026-12-24T05:05:30.898168+00:00",
     "created_at": "2026-11-07T11:00:01.067521+00:00",
     "created_by": "agent",
     "first_seen_at": null,
@@ -203,7 +203,7 @@
     "patch_count": 22,
     "patch_generation": 22,
     "pinned": false,
-    "state": "stale",
+    "state": "archived",
     "use_count": 11,
     "view_count": 11
   },

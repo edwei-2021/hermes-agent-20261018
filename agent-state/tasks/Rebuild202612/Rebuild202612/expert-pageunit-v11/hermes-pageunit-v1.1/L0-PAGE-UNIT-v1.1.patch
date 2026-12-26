@@ -1,0 +1,2123 @@
+diff --git a/docs/PAGE-UNIT-BILLING-IMPLEMENTATION.md b/docs/PAGE-UNIT-BILLING-IMPLEMENTATION.md
+new file mode 100644
+index 0000000..2c0b77f
+--- /dev/null
++++ b/docs/PAGE-UNIT-BILLING-IMPLEMENTATION.md
+@@ -0,0 +1,83 @@
++# Page-Unit Billing v1.1 — Implementation Contract
++
++Target: `edwei-2021/hermes-egressd` baseline `04ffbb0b7df8f1d0642691f04b4e66b7750e16d4` (also the code tree at `add520ae94063d7c37bd5468b9a71e2134e80361`). This is a proposed implementation for Hermes to review. It does not change a remote repository.
++
++## Goal and boundaries
++
++The L0 bucket token represents one verified top-level browser page (頁次). Repeated requests to the same canonical main address, its same-bucket redirects, and verified child resources do not debit a second **bucket** token. Every actual HTTP request still needs its own permit, daily reservation, settlement, breaker observation, and, when enabled, **global** gate credit. A page slot remains occupied after its document permit settles, until explicit close or a missed heartbeat. L0 stores ownership and accounting metadata only; application-specific response bodies, headers, and cookies belong in an upper-layer service instance.
++
++`unit: request` remains the default and uses the existing per-request path. A `unit: page` bucket requires a managed sidecar for page classification; ordinary L0 HTTP clients continue using `per_request` and consume one bucket token per request. No unverified request receives a free child classification.
++
++## Policy example
++
++The values below are an **illustration**, not observed production limits. Hermes must set them from a local fixture and workload measurement before enabling page mode for a real domain.
++
++```yaml
++buckets:
++  site:
++    rate_per_min: 60
++    burst: 3
++    concurrency: 2
++    daily: 50
++    protected: true
++    unit: page
++    page_hard_cap: 300
++    child_inflight_cap: 8
++    page_lease_s: 30
++    max_page_waiters: 16
++```
++
++`page_hard_cap` counts the opening request plus all granted children, including redirects. `child_inflight_cap` bounds simultaneous child permits per page. `concurrency` counts live page slots plus legacy per-request permits in the same bucket. A child waiting for a child slot uses the existing bounded queue. Page-mode queues may serve an eligible child ahead of a rate-blocked page opener in the same bucket; legacy request-mode FIFO behavior stays unchanged. Global gate DRR still controls bucket visits and debits one global credit per granted HTTP request.
++
++## Wire contract
++
++`acquire` adds optional `phase`, `page_id`, `context_id`, `top_target_id`, and `page_capability`. `phase` defaults to `per_request`. The other four fields are absent for that default. A verified `page_open` supplies the first three ownership fields. A `page_subresource` supplies all four, including the random server-issued capability. The server refuses page phases on a request-mode bucket and never trusts a child-supplied page ID alone.
++
++Successful `page_open` returns the normal request permit plus `page_capability`. Keep this bearer capability inside the trusted sidecar; do not log or persist it. The sidecar uses `page_heartbeat` and `page_close` with the same owner fields and capability. Each request, including the opener, must be completed with the real HTTP status or an error. A failed acquire is denied at `Fetch.requestPaused`; it cannot reach the origin.
++
++| Event | Bucket token | Daily unit | Global gate credit | Slot |
++| --- | ---: | ---: | ---: | --- |
++| `page_open` | 1 | 1 | 1 if enabled | Page slot until close/expiry |
++| Verified `page_subresource` | 0 | 1 | 1 if enabled | Child in-flight cap |
++| `per_request` | 1 | 1 | 1 if enabled | Request permit lifetime |
++| Denied or queued request | 0 | 0 | 0 | None |
++
++No refund is issued after a grant, including a transport failure. The normal 429 breaker path receives every settled response. The hard cap denies only the excess requests of the affected page and emits `page_hard_cap`. The global gate can deny a child independently from its bucket page token.
++
++## Classification and lifetime
++
++The sidecar identifies the top-level page through CDP target ancestry and the main frame. The first verified top-level `Document` opens a page. Its same-bucket redirect hops and subsequent requests to the same canonical main URL reuse that page ID. Canonicalization lowercases the host, removes a default port and fragment, and retains the path and query. A different committed main address starts a new epoch; a same-document navigation closes the prior epoch and opens the next on its first request. Requests with an unknown frame or ancestry use `per_request`. A different destination bucket uses its own per-request policy unless it independently opens a verified page.
++
++Children arriving while the opener waits remain paused. The sidecar wakes them only after the opening permit has been granted and the page capability is known. A failed opener aborts those children. Target detach, context close, and browser close request `page_close`. A failed close remains pending for retry, marks the browser `page_degraded`, and prevents further free page admission. The page lease (minimum 5 seconds) bounds leaked slots when the sidecar is lost; the sidecar heartbeats once per second while running. L4 must treat `page_degraded` as an incomplete source scan, rather than publishing an apparently complete scan.
++
++The page book is process memory only. Restart discards page capabilities and page slots. The existing journal/snapshot preserves already debited bucket tokens, daily reservations, global credits, request permits, and breaker state. Old in-flight request permits may still complete by ID after restart, but their former page cannot issue a free child. This design does not restore an earlier browser tab after a restart.
++
++## Configuration changes and rollback
++
++Policy reload rejects a page-mode or page-limit change while a page, page permit, or page waiter is live. Drain managed browser contexts and their page permits, then edit the YAML and reload. This avoids silently dropping a live page book. A process restart invalidates outstanding page capabilities and lets clients create fresh pages; it does not refund already committed credits. The sidecar and daemon should be rolled out together, with the sidecar kept on per-request mode until the new daemon methods are available.
++
++## Verification matrix
++
++| Test | Evidence |
++| --- | --- |
++| `test_pageunit_integration.py` | Direct Governor accounting, bounded queue, global gate, seeded 240-step random trace, journal restart, synthetic CDP phase/redirect/navigation/429 chain |
++| `test_pageunit_uds.py` | Real daemon JSONL dispatch, request compatibility, page close, crash/replay; needs AF_UNIX socket access |
++| Existing `test_scheduler_gate.py` | Legacy global scheduling regression |
++| Existing `tests/` and browser-marked tests | Full regression and real Chromium coverage in Linux/WSL CI |
++
++Run from the repo root after applying the patch:
++
++```bash
++python3 -m venv .venv
++.venv/bin/python -m pip install -e '.[dev,browser]'
++.venv/bin/python -m playwright install chromium
++.venv/bin/python -m unittest discover -s tests -p 'test_pageunit_integration.py' -v
++.venv/bin/python -m pytest tests/test_pageunit_uds.py tests/test_scheduler_gate.py -q
++.venv/bin/python -m pytest tests -q
++```
++
++The authoring sandbox permits Python and synthetic CDP events, but denies creation of AF_UNIX sockets (`PermissionError: Operation not permitted`). Therefore the UDS and Chromium legs are supplied as acceptance tests for Hermes CI, not reported as passed here. Hermes should require these green results, then run a local loopback Chromium probe with main document, repeated same URL, redirect, delayed images, 429, popup, and close. Compare bucket tokens, daily count, global credit, page slots, completed permits, and audit events before production rollout.
++
++## Review notes for Hermes
++
++The original v1.0 draft had no bounded child queue, page ownership capability, page-lifetime slot, or global gate accounting distinction. Those are added to prevent free unbounded resources and slot release on document settlement. The draft's immediate YAML rollback sentence also needs the drain condition above. This patch intentionally does not add application-specific raw pages, headers, cookies, or real-estate fields to L0. Browser-process and UDS integration remain a release gate because synthetic CDP cannot prove target coverage or exact event ordering for a particular Chromium build.
+diff --git a/egressd/core.py b/egressd/core.py
+index 9c7406c..d0eb31d 100644
+--- a/egressd/core.py
++++ b/egressd/core.py
+@@ -29,6 +29,7 @@ from .policy import (load as policy_load, PolicyError,
+ from .gate import GateState, fx
+ from .statestore import (NullStore, StateError, StateStore,          # noqa: F401 再匯出 StateError
+                          EV_ACQ, EV_BRK, EV_CMP, EV_DEN, EV_LXP, EV_THR)
++from .pageunit import PageKey, PageUnitBook, PageUnitError
+ 
+ 
+ def _match_domain(domains: dict, host: str) -> str | None:
+@@ -71,6 +72,7 @@ class BucketState:
+         # 同步清 permit 索引，maxlen 靜默擠出會洩漏索引）
+         self.closed: deque = deque()
+         self.active = 0                              # 佔用中的併發槽
++        self.page_book: PageUnitBook | None = None    # page slots live beyond request permits
+         self.date = _today()
+         self.daily_used = 0
+         self.throttles: deque = deque()              # 最近 429 時刻（window 內計數）
+@@ -120,10 +122,12 @@ class Waiter:
+     （l0.1：到期以最後理由拒）；啟用閘一律 `wait_timeout`（SPEC §3 表）。
+     """
+     __slots__ = ("seq", "bucket", "op", "trace_id", "deadline", "arrived",
+-                 "state", "result", "last_reason", "last_retry")
++                 "state", "result", "last_reason", "last_retry",
++                 "phase", "page_key", "page_capability")
+ 
+     def __init__(self, seq, bucket, op, trace_id, deadline, arrived,
+-                 last_reason=None, last_retry=None):
++                 last_reason=None, last_retry=None, phase="per_request",
++                 page_key=None, page_capability=None):
+         self.seq = seq
+         self.bucket = bucket
+         self.op = op
+@@ -134,6 +138,8 @@ class Waiter:
+         self.result = None
+         self.last_reason = last_reason
+         self.last_retry = last_retry
++        self.phase, self.page_key = phase, page_key
++        self.page_capability = page_capability
+ 
+ 
+ class Governor:
+@@ -187,6 +193,9 @@ class Governor:
+         # 與熱重載走同一把 RLock，啟動/運行兩階段鎖慣例一致。
+         with self._lock:
+             self.store.load(self)
++            for b in self.state.values():
++                if b.page_book is not None:
++                    b.page_book.generation = b.generation
+         # R1（12-17 專家包）：啟動實際分配的有效 server 容量是不可變基準。
+         # Daemon 只在構造時依 effective server 配置分配 selector/池/FD，
+         # 重載無法長大資源；reload 候選的正規化 server 若與其不同
+@@ -244,9 +253,44 @@ class Governor:
+                 st.last_refill = self._now()   # 補水基準與治理器同鐘（l0.2）
+                 self.state[name] = st
+             else:
+-                self.state[name].cfg = cfg
++                st = self.state[name]
++                if st.page_book is not None and any(
++                        st.cfg.get(k) != cfg.get(k) for k in
++                        ("unit", "page_hard_cap", "child_inflight_cap",
++                         "page_lease_s", "concurrency")):
++                    st.page_book = None
++                st.cfg = cfg
++            st = self.state[name]
++            if cfg.get("unit") == "page":
++                if st.page_book is None:
++                    st.page_book = PageUnitBook(
++                        bucket=name, generation=st.generation,
++                        max_pages=int(cfg["concurrency"]),
++                        page_hard_cap=cfg["page_hard_cap"],
++                        child_inflight_cap=cfg["child_inflight_cap"],
++                        page_lease_s=cfg["page_lease_s"], clock=self._now)
++            else:
++                st.page_book = None
+         self.policy_sha256 = canonical_sha256(self.policy)
+ 
++    def _page_reload_guard(self, pol: dict) -> bool:
++        """Reject semantic changes while a page or page waiter is live."""
++        keys = ("unit", "page_hard_cap", "child_inflight_cap", "page_lease_s",
++                "max_page_waiters", "concurrency")
++        for name, b in self.state.items():
++            new = pol["buckets"].get(name)
++            if new is None:
++                if b.page_book and b.page_book.slots_used:
++                    return False
++                continue
++            if any(b.cfg.get(k) != new.get(k) for k in keys):
++                if ((b.page_book and b.page_book.slots_used)
++                        or any(p.get("_phase") in ("page_open", "page_subresource")
++                               for p in b.permits.values())
++                        or self.wait_q.get(name)):
++                    return False
++        return True
++
+     def _retire_bucket(self, name: str):
+         """桶從政策消失：轉入退役帳簿、遣散其等待者（bucket_removed）。"""
+         b = self.state.pop(name)
+@@ -372,6 +416,11 @@ class Governor:
+                 self.audit.emit("policy_reload_failed", code="restart_required",
+                                 detail="server capacity changes require restart")
+                 return
++            if not self._page_reload_guard(pol):
++                self._mtime = m
++                self.audit.emit("policy_reload_failed", code="page_sessions_active",
++                                detail="drain page sessions before changing page mode")
++                return
+             gate_cfg = pol.get("egress_gate")
+             if gate_cfg is not None and isinstance(self.store, NullStore):
+                 # 提案 §8：啟用閘需持久層；運行中才冒出閘＝配置錯誤，整檔拒收
+@@ -441,10 +490,17 @@ class Governor:
+     def _reap_all(self):
+         now = self._now()          # l0.2：租約期限與調度同基準（可注入假時鐘）
+         for b in list(self.state.values()) + list(self.retired.values()):
++            if b.page_book is not None:
++                for page_id in b.page_book.reap():
++                    self.audit.emit("page_orphan", bucket=b.name,
++                                    page_id=page_id)
+             expired = [pid for pid, p in b.permits.items() if p["_deadline"] <= now]
+             for pid in expired:
+                 p = b.permits.pop(pid)
+-                b.active -= 1
++                if p.get("_phase", "per_request") == "per_request":
++                    b.active -= 1
++                elif b.page_book is not None:
++                    b.page_book.settle(p.get("_page_id"), pid)
+                 b.violations += 1
+                 self._closed_append(b, {"permit_id": pid, "bucket": b.name,
+                                         "probe": p["probe"], "reaped": True,
+@@ -455,11 +511,18 @@ class Governor:
+                     b.active_probe_id = None
+                 self.audit.emit("lease_expired", bucket=b.name, permit_id=pid,
+                                 trace_id=p.get("trace_id"))
++                if p.get("_phase") == "page_subresource":
++                    self.audit.emit("subresource_lease_expired", bucket=b.name,
++                                    page_id=p.get("_page_id"), permit_id=pid)
+                 self.store.append(EV_LXP, b=b.name, id=pid, pr=bool(p["probe"]))
+ 
+     # ---------- 核心：acquire ----------
+     def acquire(self, bucket: str, op: str, timeout_s: float = 0.0,
+-                trace_id: str | None = None, host: str | None = None) -> dict:
++                trace_id: str | None = None, host: str | None = None,
++                page_id: str | None = None, phase: str | None = None,
++                context_id: str | None = None,
++                top_target_id: str | None = None,
++                page_capability: str | None = None) -> dict:
+         if not isinstance(bucket, str):
+             raise RpcError("DENY_POLICY", "bad_params", "bucket 需為字串")
+         if op is not None and not isinstance(op, str):
+@@ -471,6 +534,19 @@ class Governor:
+             raise RpcError("DENY_POLICY", "bad_params", "timeout_s 需為 0~3600 的數字")
+         if trace_id is not None and not isinstance(trace_id, str):
+             raise RpcError("DENY_POLICY", "bad_params", "trace_id 需為字串或 None")
++        phase = phase or "per_request"
++        if phase not in ("per_request", "page_open", "page_subresource"):
++            raise RpcError("DENY_POLICY", "bad_params", "invalid phase")
++        if phase == "per_request" and any(x is not None for x in
++                (page_id, context_id, top_target_id, page_capability)):
++            raise RpcError("DENY_POLICY", "bad_params", "unexpected page fields")
++        if phase != "per_request" and (not isinstance(page_id, str)
++                or not isinstance(context_id, str)
++                or not isinstance(top_target_id, str)
++                or (phase == "page_subresource"
++                    and not isinstance(page_capability, str))
++                or (phase == "page_open" and page_capability is not None)):
++            raise RpcError("DENY_POLICY", "bad_params", "invalid page fields")
+         self.reload_if_changed()
+         # L0-1（12-18 外部覆核）：域名冊非空＝強制域。客戶端（唯一管道道）
+         # 在本地硬閘；daemon 為防衛縱深——凡領證自報 host，host 必須在冊且
+@@ -499,6 +575,17 @@ class Governor:
+             if b is None:
+                 raise RpcError("DENY_POLICY", "unknown_bucket",
+                                f"未註冊的桶 {bucket!r}")
++            if phase != "per_request" and b.page_book is None:
++                raise RpcError("DENY_POLICY", "page_unit_not_enabled",
++                               "bucket is not in page mode")
++            page_key = None
++            if phase != "per_request":
++                try:
++                    page_key = PageKey(page_id, bucket, b.generation,
++                                       context_id, top_target_id)
++                except ValueError as exc:
++                    raise RpcError("DENY_POLICY", "bad_params",
++                                   "invalid page binding") from exc
+             if self._draining:
+                 # 優美關機進行中：不排隊、即刻拒（提案 §3 終態表）
+                 return self._deny_result(b, "daemon_shutdown", 0.5, 0.0)
+@@ -523,10 +610,15 @@ class Governor:
+             if self.wait_q.get(bucket) or older_ready:
+                 reason, retry_after = "queued_ahead", 0.5
+             else:
+-                d = self._try_issue(b, op, trace_id)
++                d = self._try_issue(b, op, trace_id, phase, page_key,
++                                    page_capability)
+                 if d.get("permit"):
+                     return self._publish(d, b, op, trace_id, now0)
+                 reason, retry_after = d["wait"]
++                if phase != "per_request" and reason not in (
++                        "rate_exhausted", "no_slot", "child_wait_for_slot",
++                        "global_rate_exhausted", "queued_ahead"):
++                    return self._deny(b, (reason, retry_after), now0)
+                 if budget_out and reason in ("rate_exhausted", "no_slot",
+                                              "global_rate_exhausted"):
+                     reason = "queued_ahead"    # 較老合格輪次尚在
+@@ -539,7 +631,12 @@ class Governor:
+                     self.waiters_total >= cap_total
+                     or len(self.wait_q.get(bucket, ())) >= cap_bucket):
+                 return self._deny(b, ("queue_full", 0.5), now0)
++            if b.page_book is not None and len(self.wait_q.get(bucket, ())) >= int(
++                    b.cfg["max_page_waiters"]):
++                return self._deny(b, ("queue_full", 0.5), now0)
+             w = self._enqueue(b, op, trace_id, deadline,
++                              phase=phase, page_key=page_key,
++                              page_capability=page_capability,
+                               wait=(reason, retry_after))
+             self._notify()
+         # ---- 等待迴圈：醒來只讀終態，不二次發證 ----
+@@ -609,12 +706,19 @@ class Governor:
+             j = self.active_bucket
+             visits += 1
+             q = self.wait_q.get(j)
+-            if not q or not self._locally_eligible(j, now):
++            candidate = None
++            if q:
++                candidate = q[0]
++                if self.state[j].page_book is not None:
++                    candidate = next((w for w in q
++                                      if self._locally_eligible(j, now, w)),
++                                     candidate)
++            if not q or not self._locally_eligible(j, now, candidate):
+                 self.remaining_quantum = 0     # 不合格∕空隊：丟棄餘下量子
+                 self._finish_visit(j)
+                 no_grant_visits.add(j)
+                 continue
+-            w = q[0]
++            w = candidate
+             if now >= w.deadline:
+                 self._expire_waiter(w, now)    # 期限與發證同輪：期限贏
+                 continue
+@@ -664,17 +768,22 @@ class Governor:
+                 q = self.wait_q.get(j)
+                 if not q:
+                     continue
++                # Page-mode children may pass an older rate-blocked page-open;
++                # request-mode buckets retain their exact legacy FIFO.
+                 w = q[0]
++                if self.state[j].page_book is not None:
++                    w = next((candidate for candidate in q
++                              if self._locally_eligible(j, now, candidate)), w)
+                 if now >= w.deadline:
+                     self._expire_waiter(w, now)
+                     progressed = True
+                     continue
+-                if self._locally_eligible(j, now):
++                if self._locally_eligible(j, now, w):
+                     self._commit_grant(w, now)
+                     grants += 1
+                     progressed = True
+                 else:
+-                    r = self._soft_reason(j, now)
++                    r = self._soft_reason(j, now, w)
+                     if r is not None:
+                         w.last_reason, w.last_retry = r
+         return self.NO_READY_WORK
+@@ -689,21 +798,32 @@ class Governor:
+             if w.state == "WAITING":
+                 by_bucket.setdefault(w.bucket, []).append(w)
+         for name, ws in by_bucket.items():
+-            r = self._soft_reason(name, now)
+-            if r is not None:
+-                for w in ws:
++            for w in ws:
++                r = self._soft_reason(name, now, w)
++                if r is not None:
+                     w.last_reason, w.last_retry = r
+ 
+-    def _soft_reason(self, name, now):
++    def _soft_reason(self, name, now, w=None):
+         """頭部等待者的最新軟性理由（硬阻断由 _deny_queued_hard_blocks 處理）。"""
+         b = self.state.get(name)
+         if b is None or self._prechecks(b) is not None:
+             return None
++        if w is None:
++            q = self.wait_q.get(name)
++            w = q[0] if q else None
++        if w is not None and w.phase == "page_subresource":
++            try:
++                b.page_book.precheck_child(w.page_key, "precheck",
++                                           w.page_capability)
++            except PageUnitError as exc:
++                return exc.code, 0.05
++            return None
+         if b.tokens < 1.0:
+             rate = float(b.cfg["rate_per_min"]) / 60.0
+             ra = (1.0 - b.tokens) / rate if rate > 0 else 0.5
+             return "rate_exhausted", max(0.001, ra)
+-        if b.active >= int(b.cfg["concurrency"]):
++        page_slots = b.page_book.slots_used if b.page_book else 0
++        if b.active + page_slots >= int(b.cfg["concurrency"]):
+             est = float(self.policy.get("lease_s", 3.0))
+             if b.permits:
+                 try:
+@@ -714,24 +834,39 @@ class Governor:
+             return "no_slot", est
+         return None
+ 
+-    def _locally_eligible(self, name, now):
++    def _locally_eligible(self, name, now, w=None):
+         b = self.state.get(name)
+         if b is None:
+             return False
+         self._rollover(b)
+         if self._prechecks(b) is not None:
+             return False
++        if w is None:
++            q = self.wait_q.get(name)
++            w = q[0] if q else None
++        if w is not None and w.phase == "page_subresource":
++            try:
++                b.page_book.precheck_child(w.page_key, "precheck",
++                                           w.page_capability)
++                return True
++            except PageUnitError:
++                return False
+         burst = float(b.cfg["burst"])
+         rate = float(b.cfg["rate_per_min"]) / 60.0
+         b.tokens = min(burst, b.tokens + max(0.0, now - b.last_refill) * rate)
+         b.last_refill = now
+-        return b.tokens >= 1.0 and b.active < int(b.cfg["concurrency"])
++        page_slots = b.page_book.slots_used if b.page_book else 0
++        return b.tokens >= 1.0 and (b.active + page_slots
++                                     < int(b.cfg["concurrency"]))
+ 
+-    def _enqueue(self, b, op, trace_id, deadline, wait=None):
++    def _enqueue(self, b, op, trace_id, deadline, wait=None,
++                 phase="per_request", page_key=None, page_capability=None):
+         self._seq += 1
+         w = Waiter(self._seq, b.name, op, trace_id, deadline, self._now(),
+                    last_reason=None if wait is None else wait[0],
+-                   last_retry=None if wait is None else wait[1])
++                   last_retry=None if wait is None else wait[1],
++                   phase=phase, page_key=page_key,
++                   page_capability=page_capability)
+         self.wait_q.setdefault(b.name, deque()).append(w)
+         self.waiter_map[w.seq] = w
+         import bisect
+@@ -789,6 +924,19 @@ class Governor:
+                 continue
+             self._rollover(b)
+             hard = self._prechecks(b)
++            if hard is None and w.phase == "page_subresource":
++                try:
++                    b.page_book.precheck_child(w.page_key, "precheck",
++                                               w.page_capability)
++                except PageUnitError as exc:
++                    if exc.code != "child_wait_for_slot":
++                        hard = (exc.code, 0.0)
++            if hard is None and w.phase == "page_open":
++                try:
++                    b.page_book.precheck_open(w.page_key, "precheck")
++                except PageUnitError as exc:
++                    if exc.code != "no_page_slot":
++                        hard = (exc.code, 0.0)
+             if hard:
+                 self._remove_waiter(w, "DENIED")
+                 w.result = self._deny_result(b, hard[0], hard[1],
+@@ -798,7 +946,14 @@ class Governor:
+         b = self.state[w.bucket]
+         self._remove_waiter(w, "GRANTED")
+         try:
+-            permit = self._issue(b, w.op, w.trace_id, probe=False)
++            if b.page_book is not None:
++                decision = self._try_issue(b, w.op, w.trace_id, w.phase,
++                                           w.page_key, w.page_capability)
++                if "permit" not in decision:
++                    raise StateError("corrupt", "page waiter lost eligibility")
++                permit = decision["permit"]
++            else:
++                permit = self._issue(b, w.op, w.trace_id, probe=False)
+         except Exception:
+             # 寫帳失敗：不發布證、原封回隊，向上抛（fail-closed）
+             w.state = "WAITING"
+@@ -926,20 +1081,65 @@ class Governor:
+             return ("daily_budget", _seconds_to_midnight())
+         return None
+ 
+-    def _try_issue(self, b: BucketState, op: str, trace_id) -> dict:
++    def _try_issue(self, b: BucketState, op: str, trace_id,
++                   phase="per_request", page_key=None,
++                   page_capability=None) -> dict:
+         now = self._now()
++        half_open_probe = (b.open_until is not None and now >= b.open_until
++                           and not b.cfg["protected"] and not b.give_up)
++        if phase == "page_subresource":
++            try:
++                b.page_book.precheck_child(page_key, uuid.uuid4().hex,
++                                           page_capability)
++            except PageUnitError as exc:
++                if exc.code == "child_wait_for_slot":
++                    return {"wait": (exc.code, 0.05)}
++                if exc.code == "page_hard_cap":
++                    self.audit.emit("page_hard_cap", bucket=b.name,
++                                    page_id=page_key.page_id)
++                return {"wait": (exc.code, 0.0)}
++            # A verified child is exempt from the bucket page token only.
++            # The global gate still charges every actual HTTP request.
++            if self.gate.enabled and not self.gate.can_grant(now):
++                return {"wait": ("global_rate_exhausted",
++                                 self.gate.seconds_to_next(now))}
++            if half_open_probe:
++                b.probe_outstanding = True
++                self.audit.emit("breaker_half_open", bucket=b.name)
++            permit = self._issue(b, op, trace_id, probe=half_open_probe,
++                                 phase=phase, page_key=page_key,
++                                 page_capability=page_capability)
++            if half_open_probe:
++                b.active_probe_id = permit["permit_id"]
++                self.store.append(EV_BRK, b=b.name, ev="halfopen",
++                                  ap=permit["permit_id"])
++            return {"permit": permit}
++        if phase == "page_open":
++            try:
++                b.page_book.precheck_open(page_key, "precheck")
++            except PageUnitError as exc:
++                return {"wait": (exc.code, 0.05)}
+         # H1-05 拒證分階段：全局令牌在桶令牌/探測名額之前（SPEC §6.7.3）。
+         # 全局無水時不設探測旗、不扣桶令牌——探測名額不白耗。
+         if self.gate.enabled and not self.gate.can_grant(now):
+             return {"wait": ("global_rate_exhausted",
+                              self.gate.seconds_to_next(now))}
+-        half_open_probe = (b.open_until is not None and now >= b.open_until
+-                           and not b.cfg["protected"] and not b.give_up)
+         if half_open_probe:
++            if phase == "page_open":
++                rate = b.cfg["rate_per_min"] / 60.0
++                b.tokens = min(float(b.cfg["burst"]),
++                               b.tokens + max(0.0, now - b.last_refill) * rate)
++                b.last_refill = now
++                if b.tokens < 1.0:
++                    return {"wait": ("rate_exhausted", (1.0 - b.tokens) / rate)}
++                if b.active + b.page_book.slots_used >= int(b.cfg["concurrency"]):
++                    return {"wait": ("no_slot", 0.05)}
++                b.tokens -= 1.0
+             b.probe_outstanding = True
+             b.opened_at_wall = b.opened_at_wall  # 保留
+             self.audit.emit("breaker_half_open", bucket=b.name)
+-            permit = self._issue(b, op, trace_id, probe=True, use_token=False)
++            permit = self._issue(b, op, trace_id, probe=True, use_token=False,
++                                 phase=phase, page_key=page_key)
+             b.active_probe_id = permit["permit_id"]
+             self.store.append(EV_BRK, b=b.name, ev="halfopen",
+                               ap=permit["permit_id"])
+@@ -949,13 +1149,16 @@ class Governor:
+         b.last_refill = now
+         if b.tokens < 1.0:
+             return {"wait": ("rate_exhausted", (1.0 - b.tokens) / rate)}
+-        if b.active >= int(b.cfg["concurrency"]):
++        page_slots = b.page_book.slots_used if b.page_book else 0
++        if b.active + page_slots >= int(b.cfg["concurrency"]):
+             earliest = min((p["_deadline"] for p in b.permits.values()), default=now)
+             return {"wait": ("no_slot", max(0.05, earliest - now))}
+         b.tokens -= 1.0
+-        return {"permit": self._issue(b, op, trace_id, probe=False)}
++        return {"permit": self._issue(b, op, trace_id, probe=False,
++                                       phase=phase, page_key=page_key)}
+ 
+-    def _issue(self, b: BucketState, op, trace_id, probe: bool, use_token=True) -> dict:
++    def _issue(self, b: BucketState, op, trace_id, probe: bool, use_token=True,
++               phase="per_request", page_key=None, page_capability=None) -> dict:
+         pid = uuid.uuid4().hex
+         lease = b.lease_s(self.default_lease())
+         now_wall = time.time()
+@@ -963,10 +1166,12 @@ class Governor:
+                   "trace_id": trace_id, "issued_at": round(now_wall, 3),
+                   "expires_at": round(now_wall + lease, 3),
+                   "lease_s": lease, "probe": probe,
+-                  "_deadline": self._now() + lease}
++                  "_deadline": self._now() + lease,
++                  "_phase": phase, "_page_id": page_key.page_id if page_key else None}
+         b.permits[pid] = permit
+         self.permit_index[pid] = (b.name, b.generation)   # §9 permit→世代
+-        b.active += 1
++        if phase == "per_request":
++            b.active += 1
+         b.daily_used += 1
+         b.counters["acquired"] += 1
+         # H1-05：每張已提交證恰扣全局一次（含探測證）。同鎖窗內已先行
+@@ -978,11 +1183,20 @@ class Governor:
+             gate_fields = {"e": self.gate.epoch, "g": fx(self.gate.tokens)}
+         # H0-02：領證即落盤（tk＝當下桶水位＋換算 wall 的補充基準）
+         self.store.append(EV_ACQ, b=b.name, id=pid, p=probe,
++                          ph=phase, pg=page_key.page_id if page_key else None,
+                           exp=permit["expires_at"],
+                           tk=[round(b.tokens, 6),
+                               round(time.time() - (time.monotonic()
+                                                    - b.last_refill), 3)],
+                           **gate_fields)
++        if phase == "page_open":
++            permit["page_capability"] = b.page_book.commit_open(page_key, pid)
++            self.audit.emit("page_open", bucket=b.name,
++                            page_id=page_key.page_id,
++                            context_id=page_key.context_id,
++                            top_target_id=page_key.top_target_id)
++        elif phase == "page_subresource":
++            b.page_book.commit_child(page_key, pid, page_capability)
+         return permit
+ 
+     def _gate_snap(self) -> dict:
+@@ -1010,6 +1224,36 @@ class Governor:
+         self.store.append(EV_DEN, b=b.name, **self._gate_snap())
+         return out
+ 
++    def page_control(self, action: str, bucket: str, page_id: str,
++                     context_id: str, top_target_id: str,
++                     page_capability: str) -> dict:
++        if action not in ("close", "heartbeat"):
++            raise RpcError("DENY_POLICY", "bad_params", "invalid page action")
++        self.reload_if_changed()
++        with self.cond:
++            b = self.state.get(bucket)
++            if b is None or b.page_book is None:
++                raise RpcError("DENY_POLICY", "page_unit_not_enabled",
++                               "page mode not enabled")
++            try:
++                key = PageKey(page_id, bucket, b.generation,
++                              context_id, top_target_id)
++                if action == "close":
++                    page = b.page_book.pages.get(page_id)
++                    if page is not None and page.key != key:
++                        raise PageUnitError("page_owner_mismatch")
++                    ok = b.page_book.close(page_id, page_capability)
++                else:
++                    b.page_book.heartbeat(key, page_capability)
++                    ok = True
++            except (ValueError, PageUnitError) as exc:
++                raise RpcError("DENY_POLICY", "bad_page_binding",
++                               str(exc)) from exc
++            self.audit.emit("page_" + action, bucket=bucket, page_id=page_id,
++                            ok=ok)
++            self._notify()
++            return {"ok": ok}
++
+     # ---------- 核心：complete ----------
+     def complete(self, permit_id: str, outcome: dict | None = None,
+                  error: str | None = None) -> dict:
+@@ -1059,7 +1303,10 @@ class Governor:
+                                               rec, hs, error)
+             if from_permits:
+                 rec = b.permits.pop(permit_id)
+-                b.active -= 1
++                if rec.get("_phase", "per_request") == "per_request":
++                    b.active -= 1
++                elif b.page_book is not None:
++                    b.page_book.settle(rec.get("_page_id"), permit_id)
+                 late = False
+             else:
+                 late = True
+@@ -1114,7 +1361,10 @@ class Governor:
+         """退役世代結案（§9）：late complete 只對其世代結帳，無熔斷語意。"""
+         if from_permits:
+             rec = dict(b.permits.pop(permit_id), settled=True)
+-            b.active -= 1
++            if rec.get("_phase", "per_request") == "per_request":
++                b.active -= 1
++            elif b.page_book is not None:
++                b.page_book.settle(rec.get("_page_id"), permit_id)
+             late = False
+         else:
+             late = True
+@@ -1210,7 +1460,10 @@ class Governor:
+                                 "probe_outstanding": b.probe_outstanding,
+                                 "give_up": b.give_up},
+                     "daily": {"used": b.daily_used, "limit": b.cfg.get("daily"), "date": b.date},
+-                    "concurrency": {"in_use": b.active, "limit": int(b.cfg["concurrency"])},
++                    "concurrency": {"in_use": b.active + (
++                        b.page_book.slots_used if b.page_book else 0),
++                        "limit": int(b.cfg["concurrency"])},
++                    "pages_open": b.page_book.slots_used if b.page_book else 0,
+                     "tokens": round(b.tokens, 3),
+                     "violations": b.violations,
+                     "counters": dict(b.counters),
+diff --git a/egressd/pageunit.py b/egressd/pageunit.py
+new file mode 100644
+index 0000000..79d179d
+--- /dev/null
++++ b/egressd/pageunit.py
+@@ -0,0 +1,183 @@
++"""Reusable page-lifetime accounting helper for L0 (no I/O or persistence).
++
++This helper owns page slots, per-page request counts and child in-flight caps.
++Governor must still own token debit, daily reservation, breaker checks, the
++request permit ledger, queueing, and its durable journal. Call precheck and
++commit while holding Governor's existing lock; commit only after a successful
++permit grant. Unknown children do not create a free page.
++"""
++from __future__ import annotations
++
++import time
++import secrets
++from dataclasses import dataclass, field
++from typing import Callable
++
++
++class PageUnitError(RuntimeError):
++    def __init__(self, code: str):
++        super().__init__(code)
++        self.code = code
++
++
++@dataclass(frozen=True)
++class PageKey:
++    page_id: str
++    bucket: str
++    generation: int
++    context_id: str
++    top_target_id: str
++
++    def __post_init__(self):
++        if (not isinstance(self.page_id, str) or
++                not 1 <= len(self.page_id) <= 64 or
++                not all(isinstance(x, str) and 1 <= len(x) <= 128 for x in
++                        (self.bucket, self.context_id, self.top_target_id)) or
++                type(self.generation) is not int or self.generation < 1):
++            raise ValueError("invalid page key")
++
++
++@dataclass
++class _Page:
++    key: PageKey
++    capability: str
++    deadline: float
++    request_count: int = 0
++    permits: dict[str, str] = field(default_factory=dict)
++    closing: bool = False
++
++
++class PageUnitBook:
++    """One bucket generation's transient page lifetimes.
++
++    `page_lease_s` is renewed by a sidecar heartbeat while the target lives.
++    A request permit settling never releases the page slot. Explicit close or
++    missing heartbeats mark the page closing; outstanding request permits keep
++    it allocated until their individual settlement/reaper path completes.
++    """
++
++    def __init__(self, *, bucket: str, generation: int, max_pages: int,
++                 page_hard_cap: int, child_inflight_cap: int,
++                 page_lease_s: float,
++                 clock: Callable[[], float] = time.monotonic):
++        if (not isinstance(bucket, str) or not bucket or
++                type(generation) is not int or generation < 1 or
++                any(type(x) is not int or x < 1 for x in
++                    (max_pages, page_hard_cap, child_inflight_cap)) or
++                not isinstance(page_lease_s, (int, float)) or
++                page_lease_s <= 0):
++            raise ValueError("invalid page policy")
++        self.bucket, self.generation = bucket, generation
++        self.max_pages = max_pages
++        self.page_hard_cap = page_hard_cap
++        self.child_inflight_cap = child_inflight_cap
++        self.page_lease_s = page_lease_s
++        self.clock = clock
++        self.pages: dict[str, _Page] = {}
++
++    def _binding(self, key: PageKey) -> None:
++        if key.bucket != self.bucket or key.generation != self.generation:
++            raise PageUnitError("page_bucket_generation_mismatch")
++
++    @property
++    def slots_used(self) -> int:
++        return len(self.pages)
++
++    def precheck_open(self, key: PageKey, permit_id: str) -> None:
++        self._binding(key)
++        if not permit_id:
++            raise PageUnitError("missing_permit")
++        if key.page_id in self.pages:
++            raise PageUnitError("duplicate_page_open")
++        if self.slots_used >= self.max_pages:
++            raise PageUnitError("no_page_slot")
++
++    def commit_open(self, key: PageKey, permit_id: str) -> str:
++        """Return a random bearer capability after the durable page grant.
++
++        Send it only to the trusted sidecar via the response; never log it.
++        """
++        self.precheck_open(key, permit_id)
++        capability = secrets.token_urlsafe(32)
++        self.pages[key.page_id] = _Page(
++            key, capability, deadline=self.clock() + self.page_lease_s,
++            request_count=1, permits={permit_id: "open"})
++        return capability
++
++    def precheck_child(self, key: PageKey, permit_id: str,
++                       capability: str) -> None:
++        self._binding(key)
++        p = self.pages.get(key.page_id)
++        if p is None:
++            raise PageUnitError("unknown_page")
++        if p.key != key:
++            raise PageUnitError("page_owner_mismatch")
++        if (not isinstance(capability, str) or not capability
++                or not secrets.compare_digest(p.capability, capability)):
++            raise PageUnitError("invalid_page_capability")
++        if p.closing or p.deadline <= self.clock():
++            raise PageUnitError("page_expired")
++        if not permit_id or permit_id in p.permits:
++            raise PageUnitError("duplicate_or_missing_permit")
++        if p.request_count >= self.page_hard_cap:
++            raise PageUnitError("page_hard_cap")
++        if sum(phase == "child" for phase in p.permits.values()) >= self.child_inflight_cap:
++            # Queue this child at the existing admission boundary; do not
++            # abort it merely because another child is still in flight.
++            raise PageUnitError("child_wait_for_slot")
++
++    def commit_child(self, key: PageKey, permit_id: str,
++                     capability: str) -> None:
++        """Call after Governor has reserved one daily unit, without a page token."""
++        self.precheck_child(key, permit_id, capability)
++        p = self.pages[key.page_id]
++        p.request_count += 1
++        p.permits[permit_id] = "child"
++
++    def settle(self, page_id: str, permit_id: str) -> bool:
++        """Idempotent request settlement; returns False on duplicate/unknown."""
++        p = self.pages.get(page_id)
++        if p is None or permit_id not in p.permits:
++            return False
++        del p.permits[permit_id]
++        if p.closing and not p.permits:
++            del self.pages[page_id]
++        return True
++
++    def heartbeat(self, key: PageKey, capability: str) -> None:
++        p = self.pages.get(key.page_id)
++        if p is None or p.key != key or p.closing or p.deadline <= self.clock():
++            raise PageUnitError("page_not_live")
++        if (not isinstance(capability, str) or not capability
++                or not secrets.compare_digest(p.capability, capability)):
++            raise PageUnitError("invalid_page_capability")
++        p.deadline = self.clock() + self.page_lease_s
++
++    def close(self, page_id: str, capability: str) -> bool:
++        p = self.pages.get(page_id)
++        if p is None:
++            return False
++        if (not isinstance(capability, str) or not capability
++                or not secrets.compare_digest(p.capability, capability)):
++            raise PageUnitError("invalid_page_capability")
++        p.closing = True
++        if not p.permits:
++            del self.pages[page_id]
++        return True
++
++    def reap(self) -> list[str]:
++        """Mark pages with missed heartbeats; request permits reap elsewhere."""
++        expired = []
++        for page_id, p in list(self.pages.items()):
++            if not p.closing and p.deadline <= self.clock():
++                expired.append(page_id)
++                self.close(page_id, p.capability)
++        return expired
++
++    def status(self, page_id: str) -> dict | None:
++        p = self.pages.get(page_id)
++        if p is None:
++            return None
++        return {"request_count": p.request_count, "inflight": len(p.permits),
++                "child_inflight": sum(v == "child" for v in p.permits.values()),
++                "closing": p.closing, "deadline": p.deadline}
+diff --git a/egressd/policy.py b/egressd/policy.py
+index eec8a72..44c9f18 100644
+--- a/egressd/policy.py
++++ b/egressd/policy.py
+@@ -18,7 +18,9 @@ DEFAULT_BREAKER = {
+ TOP_KEYS = {"version", "lease_s", "breaker", "buckets", "domains",
+             "egress_gate", "server"}
+ BUCKET_KEYS = {"rate_per_min", "burst", "concurrency", "daily",
+-               "protected", "lease_s", "breaker", "gate_weight"}
++               "protected", "lease_s", "breaker", "gate_weight",
++               "unit", "page_hard_cap", "child_inflight_cap", "page_lease_s",
++               "max_page_waiters"}
+ BREAKER_KEYS = {"window_s", "trip_count", "base_s", "max_s", "jitter"}
+ # l0.2（H1-05）：全域閘與服務面容量（正典：SPEC §6.7.2／提案 §2）
+ GATE_KEYS = {"rate_per_min", "burst", "max_waiters_total",
+@@ -154,6 +156,21 @@ def validate(policy: dict) -> dict:
+         if "concurrency" in b: _num(b["concurrency"], 1, 100000, f"{where}.concurrency", integer=True)
+         if "gate_weight" in b:
+             _int_strict(b["gate_weight"], 1, 100, f"{where}.gate_weight")
++        if b.get("unit", "request") not in ("request", "page"):
++            raise PolicyError(f"{where}.unit: request or page required")
++        if b.get("unit") == "page":
++            for key, lo, hi in (("page_hard_cap", 1, 100000),
++                                ("child_inflight_cap", 1, 1024),
++                                ("max_page_waiters", 1, 256)):
++                if key not in b:
++                    raise PolicyError(f"{where}.{key}: required in page mode")
++                _int_strict(b[key], lo, hi, f"{where}.{key}")
++            if "page_lease_s" not in b:
++                raise PolicyError(f"{where}.page_lease_s: required in page mode")
++            _num(b["page_lease_s"], 5, 86400, f"{where}.page_lease_s")
++        elif any(k in b for k in ("page_hard_cap", "child_inflight_cap",
++                                   "max_page_waiters", "page_lease_s")):
++            raise PolicyError(f"{where}: page limits require unit: page")
+         if b.get("daily") is not None:      # 省略或 null＝不限（SPEC §5）
+             _num(b["daily"], 1, 1e10, f"{where}.daily", integer=True)
+         if "protected" in b and not isinstance(b["protected"], bool):
+@@ -225,6 +242,7 @@ def load(path: str) -> tuple[dict, str]:
+         b.setdefault("burst", 1)
+         b.setdefault("concurrency", 1)
+         b.setdefault("protected", False)
++        b.setdefault("unit", "request")
+         b.setdefault("gate_weight", 1)
+         b["rate_per_min"] = float(b["rate_per_min"])
+         bb = dict(g)
+diff --git a/egressd/server.py b/egressd/server.py
+index 768ff94..5f03154 100644
+--- a/egressd/server.py
++++ b/egressd/server.py
+@@ -31,7 +31,7 @@ from .statestore import StateError
+ from . import __version__
+ 
+ DATA_METHODS = {"acquire", "complete", "state", "domains", "health",
+-                "gate_state"}
++                "gate_state", "page_close", "page_heartbeat"}
+ ADMIN_METHODS = {"breaker_reset", "shutdown", "policy_get", "health"}
+ KNOWN_METHODS = DATA_METHODS | ADMIN_METHODS
+ _WRITE_DEADLINE_S = 5.0
+@@ -276,7 +276,16 @@ class Daemon:
+             return g.acquire(params.get("bucket"), params.get("op"),
+                              params.get("timeout",
+                                         params.get("timeout_s", 0)),
+-                             params.get("trace_id"), params.get("host"))
++                             params.get("trace_id"), params.get("host"),
++                             params.get("page_id"), params.get("phase"),
++                             params.get("context_id"), params.get("top_target_id"),
++                             params.get("page_capability"))
++        if method in ("page_close", "page_heartbeat"):
++            return g.page_control("close" if method == "page_close" else "heartbeat",
++                                  params.get("bucket"), params.get("page_id"),
++                                  params.get("context_id"),
++                                  params.get("top_target_id"),
++                                  params.get("page_capability"))
+         if method == "complete":
+             return g.complete(params.get("permit_id"), params.get("outcome"),
+                               params.get("error"))
+diff --git a/egressd/statestore.py b/egressd/statestore.py
+index 8ec8540..1b4bbd6 100644
+--- a/egressd/statestore.py
++++ b/egressd/statestore.py
+@@ -293,7 +293,9 @@ class StateStore:
+             "permits": {pid: {"probe": p.get("probe"),
+                               "exp_w": p["expires_at"],
+                               "trace_id": p.get("trace_id"),
+-                              "op": p.get("op")}
++                              "op": p.get("op"),
++                              "phase": p.get("_phase", "per_request"),
++                              "page_id": p.get("_page_id")}
+                         for pid, p in b.permits.items()},
+             "closed": [dict(r) for r in b.closed],
+         }
+@@ -522,9 +524,11 @@ class StateStore:
+                 "trace_id": p.get("trace_id"), "issued_at": wall,
+                 "expires_at": float(p["exp_w"]),
+                 "lease_s": lease, "probe": p.get("probe"),
+-                "_deadline": mono + max(0.0, float(p["exp_w"]) - wall)}
++                "_deadline": mono + max(0.0, float(p["exp_w"]) - wall),
++                "_phase": p.get("phase", "per_request"),
++                "_page_id": p.get("page_id")}
+             gov.permit_index[pid] = (b.name, b.generation)
+-        b.active = len(b.permits)
++        b.active = sum(p["_phase"] == "per_request" for p in b.permits.values())
+         b.closed = deque(dict(r) for r in s["closed"])   # 手動修剪（§9）
+         for r in b.closed:
+             gov.permit_index.setdefault(r["permit_id"], (b.name, b.generation))
+@@ -550,9 +554,12 @@ class StateStore:
+                 "expires_at": float(ev["exp"]),
+                 "lease_s": b.lease_s(gov.default_lease()),
+                 "probe": ev.get("p"),
+-                "_deadline": mono + max(0.0, float(ev["exp"]) - wall)}
++                "_deadline": mono + max(0.0, float(ev["exp"]) - wall),
++                "_phase": ev.get("ph", "per_request"),
++                "_page_id": ev.get("pg")}
+             gov.permit_index[pid] = (b.name, b.generation)   # §9 索引重建
+-            b.active += 1
++            if ev.get("ph", "per_request") == "per_request":
++                b.active += 1
+             b.daily_used += 1
+             b.counters["acquired"] += 1
+             tk = ev.get("tk")
+@@ -586,8 +593,9 @@ class StateStore:
+             if ev.get("dup"):
+                 return                          # 重複歸證：不計（與 live 一致）
+             if pid in b.permits:
+-                b.permits.pop(pid)
+-                b.active -= 1
++                permit = b.permits.pop(pid)
++                if permit.get("_phase", "per_request") == "per_request":
++                    b.active -= 1
+             else:
+                 rec = next((r for r in b.closed if r["permit_id"] == pid), None)
+                 if rec is not None:
+@@ -619,8 +627,9 @@ class StateStore:
+                 b.throttles.clear()
+         elif t == EV_LXP:
+             if ev["id"] in b.permits:
+-                b.permits.pop(ev["id"])
+-                b.active -= 1
++                permit = b.permits.pop(ev["id"])
++                if permit.get("_phase", "per_request") == "per_request":
++                    b.active -= 1
+                 b.violations += 1
+                 gov._closed_append(b, {"permit_id": ev["id"], "bucket": b.name,
+                                        "probe": bool(ev.get("pr")),
+diff --git a/egressd_sidecar/browser_gate.py b/egressd_sidecar/browser_gate.py
+index 75eb74c..6d243d3 100644
+--- a/egressd_sidecar/browser_gate.py
++++ b/egressd_sidecar/browser_gate.py
+@@ -36,9 +36,15 @@ class BrowserGate:
+         settle. The adapter must close its context if abort_request fails.
+         """
+         try:
++            phase = getattr(request, "phase", "per_request")
++            page_fields = ({"phase": phase,
++                            "page_id": getattr(request, "page_id"),
++                            "top_target_id": getattr(request, "top_target_id"),
++                            "page_capability": getattr(request, "page_capability", None)}
++                           if phase != "per_request" else {})
+             await self.ledger.acquire(request.key, request.context_id,
+                                       request.url, request.method.lower(),
+-                                      timeout_s=timeout_s)
++                                      timeout_s=timeout_s, **page_fields)
+         except (GovernorDenied, AcquireUncertain, PairingError):
+             await request.abort_request()
+             return False
+diff --git a/egressd_sidecar/cdp.py b/egressd_sidecar/cdp.py
+index 35c031a..53ab327 100644
+--- a/egressd_sidecar/cdp.py
++++ b/egressd_sidecar/cdp.py
+@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
+ from typing import Awaitable, Callable
+ 
+ from .ledger import PairingError
++from .pageunit_classifier import Classifier
+ from .proxy import ProxyCredential, SessionRegistry
+ from .trace import TraceSink, redact_url
+ 
+@@ -189,6 +190,13 @@ class ManagedBrowser:
+         self._by_request: dict[tuple, tuple] = {}
+         self._by_network: dict[tuple, tuple] = {}
+         self._status: dict[tuple, int] = {}         # key -> 真實 HTTP 狀態
++        self._pages = Classifier()
++        self._page_open_events: dict[str, asyncio.Event] = {}
++        self._page_meta: dict[str, tuple[str, str, str, str]] = {}
++        self._pending_closes: set[str] = set()
++        self._page_degraded = False
++        self._heartbeat_tick = 0
++        self._page_locks: dict[str, asyncio.Lock] = {}
+         self._expire_task: asyncio.Task | None = None
+ 
+     # ---- 生命週期 ----------------------------------------------------------
+@@ -245,6 +253,8 @@ class ManagedBrowser:
+             conn.on("Page.loadEventFired", mb._on_load)
+             conn.on("Page.navigateFailed", mb._on_load)
+             conn.on("Fetch.requestPaused", mb._on_paused)
++            conn.on("Page.navigatedWithinDocument", mb._on_within_document)
++            conn.on("Page.frameNavigated", mb._on_frame_navigated)
+             conn.on("Fetch.authRequired", mb._on_auth)
+             conn.on("Network.responseReceived", mb._on_response)
+             conn.on("Network.loadingFinished", mb._on_finished)
+@@ -329,6 +339,8 @@ class ManagedBrowser:
+                     except Exception as exc:       # keep unresolved ID visible
+                         self.log("ANOMALY", reason="close_settle",
+                                  key=str(key)[:80], err=str(exc)[:120])
++            for page_id in list(self._page_meta):
++                await self._close_page(page_id)
+ 
+     # ---- context∕page ------------------------------------------------------
+ 
+@@ -428,9 +440,22 @@ class ManagedBrowser:
+                 "patterns": [{"urlPattern": "*"}],
+                 "handleAuthRequests": True}, session_id=sid)
+             await self.conn.send("Network.enable", {}, session_id=sid)
++            frame_id = None
++            if self._targets[sid].target_type == "page":
++                try:
++                    await self.conn.send("Page.enable", {}, session_id=sid)
++                    tree = await self.conn.send("Page.getFrameTree", {},
++                                                session_id=sid)
++                    frame_id = ((tree.get("frameTree") or {}).get("frame") or {}).get("id")
++                except Exception:
++                    self.log("ANOMALY", reason="main_frame_unknown", session=sid)
++            self._pages.attach(sid, ti["targetId"], ti.get("type", "other"),
++                               self._context_of_session(sid),
++                               parent_id=ti.get("parentId"),
++                               main_frame_id=frame_id)
+             if self._on_event is not None:
+                 domains = ["Runtime.enable", "Log.enable"]
+-                if self._targets[sid].target_type in {"page", "iframe"}:
++                if self._targets[sid].target_type == "iframe":
+                     domains.append("Page.enable")
+                 for domain in domains:
+                     try:
+@@ -449,6 +474,9 @@ class ManagedBrowser:
+     async def _on_detached(self, params, _sid):
+         sid = params.get("sessionId")
+         t = self._targets.pop(sid, None)
++        closing = self._pages.detach(sid) if sid else None
++        if closing:
++            await self._close_page(closing[0])
+         if t is not None:
+             for k in [k for k, v in self._by_request.items() if v[0] == sid]:
+                 key = self._by_request.pop(k)
+@@ -467,7 +495,123 @@ class ManagedBrowser:
+     def diagnostic_status(self) -> dict:
+         """Generic transport status; never contains page data or secrets."""
+         return {**self._diagnostic_counts,
+-                "incomplete": self._diagnostic_incomplete}
++                "incomplete": self._diagnostic_incomplete,
++                "page_degraded": self._page_degraded}
++
++    async def _close_page(self, page_id: str):
++        meta = self._page_meta.get(page_id)
++        if meta is None:
++            return
++        bucket, context_id, top_id, capability = meta
++        try:
++            await self.gate.ledger.gov.page_control(
++                "close", bucket=bucket, page_id=page_id,
++                context_id=context_id, top_target_id=top_id,
++                page_capability=capability)
++            self._page_meta.pop(page_id, None)
++            self._pending_closes.discard(page_id)
++        except Exception as exc:
++            self._pending_closes.add(page_id)
++            self._page_degraded = True
++            self.log("ANOMALY", reason="page_close_failed", err=str(exc)[:120])
++
++    async def _classify_paused(self, req, params, sid):
++        """Resolve the policy bucket before assigning a browser page epoch.
++
++        A child arriving while the main document waits for a permit remains
++        paused at Fetch. It must never be released without the open capability.
++        """
++        bucket = await self.gate.ledger.gov.bucket_for(req.url)
++        page_enabled = await self.gate.ledger.gov.page_enabled(bucket)
++        if not page_enabled:
++            return
++        if self._page_degraded:
++            raise RuntimeError("page_control_unresolved")
++        target = self._targets.get(sid)
++        if target is None:
++            raise RuntimeError("target_detached")
++        registered = self._pages.targets.get(sid)
++        if registered is None or registered.context_id != req.context_id:
++            raise RuntimeError("page_context_mismatch")
++        lock = self._page_locks.setdefault(target.target_id, asyncio.Lock())
++        async with lock:
++            decision = self._pages.classify(sid, params, bucket=bucket,
++                                            page_enabled=True)
++            if decision.close_previous:
++                await self._close_page(decision.close_previous[0])
++                if self._page_degraded:
++                    raise RuntimeError("old_page_close_unresolved")
++            if decision.phase == "abort":
++                raise RuntimeError(decision.reason or "page_aborted")
++            if (decision.phase != "per_request"
++                    and req.context_id != decision.context_id):
++                raise RuntimeError("page_context_mismatch")
++            if decision.phase == "defer":
++                event = self._page_open_events.setdefault(
++                    decision.page_id, asyncio.Event())
++            else:
++                event = None
++                if decision.phase == "page_open":
++                    self._page_open_events[decision.page_id] = asyncio.Event()
++        if event is not None:
++            await asyncio.wait_for(event.wait(), timeout=15)
++            # The main request may have failed or a later navigation may have
++            # replaced this epoch. Reclassify under the same target lock.
++            async with lock:
++                decision = self._pages.classify(sid, params, bucket=bucket,
++                                                page_enabled=True)
++            if decision.phase == "defer":
++                raise RuntimeError("page_open_still_pending")
++            if decision.phase == "abort":
++                raise RuntimeError("page_open_failed")
++            if (decision.phase != "per_request"
++                    and req.context_id != decision.context_id):
++                raise RuntimeError("page_context_mismatch")
++        if decision.phase != "per_request":
++            req.phase = decision.phase
++            req.page_id = decision.page_id
++            req.top_target_id = decision.top_target_id
++            req.page_capability = decision.capability
++        return decision
++
++    async def _finalize_page_open(self, decision, req, accepted):
++        if decision is None or decision.phase != "page_open":
++            return
++        try:
++            grant = await self.gate.ledger.grant_for(req.key)
++            if accepted and grant and grant.page_capability:
++                if self._pages.commit_open(decision.top_target_id,
++                                           decision.page_id,
++                                           grant.page_capability):
++                    self._page_meta[decision.page_id] = (
++                        grant.bucket, decision.context_id,
++                        decision.top_target_id, grant.page_capability)
++                    return
++                # The target was detached or navigated while acquiring. Close
++                # the orphaned slot by its daemon-issued capability.
++                self._page_meta[decision.page_id] = (
++                    grant.bucket, decision.context_id,
++                    decision.top_target_id, grant.page_capability)
++                await self._close_page(decision.page_id)
++                self._page_degraded = True
++            self._pages.fail_open(decision.top_target_id, decision.page_id)
++        finally:
++            event = self._page_open_events.pop(decision.page_id, None)
++            if event is not None:
++                event.set()
++
++    async def _on_within_document(self, params, sid):
++        closed = self._pages.within_document(sid, params.get("frameId"),
++                                             params.get("url", ""))
++        if closed:
++            await self._close_page(closed[0])
++
++    async def _on_frame_navigated(self, params, sid):
++        frame = params.get("frame") or {}
++        if not frame.get("parentId") and frame.get("id"):
++            self._pages.main_frame(sid, frame["id"])
++            self._pages.committed_main_url(sid, frame["id"],
++                                            frame.get("url", ""))
+ 
+     def _on_diagnostic(self, method: str, params: dict, sid: str | None):
+         """Synchronous, bounded dispatch; the trusted sink must offer_nowait."""
+@@ -515,9 +659,23 @@ class ManagedBrowser:
+                 await self.gate.on_failed(prev, "redirected_no_status")
+         self._hop_base[(sid, base)] = key
+         req = _CdpPaused(self, sid, params)
++        decision = None
+         try:
+-            await self.gate.on_paused(req, timeout_s=self.acquire_timeout_s)
++            try:
++                decision = await self._classify_paused(req, params, sid)
++            except Exception as exc:
++                await req.abort_request()
++                self.log("ANOMALY", reason="page_classification_failed",
++                         key=str(key)[:80], err=str(exc)[:120])
++                self._hop_base.pop((sid, base), None)
++                return
++            accepted = await self.gate.on_paused(
++                req, timeout_s=(max(5.0, self.acquire_timeout_s)
++                                if getattr(req, "phase", "per_request") != "per_request"
++                                else self.acquire_timeout_s))
++            await self._finalize_page_open(decision, req, accepted)
+         except Exception as exc:
++            await self._finalize_page_open(decision, req, False)
+             # gate 已把帳收口（abort＋settle error）後再拋的 PairingError
+             # （如 lease_expired_before_continue）不得讓事件任務裸掛。
+             self.log("ANOMALY", reason="on_paused", key=str(key)[:80],
+@@ -643,6 +801,23 @@ class ManagedBrowser:
+                 self.log("ANOMALY", reason="expire_loop", err=str(exc)[:120])
+ 
+     async def _expire_once(self):
++        for page_id in tuple(self._pending_closes):
++            await self._close_page(page_id)
++        self._heartbeat_tick += 1
++        if self._heartbeat_tick % 4 == 0:
++            for page_id, (bucket, context, top, capability) in list(
++                    self._page_meta.items()):
++                if page_id in self._pending_closes:
++                    continue
++                try:
++                    await self.gate.ledger.gov.page_control(
++                        "heartbeat", bucket=bucket, page_id=page_id,
++                        context_id=context, top_target_id=top,
++                        page_capability=capability)
++                except Exception as exc:
++                    self._page_degraded = True
++                    self.log("ANOMALY", reason="page_heartbeat_failed",
++                             err=str(exc)[:120])
+         async def abort(key):
+             sid = key[0]
+             # 契約（ledger.expire docstring）：abort 只處理瀏覽器 I/O，
+@@ -681,17 +856,20 @@ class ManagedBrowser:
+         bctx = self.contexts.pop(context_id, None)
+         if bctx is None:
+             return
++        sids = {s for s, t in self._targets.items()
++                if t.browser_context_id == bctx}
++        for page_id, (_, owner, _, _) in list(self._page_meta.items()):
++            if owner == context_id:
++                await self._close_page(page_id)
+         self.bctx_to_context.pop(bctx, None)
+         cred = self.credentials.pop(context_id, None)
+         if cred is not None:
+             self.registry.revoke(cred)
+         # 清掉該 context 所有 session 的追蹤表（ledger entry 留給
+         # expire/事件路徑結帳，這裡不碰帳）。
+-        sids = {s for s, t in self._targets.items()
+-                if self.bctx_to_context.get(t.browser_context_id)
+-                == context_id}
+         for s in sids:
+             self._targets.pop(s, None)
++            self._pages.detach(s)
+         for table in (self._by_network, self._by_request, self._hop_base):
+             for (s, rid) in [k for k in table if k[0] in sids]:
+                 table.pop((s, rid), None)
+@@ -710,6 +888,10 @@ class _CdpPaused:
+         self.context_id = mb._context_of_session(sid)
+         self.url = ev["request"]["url"]
+         self.method = ev["request"]["method"]
++        self.phase = "per_request"
++        self.page_id = None
++        self.top_target_id = None
++        self.page_capability = None
+         self._settled_pending = False
+ 
+     async def continue_request(self):
+diff --git a/egressd_sidecar/governor.py b/egressd_sidecar/governor.py
+index d77c25b..af39ca1 100644
+--- a/egressd_sidecar/governor.py
++++ b/egressd_sidecar/governor.py
+@@ -34,6 +34,7 @@ class Grant:
+     permit_id: str
+     bucket: str
+     lease_s: float
++    page_capability: str | None = None
+ 
+ 
+ class UnixGovernor:
+@@ -99,14 +100,25 @@ class UnixGovernor:
+             return str(max(choices)[1])
+         raise GovernorDenied("no_bucket_map")
+ 
++    async def page_enabled(self, bucket: str) -> bool:
++        state = await self._rpc("state", {"bucket": bucket}, self.rpc_timeout_s)
++        return (state.get("policy") or {}).get("unit") == "page"
++
+     async def acquire(self, bucket: str, op: str, trace_id: str,
+                       timeout_s: float = 0.0,
+-                      host: str | None = None) -> Grant:
++                      host: str | None = None, *, phase="per_request",
++                      page_id=None, context_id=None, top_target_id=None,
++                      page_capability=None) -> Grant:
+         timeout = max(self.rpc_timeout_s, timeout_s + 10)
+         params = {"bucket": bucket, "op": op,
+                   "trace_id": trace_id, "timeout_s": timeout_s}
+         if host:
+             params["host"] = host      # L0-1：daemon 第二道域閘（12-18）
++        if phase != "per_request":
++            params.update(phase=phase, page_id=page_id, context_id=context_id,
++                          top_target_id=top_target_id)
++            if page_capability is not None:
++                params["page_capability"] = page_capability
+         try:
+             result = await self._rpc("acquire", params, timeout)
+             if "deny" in result:
+@@ -119,13 +131,29 @@ class UnixGovernor:
+                     isinstance(lease, bool) or not isinstance(lease, (int, float)) or
+                     not math.isfinite(lease) or lease <= 0):
+                 raise ValueError("invalid permit")
+-            return Grant(pid, bkt, float(lease))
++            capability = permit.get("page_capability")
++            if phase == "page_open" and (not isinstance(capability, str)
++                                           or not capability):
++                raise ValueError("missing page capability")
++            return Grant(pid, bkt, float(lease), capability)
+         except GovernorDenied:
+             raise
+         except (OSError, TimeoutError, GovernorProtocolError, ValueError,
+                 KeyError, TypeError) as exc:
+             raise AcquireUncertain("acquire_uncertain") from exc
+ 
++    async def page_control(self, action: str, *, bucket: str, page_id: str,
++                           context_id: str, top_target_id: str,
++                           page_capability: str) -> None:
++        if action not in ("close", "heartbeat"):
++            raise ValueError("invalid page action")
++        await self._rpc("page_" + action,
++                        {"bucket": bucket, "page_id": page_id,
++                         "context_id": context_id,
++                         "top_target_id": top_target_id,
++                         "page_capability": page_capability},
++                        self.rpc_timeout_s)
++
+     async def complete(self, grant: Grant, *, status: int | None = None,
+                        error: str | None = None) -> None:
+         if (status is None) == (error is None):
+diff --git a/egressd_sidecar/ledger.py b/egressd_sidecar/ledger.py
+index 4656c45..3fd57f3 100644
+--- a/egressd_sidecar/ledger.py
++++ b/egressd_sidecar/ledger.py
+@@ -47,7 +47,9 @@ class PairingLedger:
+         self._acquire_tasks: set[asyncio.Task] = set()
+ 
+     async def acquire(self, key: Hashable, context: str, url: str,
+-                      op: str, *, timeout_s: float = 0.0) -> Grant:
++                      op: str, *, timeout_s: float = 0.0,
++                      phase="per_request", page_id=None,
++                      top_target_id=None, page_capability=None) -> Grant:
+         """Claim one slot before any RPC. Return only after a durable grant.
+ 
+         The caller MUST NOT continue the paused browser request until this
+@@ -76,8 +78,14 @@ class PairingLedger:
+             bucket = await self.gov.bucket_for(url)
+             # L0-1（12-18）：目的地 host 隨領證送 daemon 做第二道域閘
+             host = (urlparse(url).hostname or "").lower() or None
++            if phase == "per_request":
++                return await self.gov.acquire(bucket, op, str(key), timeout_s,
++                                              host=host)
+             return await self.gov.acquire(bucket, op, str(key), timeout_s,
+-                                          host=host)
++                                          host=host, phase=phase, page_id=page_id,
++                                          context_id=context,
++                                          top_target_id=top_target_id,
++                                          page_capability=page_capability)
+ 
+         started = self.clock()
+         task = asyncio.create_task(perform())
+@@ -114,6 +122,11 @@ class PairingLedger:
+                 raise asyncio.CancelledError
+         return grant
+ 
++    async def grant_for(self, key: Hashable) -> Grant | None:
++        async with self._lock:
++            entry = self._entries.get(key)
++            return entry.grant if entry is not None else None
++
+     async def quiesce(self, *, timeout_s: float = 75.0) -> None:
+         """Stop admission and await all claims, including their cancellation settlement.
+ 
+diff --git a/egressd_sidecar/pageunit_classifier.py b/egressd_sidecar/pageunit_classifier.py
+new file mode 100644
+index 0000000..2071753
+--- /dev/null
++++ b/egressd_sidecar/pageunit_classifier.py
+@@ -0,0 +1,254 @@
++"""CDP request-phase classifier for managed top-level browser pages.
++
++The caller supplies the domain-registry destination bucket for EACH request
++and the bucket's `unit: page` flag. This class never guesses a bucket from a
++URL. On unknown parent/frame lineage it chooses `per_request`, preventing a
++free child grant. No network I/O occurs here; the sidecar coordinates pending
++open grants and invokes `commit_open` before releasing deferred children.
++"""
++from __future__ import annotations
++
++import uuid
++from dataclasses import dataclass
++from urllib.parse import urlsplit, urlunsplit
++
++
++def canonical_main_url(url: str) -> str:
++    """Keep path and query; strip fragment and normalize default port/host."""
++    p = urlsplit(url)
++    if p.scheme.lower() not in ("http", "https") or not p.hostname:
++        raise ValueError("invalid main URL")
++    if p.username is not None or p.password is not None:
++        raise ValueError("userinfo forbidden")
++    port = p.port
++    host = p.hostname.lower().rstrip(".")
++    if ":" in host:
++        host = f"[{host}]"
++    default = 80 if p.scheme.lower() == "http" else 443
++    authority = host + (f":{port}" if port and port != default else "")
++    return urlunsplit((p.scheme.lower(), authority, p.path or "/", p.query, ""))
++
++
++@dataclass(frozen=True)
++class Decision:
++    phase: str
++    page_id: str | None = None
++    top_target_id: str | None = None
++    context_id: str | None = None
++    capability: str | None = None
++    reason: str | None = None
++    close_previous: tuple[str, str] | None = None
++
++
++@dataclass
++class _Target:
++    target_id: str
++    kind: str
++    context_id: str
++    parent_id: str | None
++    main_frame_id: str | None
++
++
++@dataclass
++class _Page:
++    page_id: str
++    context_id: str
++    target_id: str
++    bucket: str
++    main_url: str
++    state: str = "opening"  # opening, live, failed
++    capability: str | None = None
++
++
++class Classifier:
++    def __init__(self):
++        self.targets: dict[str, _Target] = {}  # CDP session -> target info
++        self.by_id: dict[str, str] = {}         # targetId -> CDP session
++        self.pages: dict[str, _Page] = {}      # top targetId -> current page
++        self.redirects: dict[tuple[str, str], str] = {}  # (session, Fetch ID) -> page ID
++        self.network_lineage: dict[tuple[str, str], str] = {}  # same Network ID
++        self.soft_epochs: dict[str, tuple[str, str]] = {}  # target -> (main URL, bucket)
++
++    def attach(self, session_id: str, target_id: str, kind: str,
++               context_id: str, *, parent_id: str | None = None,
++               main_frame_id: str | None = None) -> None:
++        """Call after Page.getFrameTree has identified the true main frame."""
++        if not all((session_id, target_id, context_id)):
++            raise ValueError("missing target identity")
++        self.targets[session_id] = _Target(target_id, kind, context_id,
++                                           parent_id, main_frame_id)
++        self.by_id[target_id] = session_id
++
++    def main_frame(self, session_id: str, frame_id: str) -> None:
++        t = self.targets.get(session_id)
++        if t and t.kind == "page":
++            t.main_frame_id = frame_id
++
++    def _top(self, session_id: str) -> _Target | None:
++        t = self.targets.get(session_id)
++        if not t or t.kind not in ("page", "iframe"):
++            return None
++        seen = set()
++        while t.kind != "page":
++            if not t.parent_id or t.target_id in seen:
++                return None
++            seen.add(t.target_id)
++            parent_session = self.by_id.get(t.parent_id)
++            parent = self.targets.get(parent_session) if parent_session else None
++            if not parent or parent.context_id != t.context_id:
++                return None
++            t = parent
++        return t
++
++    def classify(self, session_id: str, event: dict, *, bucket: str,
++                 page_enabled: bool) -> Decision:
++        if not page_enabled:
++            return Decision("per_request", reason="bucket_request_mode")
++        t = self.targets.get(session_id)
++        top = self._top(session_id)
++        if not t or not top or not top.main_frame_id:
++            return Decision("per_request", reason="unverified_top_frame")
++        request = event.get("request") or {}
++        url = request.get("url")
++        fetch_id = event.get("requestId")
++        if not isinstance(url, str) or not isinstance(fetch_id, str):
++            return Decision("per_request", reason="bad_cdp_event")
++        is_top_document = (t.kind == "page" and t.target_id == top.target_id
++                           and event.get("frameId") == top.main_frame_id
++                           and event.get("resourceType") == "Document")
++        old = self.pages.get(top.target_id)
++        redirected = event.get("redirectedRequestId")
++        netid = event.get("networkId")
++        if is_top_document and old:
++            prior = (self.redirects.get((session_id, redirected)) if redirected else None)
++            if prior is None and isinstance(netid, str):
++                prior = self.network_lineage.get((session_id, netid))
++            if prior is None:
++                prior = self.redirects.get((session_id, fetch_id))
++            if (prior == old.page_id and old.bucket == bucket
++                    and old.state != "failed"):
++                self.redirects[(session_id, fetch_id)] = old.page_id
++                if isinstance(netid, str):
++                    self.network_lineage[(session_id, netid)] = old.page_id
++                return self._child_decision(old)
++            # A repeated top-level fetch of the same main address belongs to
++            # the same page unit. The URL includes the query but no fragment.
++            try:
++                same_url = canonical_main_url(url) == old.main_url
++            except ValueError:
++                same_url = False
++            if same_url and old.bucket == bucket and old.state != "failed":
++                self.redirects[(session_id, fetch_id)] = old.page_id
++                if isinstance(netid, str):
++                    self.network_lineage[(session_id, netid)] = old.page_id
++                return self._child_decision(old)
++        if is_top_document:
++            # A genuinely changed main address starts a fresh page epoch.
++            closing = ((old.page_id, old.capability) if old and old.capability
++                       else None)
++            try:
++                main_url = canonical_main_url(url)
++            except ValueError:
++                return Decision("per_request", reason="invalid_main_url",
++                                close_previous=closing)
++            page = _Page(uuid.uuid4().hex, top.context_id, top.target_id,
++                         bucket, main_url)
++            self.pages[top.target_id] = page
++            self.soft_epochs.pop(top.target_id, None)
++            self.redirects[(session_id, fetch_id)] = page.page_id
++            if isinstance(netid, str):
++                self.network_lineage[(session_id, netid)] = page.page_id
++            return Decision("page_open", page.page_id, top.target_id,
++                            top.context_id, close_previous=closing)
++        soft = self.soft_epochs.get(top.target_id)
++        if old is None and soft and soft[1] == bucket:
++            page = _Page(uuid.uuid4().hex, top.context_id, top.target_id,
++                         bucket, soft[0])
++            self.pages[top.target_id] = page
++            self.soft_epochs.pop(top.target_id, None)
++            return Decision("page_open", page.page_id, top.target_id,
++                            top.context_id)
++        if old and old.bucket == bucket and old.state in ("opening", "live"):
++            return self._child_decision(old)
++        if old and old.bucket == bucket and old.state == "failed":
++            return Decision("abort", reason="page_open_failed")
++        if old is None and t.target_id == top.target_id:
++            return Decision("per_request", reason="no_verified_page")
++        return Decision("per_request", reason="different_bucket_or_page")
++
++    @staticmethod
++    def _child_decision(page: _Page) -> Decision:
++        if page.state == "opening":
++            return Decision("defer", page.page_id, page.target_id,
++                            page.context_id, reason="await_page_open")
++        return Decision("page_subresource", page.page_id, page.target_id,
++                        page.context_id, page.capability)
++
++    def commit_open(self, top_target_id: str, page_id: str,
++                    capability: str) -> bool:
++        page = self.pages.get(top_target_id)
++        if not page or page.page_id != page_id or page.state != "opening":
++            return False
++        if not capability:
++            raise ValueError("missing page capability")
++        page.state, page.capability = "live", capability
++        return True
++
++    def fail_open(self, top_target_id: str, page_id: str) -> bool:
++        page = self.pages.get(top_target_id)
++        if not page or page.page_id != page_id:
++            return False
++        page.state = "failed"
++        return True
++
++    def committed_main_url(self, session_id: str, frame_id: str, url: str) -> None:
++        """Call on a committed top-level navigation, including redirects."""
++        t = self.targets.get(session_id)
++        if not t or t.kind != "page" or frame_id != t.main_frame_id:
++            return
++        page = self.pages.get(t.target_id)
++        if page:
++            try:
++                page.main_url = canonical_main_url(url)
++            except ValueError:
++                pass
++
++    def within_document(self, session_id: str, frame_id: str,
++                        url: str) -> tuple[str, str] | None:
++        """Close a changed-URL epoch; return (page_id, capability) if live.
++
++        Sidecar must call daemon close with this capability and treat any
++        failure as unresolved. A fragment-only change keeps the current page.
++        The first request for the destination bucket opens a charged page.
++        """
++        t = self.targets.get(session_id)
++        if not t or t.kind != "page" or frame_id != t.main_frame_id:
++            return None
++        page = self.pages.get(t.target_id)
++        try:
++            next_url = canonical_main_url(url)
++        except ValueError:
++            next_url = None
++        if not page or next_url == page.main_url:
++            return None
++        self.pages.pop(t.target_id)
++        if next_url:
++            self.soft_epochs[t.target_id] = (next_url, page.bucket)
++        else:
++            self.soft_epochs.pop(t.target_id, None)
++        return (page.page_id, page.capability) if page.capability else None
++
++    def detach(self, session_id: str) -> tuple[str, str] | None:
++        t = self.targets.pop(session_id, None)
++        if not t:
++            return None
++        self.by_id.pop(t.target_id, None)
++        for key in [k for k in self.redirects if k[0] == session_id]:
++            self.redirects.pop(key, None)
++        for key in [k for k in self.network_lineage if k[0] == session_id]:
++            self.network_lineage.pop(key, None)
++        if t.kind != "page":
++            return None
++        self.soft_epochs.pop(t.target_id, None)
++        page = self.pages.pop(t.target_id, None)
++        return (page.page_id, page.capability) if page and page.capability else None
+diff --git a/tests/test_pageunit_integration.py b/tests/test_pageunit_integration.py
+new file mode 100644
+index 0000000..4dc90f7
+--- /dev/null
++++ b/tests/test_pageunit_integration.py
+@@ -0,0 +1,355 @@
++"""L0 page-unit contract tests against the actual Governor and CDP gate.
++
++Run independently: python -m unittest discover -s tests -p 'test_pageunit_integration.py' -v
++All requests are synthetic CDP events. No external site or Chromium is needed.
++The randomized trace has a fixed seed and checks the accounting invariants
++after every operation, so a failure reproduces from the recorded step.
++"""
++import asyncio
++import random
++import tempfile
++import unittest
++from pathlib import Path
++
++import yaml
++
++from egressd.core import Governor
++from egressd.statestore import StateStore
++from egressd_sidecar.browser_gate import BrowserGate
++from egressd_sidecar.cdp import ManagedBrowser, _Target
++from egressd_sidecar.governor import Grant, GovernorDenied
++from egressd_sidecar.ledger import PairingLedger
++
++
++class Clock:
++    def __init__(self):
++        self.now = 0.0
++
++    def __call__(self):
++        return self.now
++
++
++class Audit:
++    def __init__(self):
++        self.events = []
++
++    def emit(self, name, **fields):
++        self.events.append((name, fields))
++
++
++def policy(**overrides):
++    page = {"rate_per_min": 60, "burst": 3, "concurrency": 2,
++            "daily": 50, "unit": "page", "page_hard_cap": 9,
++            "child_inflight_cap": 2, "page_lease_s": 10,
++            "max_page_waiters": 5, "protected": True}
++    page.update(overrides)
++    return {"version": 1, "lease_s": 8,
++            "buckets": {"site": page}, "domains": {"site.test": "site"}}
++
++
++class GovernorCase(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.path = Path(self.tmp.name) / "policy.yaml"
++        self.path.write_text(yaml.safe_dump(policy()), encoding="utf-8")
++        self.clock = Clock()
++        self.audit = Audit()
++        self.g = Governor(str(self.path), self.audit, clock=self.clock)
++        self.addCleanup(self.g._reaper_stop.set)
++
++    def acquire(self, phase, page="p", context="ctx", target="tab",
++                cap=None, timeout=0):
++        return self.g.acquire("site", "get", timeout_s=timeout,
++                              host="site.test", phase=phase,
++                              page_id=page, context_id=context,
++                              top_target_id=target, page_capability=cap)
++
++    def test_page_credit_daily_owner_and_close(self):
++        first = self.acquire("page_open")["permit"]
++        cap = first["page_capability"]
++        self.assertEqual(self.g.state_snapshot("site")["tokens"], 2)
++        self.g.complete(first["permit_id"], {"http_status": 200})
++        self.assertEqual(self.g.state_snapshot("site")["concurrency"]["in_use"], 1)
++        child = self.acquire("page_subresource", cap=cap)["permit"]
++        self.assertEqual(self.g.state_snapshot("site")["tokens"], 2)
++        self.assertEqual(self.g.state_snapshot("site")["daily"]["used"], 2)
++        self.assertEqual(self.acquire("page_subresource", context="other", cap=cap)
++                         ["deny"]["reason"], "page_owner_mismatch")
++        self.assertTrue(self.g.page_control("close", "site", "p", "ctx", "tab", cap)["ok"])
++        self.assertEqual(self.acquire("page_subresource", cap=cap)["deny"]["reason"],
++                         "page_expired")
++        self.assertEqual(self.g.state_snapshot("site")["pages_open"], 1)
++        self.g.complete(child["permit_id"], {"http_status": 200})
++        self.assertEqual(self.g.state_snapshot("site")["pages_open"], 0)
++
++    def test_child_queue_wakes_without_token_or_refund(self):
++        first = self.acquire("page_open")["permit"]
++        cap = first["page_capability"]
++        a = self.acquire("page_subresource", cap=cap)["permit"]
++        b = self.acquire("page_subresource", cap=cap)["permit"]
++        import threading
++        result = []
++        worker = threading.Thread(target=lambda: result.append(
++            self.acquire("page_subresource", cap=cap, timeout=2)))
++        worker.start()
++        try:
++            import time
++            until = time.monotonic() + 2
++            while self.g.waiters_total == 0 and time.monotonic() < until:
++                time.sleep(.005)
++            self.assertEqual(self.g.waiters_total, 1)
++            token = self.g.state_snapshot("site")["tokens"]
++            self.g.complete(a["permit_id"], {"http_status": 200})
++            worker.join(2)
++            self.assertFalse(worker.is_alive())
++            self.assertIn("permit", result[0])
++            self.assertEqual(self.g.state_snapshot("site")["tokens"], token)
++            self.assertEqual(self.g.state_snapshot("site")["daily"]["used"], 4)
++        finally:
++            for p in (first, b):
++                self.g.complete(p["permit_id"], {"http_status": 200})
++            if result and "permit" in result[0]:
++                self.g.complete(result[0]["permit"]["permit_id"], {"http_status": 200})
++
++    def test_randomized_accounting_oracle(self):
++        rng = random.Random(20261221)
++        pages = {}
++        permits = {}
++        opens = 0
++        for step in range(240):
++            choice = rng.choice(("open", "child", "settle", "close", "tick"))
++            if choice == "open":
++                page = f"p{step}"
++                result = self.acquire("page_open", page=page)
++                if "permit" in result:
++                    pages[page] = result["permit"]["page_capability"]
++                    permits[result["permit"]["permit_id"]] = page
++                    opens += 1
++            elif choice == "child" and pages:
++                page = rng.choice(list(pages))
++                result = self.acquire("page_subresource", page=page,
++                                      cap=pages[page])
++                if "permit" in result:
++                    permits[result["permit"]["permit_id"]] = page
++            elif choice == "settle" and permits:
++                pid = rng.choice(list(permits))
++                self.g.complete(pid, {"http_status": 200})
++                permits.pop(pid)
++            elif choice == "close" and pages:
++                page = rng.choice(list(pages))
++                self.g.page_control("close", "site", page, "ctx", "tab",
++                                    pages.pop(page))
++            else:
++                self.clock.now += rng.random() * .8
++            state = self.g.state_snapshot("site")
++            book = self.g.state["site"].page_book
++            self.assertEqual(state["pages_open"], len(book.pages), step)
++            self.assertEqual(state["concurrency"]["in_use"], book.slots_used,
++                             step)
++            self.assertLessEqual(book.slots_used, 2, step)
++            self.assertEqual(state["daily"]["used"], state["counters"]["acquired"],
++                             step)
++            self.assertGreaterEqual(state["tokens"], 0, step)
++            self.assertLessEqual(state["tokens"], 3, step)
++        self.assertGreater(opens, 0)
++
++    def test_restart_keeps_spend_but_invalidates_page_capability(self):
++        # StateStore is the production journal, with a real snapshot/replay.
++        self.g._reaper_stop.set()
++        self.g = Governor(str(self.path), self.audit, clock=self.clock,
++                          store=StateStore(Path(self.tmp.name) / "state", self.audit))
++        first = self.acquire("page_open")["permit"]
++        cap = first["page_capability"]
++        daily = self.g.state_snapshot("site")["daily"]["used"]
++        self.g._reaper_stop.set()
++        self.g.store.close()
++        replay = Governor(str(self.path), self.audit, clock=self.clock,
++                          store=StateStore(Path(self.tmp.name) / "state", self.audit))
++        try:
++            self.assertEqual(replay.state_snapshot("site")["daily"]["used"], daily)
++            self.assertEqual(replay.state_snapshot("site")["pages_open"], 0)
++            denied = replay.acquire("site", "get", host="site.test",
++                                    phase="page_subresource", page_id="p",
++                                    context_id="ctx", top_target_id="tab",
++                                    page_capability=cap)
++            self.assertEqual(denied["deny"]["reason"], "unknown_page")
++        finally:
++            replay._reaper_stop.set()
++            replay.store.close()
++
++    def test_global_gate_charges_every_request_while_bucket_charges_page(self):
++        self.g._reaper_stop.set()
++        p = policy()
++        p["egress_gate"] = {"rate_per_min": 1, "burst": 2}
++        self.path.write_text(yaml.safe_dump(p), encoding="utf-8")
++        governed = Governor(str(self.path), self.audit, clock=self.clock,
++                            store=StateStore(Path(self.tmp.name) / "gate", self.audit))
++        try:
++            first = governed.acquire("site", "get", host="site.test",
++                                     phase="page_open", page_id="one",
++                                     context_id="ctx", top_target_id="tab")["permit"]
++            args = dict(host="site.test", phase="page_subresource",
++                        page_id="one", context_id="ctx", top_target_id="tab",
++                        page_capability=first["page_capability"])
++            child = governed.acquire("site", "get", **args)["permit"]
++            denied = governed.acquire("site", "get", **args)
++            self.assertEqual(denied["deny"]["reason"], "global_rate_exhausted")
++            self.assertEqual(governed.state_snapshot("site")["tokens"], 2)
++            self.assertEqual(governed.state_snapshot("site")["daily"]["used"], 2)
++            self.assertEqual(governed.gate_state()["tokens"], 0)
++            governed.complete(child["permit_id"], {"http_status": 200})
++            governed.complete(first["permit_id"], {"http_status": 200})
++        finally:
++            governed._reaper_stop.set()
++            governed.store.close()
++
++
++class FakeConnection:
++    def __init__(self):
++        self.commands = []
++
++    async def send(self, method, params=None, session_id=None, **kwargs):
++        self.commands.append((method, params, session_id))
++        return {}
++
++
++class DirectGovernor:
++    """The real Governor behind the same async methods as the UDS client."""
++    def __init__(self, core):
++        self.core = core
++
++    async def bucket_for(self, url):
++        return "site"
++
++    async def page_enabled(self, bucket):
++        return self.core.state_snapshot(bucket)["policy"].get("unit") == "page"
++
++    async def acquire(self, bucket, op, trace_id, timeout_s=0, host=None,
++                      **page_fields):
++        answer = self.core.acquire(bucket, op, timeout_s, trace_id, host,
++                                   **page_fields)
++        if "deny" in answer:
++            raise GovernorDenied(answer["deny"]["reason"])
++        p = answer["permit"]
++        return Grant(p["permit_id"], bucket, p["lease_s"],
++                     p.get("page_capability"))
++
++    async def complete(self, grant, *, status=None, error=None):
++        self.core.complete(grant.permit_id,
++                           {"http_status": status} if status else None, error)
++
++    async def page_control(self, action, **fields):
++        self.core.page_control(action, fields["bucket"], fields["page_id"],
++                               fields["context_id"], fields["top_target_id"],
++                               fields["page_capability"])
++
++
++class CDPFlow(unittest.IsolatedAsyncioTestCase):
++    async def asyncSetUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.path = Path(self.tmp.name) / "policy.yaml"
++        self.path.write_text(yaml.safe_dump(policy()), encoding="utf-8")
++        self.core = Governor(str(self.path), Audit())
++        self.conn = FakeConnection()
++        self.gov = DirectGovernor(self.core)
++        self.ledger = PairingLedger(self.gov)
++        self.browser = ManagedBrowser(self.conn, None, BrowserGate(self.ledger),
++                                      None)
++        self.browser.bctx_to_context["browser_ctx"] = "ctx"
++        self.browser._targets["sid"] = _Target("sid", "browser_ctx", "tab", "page")
++        self.browser._pages.attach("sid", "tab", "page", "ctx",
++                                   main_frame_id="main")
++
++    async def asyncTearDown(self):
++        self.core._reaper_stop.set()
++        self.tmp.cleanup()
++
++    def event(self, rid, url="https://site.test/a", kind="Document"):
++        return {"requestId": rid, "networkId": rid, "frameId": "main",
++                "resourceType": kind, "request": {"url": url, "method": "GET"}}
++
++    async def test_same_address_repeated_and_child_use_one_token(self):
++        for rid, kind in (("main", "Document"), ("again", "Document"),
++                          ("image", "Image")):
++            await self.browser._on_paused(self.event(rid, kind=kind), "sid")
++            self.assertEqual(self.conn.commands[-1][0], "Fetch.continueRequest")
++            await self.browser.gate.on_finished(("sid", rid), 200)
++        state = self.core.state_snapshot("site")
++        self.assertEqual((state["daily"]["used"], state["tokens"],
++                          state["pages_open"]), (3, 2, 1))
++        await self.browser._close_page(next(iter(self.browser._page_meta)))
++        self.assertEqual(self.core.state_snapshot("site")["pages_open"], 0)
++
++    async def test_main_failure_blocks_children(self):
++        # Exhaust daily credits before the document arrives. No child permit
++        # may be issued from a failed page epoch.
++        self.core.state["site"].daily_used = 50
++        await self.browser._on_paused(self.event("main"), "sid")
++        await self.browser._on_paused(self.event("image", kind="Image"), "sid")
++        self.assertEqual([m for m, _, _ in self.conn.commands],
++                         ["Fetch.failRequest", "Fetch.failRequest"])
++        self.assertEqual(self.core.state_snapshot("site")["pages_open"], 0)
++
++    async def test_same_bucket_redirect_uses_current_page(self):
++        main = self.event("first", "https://site.test/a")
++        main["networkId"] = "network"
++        await self.browser._on_paused(main, "sid")
++        self.browser._status[("sid", "first")] = 302
++        redirected = self.event("second", "https://site.test/b")
++        redirected.update(networkId="network", redirectedRequestId="first")
++        await self.browser._on_paused(redirected, "sid")
++        await self.browser.gate.on_finished(("sid", "second"), 200)
++        state = self.core.state_snapshot("site")
++        self.assertAlmostEqual(state["tokens"], 2, delta=.1)
++        self.assertEqual((state["daily"]["used"], state["pages_open"]), (2, 1))
++
++    async def test_changed_main_address_opens_next_page(self):
++        await self.browser._on_paused(self.event("first"), "sid")
++        await self.browser.gate.on_finished(("sid", "first"), 200)
++        await self.browser._on_within_document(
++            {"frameId": "main", "url": "https://site.test/b"}, "sid")
++        self.assertEqual(self.core.state_snapshot("site")["pages_open"], 0)
++        await self.browser._on_paused(
++            self.event("next", "https://site.test/api", "XHR"), "sid")
++        await self.browser.gate.on_finished(("sid", "next"), 200)
++        state = self.core.state_snapshot("site")
++        self.assertAlmostEqual(state["tokens"], 1, delta=.1)
++        self.assertEqual((state["daily"]["used"], state["pages_open"]), (2, 1))
++
++    async def test_child_429_trips_existing_breaker(self):
++        await self.browser._on_paused(self.event("main"), "sid")
++        await self.browser.gate.on_finished(("sid", "main"), 200)
++        for rid in ("bad1", "bad2"):
++            await self.browser._on_paused(self.event(rid, kind="Image"), "sid")
++            await self.browser.gate.on_finished(("sid", rid), 429)
++        await self.browser._on_paused(self.event("blocked", kind="Image"), "sid")
++        self.assertEqual(self.conn.commands[-1][0], "Fetch.failRequest")
++        self.assertEqual(self.core.state_snapshot("site")["daily"]["used"], 3)
++
++    async def test_failed_page_close_remains_retryable_and_degraded(self):
++        await self.browser._on_paused(self.event("main"), "sid")
++        await self.browser.gate.on_finished(("sid", "main"), 200)
++        page_id = next(iter(self.browser._page_meta))
++        original = self.gov.page_control
++        calls = 0
++
++        async def flaky(action, **fields):
++            nonlocal calls
++            calls += 1
++            if calls == 1:
++                raise OSError("temporary UDS failure")
++            return await original(action, **fields)
++
++        self.gov.page_control = flaky
++        await self.browser._close_page(page_id)
++        self.assertTrue(self.browser.diagnostic_status()["page_degraded"])
++        self.assertIn(page_id, self.browser._pending_closes)
++        self.assertEqual(self.core.state_snapshot("site")["pages_open"], 1)
++        await self.browser._expire_once()
++        self.assertNotIn(page_id, self.browser._pending_closes)
++        self.assertEqual(self.core.state_snapshot("site")["pages_open"], 0)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_pageunit_uds.py b/tests/test_pageunit_uds.py
+new file mode 100644
+index 0000000..ab81a64
+--- /dev/null
++++ b/tests/test_pageunit_uds.py
+@@ -0,0 +1,70 @@
++"""Real JSONL/UDS page-unit acceptance tests for Linux/WSL CI.
++
++Unlike the in-memory oracle, these tests exercise server dispatch and the
++durable journal. They use only the repo's local daemon fixture, no web site.
++The sandbox used to author this patch disallows AF_UNIX sockets; run in CI.
++"""
++from conftest import base_policy
++
++
++PAGE = {"unit": "page", "rate_per_min": 60, "burst": 3,
++        "concurrency": 2, "daily": 10, "page_hard_cap": 4,
++        "child_inflight_cap": 1, "page_lease_s": 10,
++        "max_page_waiters": 4, "protected": True}
++
++
++def _params(phase, page="p", cap=None):
++    args = {"phase": phase, "page_id": page,
++            "context_id": "context", "top_target_id": "target",
++            "host": "127.0.0.1"}
++    if cap is not None:
++        args["page_capability"] = cap
++    return args
++
++
++def test_real_rpc_dispatch_open_child_close_and_daily(daemon_factory):
++    d = daemon_factory(policy=base_policy(buckets={"fixture": PAGE}))
++    initial = d.result("state", {"bucket": "fixture"})
++    main = d.acquire(**_params("page_open"))["permit"]
++    assert main["page_capability"]
++    d.complete(main["permit_id"])
++    child = d.acquire(**_params("page_subresource",
++                                cap=main["page_capability"]))["permit"]
++    # The second child queues/denies while the first holds the child cap.
++    assert d.acquire(**_params("page_subresource",
++                               cap=main["page_capability"]))["deny"]["reason"] \
++        == "child_wait_for_slot"
++    state = d.result("state", {"bucket": "fixture"})
++    assert state["pages_open"] == 1
++    assert state["tokens"] > initial["tokens"] - 1.1
++    assert state["daily"]["used"] == 2
++    assert state["concurrency"]["in_use"] == 1
++    d.complete(child["permit_id"])
++    assert d.result("page_close", {"bucket": "fixture", **_params(
++        "page_subresource", cap=main["page_capability"])})["ok"]
++    assert d.result("state", {"bucket": "fixture"})["pages_open"] == 0
++
++
++def test_real_rpc_phase_validation_and_request_compatibility(daemon_factory):
++    d = daemon_factory(policy=base_policy(buckets={"fixture": PAGE}))
++    assert d.error("acquire", {"bucket": "fixture", "op": "get",
++                               "phase": "typo"})["code"] == "bad_params"
++    legacy = d.acquire()["permit"]
++    assert "page_capability" not in legacy
++    d.complete(legacy["permit_id"])
++    wrong = d.acquire(**_params("page_subresource", cap="bad"))
++    assert wrong["deny"]["reason"] == "unknown_page"
++
++
++def test_real_rpc_restart_invalidates_page_but_keeps_daily(daemon_factory):
++    d = daemon_factory(policy=base_policy(buckets={"fixture": PAGE}))
++    main = d.acquire(**_params("page_open"))["permit"]
++    daily = d.result("state", {"bucket": "fixture"})["daily"]["used"]
++    d.kill9()
++    resumed = d.reopen()
++    state = resumed.result("state", {"bucket": "fixture"})
++    assert state["pages_open"] == 0
++    assert state["daily"]["used"] == daily
++    refused = resumed.acquire(**_params("page_subresource",
++                                         cap=main["page_capability"]))
++    assert refused["deny"]["reason"] == "unknown_page"
