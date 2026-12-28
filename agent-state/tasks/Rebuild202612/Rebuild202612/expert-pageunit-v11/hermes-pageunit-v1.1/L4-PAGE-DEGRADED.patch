@@ -1,0 +1,79 @@
+diff --git a/realestate/managed_browser.py b/realestate/managed_browser.py
+index 634de07..24ecea5 100644
+--- a/realestate/managed_browser.py
++++ b/realestate/managed_browser.py
+@@ -114,6 +114,13 @@ async def _render_one(url: str, *, js: str | None, wait_js: str | None,
+         try:
+             if mb is not None:
+                 await mb.close()
++                # A failed page close is logged by L0 and returned as transport
++                # status. Do not publish a scan as complete with unresolved
++                # page accounting, even when DOM extraction succeeded.
++                if (primary_error is None
++                        and mb.diagnostic_status().get("page_degraded")):
++                    cleanup_errors.append(RuntimeError(
++                        "browser_page_accounting_degraded"))
+         except BaseException as exc:
+             cleanup_errors.append(exc)
+             if diagnostic_sink is not None:
+diff --git a/tests/test_pageunit_degraded.py b/tests/test_pageunit_degraded.py
+new file mode 100644
+index 0000000..2ce724b
+--- /dev/null
++++ b/tests/test_pageunit_degraded.py
+@@ -0,0 +1,55 @@
++"""L4 must not publish a successful render after L0 page-close failure."""
++import asyncio
++
++import pytest
++
++from realestate import managed_browser as subject
++
++
++class _Proxy:
++    def __init__(self, *_):
++        pass
++
++    async def start(self, port=0):
++        return 12345
++
++    async def close(self):
++        pass
++
++
++class _Browser:
++    @classmethod
++    async def launch(cls, *_args, **_kwargs):
++        return cls()
++
++    async def new_context(self, _):
++        pass
++
++    async def new_page(self, _):
++        return {"targetId": "tab"}
++
++    async def navigate(self, *_args, **_kwargs):
++        return {}
++
++    async def evaluate(self, *_args, **_kwargs):
++        return [{"id": "row"}]
++
++    async def close(self):
++        # L0 records a close failure as status; its close() returns normally.
++        pass
++
++    def diagnostic_status(self):
++        return {"page_degraded": True}
++
++
++def test_page_degraded_turns_successful_dom_into_source_failure(monkeypatch):
++    class _OneArg:
++        def __init__(self, *_):
++            pass
++
++    monkeypatch.setattr(subject, "_load_sidecar", lambda: (
++        _OneArg, _Browser, _OneArg, _OneArg, _Proxy, _OneArg))
++    with pytest.raises(RuntimeError, match="browser_page_accounting_degraded"):
++        asyncio.run(subject._render_one(
++            "https://fixture.test/page", js="1", wait_js=None, settle_s=0,
++            timeout_s=1, user_agent=None, executable="synthetic"))

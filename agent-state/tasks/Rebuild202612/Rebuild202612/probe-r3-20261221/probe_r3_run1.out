@@ -1,0 +1,109 @@
+{
+ "results": [
+  {
+   "case": "gate_off",
+   "page_unit_arg": false,
+   "decisions": [],
+   "phases": [],
+   "frameNavigated_seen": 2,
+   "diagnostics": {
+    "enable_failures": 0,
+    "callback_failures": 0,
+    "dispatch_dropped": 0,
+    "incomplete": false,
+    "page_degraded": false
+   },
+   "pages_open_after": 0,
+   "acquired": 14,
+   "completed": 14,
+   "denied": 0,
+   "server_hits": 7
+  },
+  {
+   "case": "gate_on",
+   "page_unit_arg": true,
+   "decisions": [
+    {
+     "url": "0.1:33975/main",
+     "rtype": "Document",
+     "phase": "page_open"
+    },
+    {
+     "url": "0.1:33975/img1",
+     "rtype": "Image",
+     "phase": "page_subresource"
+    },
+    {
+     "url": ".0.1:33975/js1",
+     "rtype": "Script",
+     "phase": "page_subresource"
+    },
+    {
+     "url": "0.1:33975/main",
+     "rtype": "Document",
+     "phase": "page_reload"
+    },
+    {
+     "url": "0.1:33975/img1",
+     "rtype": "Image",
+     "phase": "page_subresource"
+    },
+    {
+     "url": ".0.1:33975/js1",
+     "rtype": "Script",
+     "phase": "page_subresource"
+    },
+    {
+     "url": "75/favicon.ico",
+     "rtype": "Other",
+     "phase": "page_subresource"
+    }
+   ],
+   "phases": [
+    "page_open",
+    "page_reload",
+    "page_subresource"
+   ],
+   "frameNavigated_seen": 2,
+   "diagnostics": {
+    "enable_failures": 0,
+    "callback_failures": 0,
+    "dispatch_dropped": 0,
+    "incomplete": false,
+    "page_degraded": false
+   },
+   "pages_open_after": 0,
+   "acquired": 14,
+   "completed": 14,
+   "denied": 0,
+   "server_hits": 7
+  }
+ ],
+ "checks": [
+  {
+   "name": "gate_off: no page phases in classifier",
+   "ok": true
+  },
+  {
+   "name": "gate_off: Page.frameNavigated WAS seen (precondition active)",
+   "ok": true
+  },
+  {
+   "name": "gate_off: no diagnostics enable failures",
+   "ok": true
+  },
+  {
+   "name": "gate_off: daemon never opened a page",
+   "ok": true
+  },
+  {
+   "name": "gate_off: all granted requests settled",
+   "ok": true
+  },
+  {
+   "name": "gate_on: page phases DID appear (control)",
+   "ok": true
+  }
+ ]
+}
+RERUN_EXIT=0

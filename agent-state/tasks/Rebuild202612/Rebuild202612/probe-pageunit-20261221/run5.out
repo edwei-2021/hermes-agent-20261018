@@ -1,0 +1,271 @@
+{
+ "scenarios": [
+  {
+   "scenario": "S1 main+children(img,js,delayed img)",
+   "tokens_used": 1.0,
+   "daily_requests": 5,
+   "server_hits": 5,
+   "pages_open_after": 1,
+   "acquired": 5,
+   "completed": 5,
+   "expected_pages": 1,
+   "page_ok": true
+  },
+  {
+   "scenario": "S2 repeat same URL (same target)",
+   "tokens_used": -0.0,
+   "daily_requests": 5,
+   "server_hits": 5,
+   "pages_open_after": 1,
+   "acquired": 10,
+   "completed": 10,
+   "expected_pages": 1,
+   "page_ok": false
+  },
+  {
+   "scenario": "S3 redirect r1->r2->final",
+   "tokens_used": -0.0,
+   "daily_requests": 3,
+   "server_hits": 3,
+   "pages_open_after": 1,
+   "acquired": 13,
+   "completed": 13,
+   "expected_pages": 1,
+   "page_ok": false
+  },
+  {
+   "scenario": "S4 main doc 429",
+   "tokens_used": 0.936,
+   "daily_requests": 2,
+   "server_hits": 2,
+   "pages_open_after": 1,
+   "acquired": 15,
+   "completed": 15,
+   "expected_pages": 1,
+   "page_ok": false
+  },
+  {
+   "scenario": "S5 popup (parent+opened)",
+   "tokens_used": 1.917,
+   "daily_requests": 5,
+   "server_hits": 5,
+   "pages_open_after": 2,
+   "acquired": 20,
+   "completed": 20,
+   "expected_pages": 2,
+   "page_ok": false
+  },
+  {
+   "scenario": "S6 close all pages",
+   "tokens_used": -0.0,
+   "daily_requests": 0,
+   "server_hits": 0,
+   "pages_open_after": 0,
+   "acquired": 20,
+   "completed": 20,
+   "expected_pages": 0,
+   "page_ok": true
+  }
+ ],
+ "decisions": [
+  {
+   "url": "http://127.0.0.1:45835/main",
+   "rtype": "Document",
+   "phase": "page_open",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/img1",
+   "rtype": "Image",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/js1",
+   "rtype": "Script",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/img2",
+   "rtype": "Image",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/main",
+   "rtype": "Document",
+   "phase": "page_reload",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/img1",
+   "rtype": "Image",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/js1",
+   "rtype": "Script",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/img2",
+   "rtype": "Image",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "cb5762"
+  },
+  {
+   "url": "http://127.0.0.1:45835/r1",
+   "rtype": "Document",
+   "phase": "page_open",
+   "reason": null,
+   "page": "5719c7"
+  },
+  {
+   "url": "http://127.0.0.1:45835/r2",
+   "rtype": "Document",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "5719c7"
+  },
+  {
+   "url": "http://127.0.0.1:45835/final",
+   "rtype": "Document",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "5719c7"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "5719c7"
+  },
+  {
+   "url": "http://127.0.0.1:45835/429",
+   "rtype": "Document",
+   "phase": "page_open",
+   "reason": null,
+   "page": "e4995e"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "e4995e"
+  },
+  {
+   "url": "http://127.0.0.1:45835/popup",
+   "rtype": "Document",
+   "phase": "page_open",
+   "reason": null,
+   "page": "a4ff06"
+  },
+  {
+   "url": "http://127.0.0.1:45835/main2",
+   "rtype": "Document",
+   "phase": "page_open",
+   "reason": null,
+   "page": "67504b"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "a4ff06"
+  },
+  {
+   "url": "/127.0.0.1:45835/favicon.ico",
+   "rtype": "Other",
+   "phase": "page_subresource",
+   "reason": null,
+   "page": "67504b"
+  }
+ ],
+ "final_state": {
+  "tokens": 1.147,
+  "pages_open": 0,
+  "counters": {
+   "acquired": 20,
+   "denied": 0,
+   "throttle": 1,
+   "completed": 20,
+   "errors": 2
+  },
+  "daily": {
+   "used": 20,
+   "limit": 100,
+   "date": "2026-12-21"
+  }
+ },
+ "journal_events": {
+  "state_replay": 1,
+  "daemon_start": 1,
+  "page_open": 5,
+  "acquire_ok": 20,
+  "complete": 20,
+  "page_heartbeat": 9,
+  "page_document_reload": 1,
+  "page_close": 5
+ },
+ "notes": [
+  {
+   "diagnostic_status": {
+    "enable_failures": 0,
+    "callback_failures": 0,
+    "dispatch_dropped": 0,
+    "incomplete": false,
+    "page_degraded": false
+   }
+  }
+ ],
+ "hits_tail": [
+  "/main",
+  "/img1",
+  "/js1",
+  "/img2",
+  "/favicon.ico",
+  "/main",
+  "/img1",
+  "/js1",
+  "/favicon.ico",
+  "/img2",
+  "/r1",
+  "/r2",
+  "/final",
+  "/favicon.ico",
+  "/429",
+  "/favicon.ico",
+  "/popup",
+  "/main2",
+  "/favicon.ico",
+  "/favicon.ico"
+ ]
+}

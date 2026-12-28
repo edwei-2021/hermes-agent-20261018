@@ -1,0 +1,28 @@
+# 任務註冊表正例（供 test_twatch_group 等：load→validate 必過）
+version: 1
+tasks:
+  tauc_daily:
+    script: scripts/tauc_scan.py
+    cron: "0 19 * * *"
+    deliver: telegram:-1004465846558
+  watch_1108a_shuiyuan:
+    script: scripts/wd_1108a.sh
+    cron: "30 12,19 * * *"
+    deliver: telegram:-1004465846558
+    kind: watchdog
+  watch_auc5a:
+    script: scripts/wd_auc5a.sh
+    cron: "30 12,19 * * *"
+    deliver: telegram:-1004465846558
+    kind: watchdog
+  listing_1114d:
+    script: scripts/watch_1114d.py
+    cron: "20 9 * * *"
+    deliver: telegram:-1004465846558
+    kind: price_watch
+sources:
+  yungqing_sale:  {rate_rps: 0.2, pages_per_day_max: 200, stage: trial}
+  yungyi_sale:    {rate_rps: 0.2, pages_per_day_max: 200, stage: trial}
+  toestate_auc:   {rate_rps: 0.2, pages_per_day_max: 200, stage: trial}
+  treelazy_auc:   {rate_rps: 0.2, pages_per_day_max: 200, stage: trial}
+  jud_api:        {rate_rps: 0.5, pages_per_day_max: 500, stage: prod}

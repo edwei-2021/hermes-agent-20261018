@@ -1,0 +1,204 @@
+{
+ "kind": "probe",
+ "device": "phone-a",
+ "ts_utc": "20261226T030407Z",
+ "pages_budget_left_at_end": 170,
+ "cities": {},
+ "sections": {
+  "1": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "2": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "3": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "4": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "5": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "6": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "7": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "8": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "9": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "10": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "11": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "12": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "13": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "14": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "15": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "16": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "17": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "18": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "19": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "20": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "21": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "22": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "23": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "24": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "25": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "26": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "27": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "28": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "29": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "30": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "31": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "32": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "33": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "34": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  },
+  "35": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "36": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "37": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "38": {
+   "dominant": "太保市",
+   "distinct": 11,
+   "total": 908
+  },
+  "39": {
+   "dominant": "太保市",
+   "distinct": 10,
+   "total": 908
+  }
+ }
+}

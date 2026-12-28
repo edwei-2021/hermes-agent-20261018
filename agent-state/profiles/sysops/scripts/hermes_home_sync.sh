@@ -47,7 +47,7 @@ done
 
 # 任務目錄（設定/腳本/報告層；資料池與 raw 檔另有 D 碟鏡像）
 mkdir -p agent-state/tasks
-for t in ~/Task* ~/共同任務A ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing; do
+for t in ~/Task* ~/共同任務A ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing ~/Rebuild202612 ~/HouseDB; do
   [ -d "$t" ] && $RT "$t" "agent-state/tasks/$(basename "$t")" || true
 done
 
@@ -91,7 +91,7 @@ if command -v gitleaks >/dev/null; then
   if ! gitleaks detect --no-git --source "$S" -f json -r "$GLJ" >/dev/null 2>&1; then
     HITS=$(python3 - "$GLJ" <<'PY'
 import json,sys
-allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","plugins/hermes-mobile-app-connector/tests/")
+allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","plugins/hermes-mobile-app-connector/tests/","plugins/google/tests/")
 try: findings=json.load(open(sys.argv[1]))
 except Exception: findings=[]
 for f in findings:
@@ -103,7 +103,7 @@ PY
   rm -f "$GLJ"
 fi
 if [ -z "$HITS" ]; then
-  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|plugins/hermes-mobile-app-connector/tests/' || true)
+  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|plugins/hermes-mobile-app-connector/tests/|plugins/google/tests/' || true)
 fi
 if [ -n "$HITS" ]; then
   echo "密鑰掃描中止本次同步：" ; echo "$HITS"

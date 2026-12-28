@@ -23,15 +23,15 @@
       "schedule_display": "every 30m",
       "repeat": {
         "times": null,
-        "completed": 435
+        "completed": 652
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:23.622563+08:00",
-      "next_run_at": "2026-12-21T09:53:09.303945+08:00",
-      "last_run_at": "2026-12-21T09:23:09.303945+08:00",
+      "next_run_at": "2026-12-28T17:26:24.734173+08:00",
+      "last_run_at": "2026-12-28T16:56:24.734173+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -50,10 +50,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T00:36:08.586155+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 31587.3,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-28T16:55:16.310361+08:00",
+        "dispatched_at": "2026-12-28T16:55:58.016273+08:00",
+        "lateness_seconds": 41.7,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "failure_deliver": "telegram:6492216968",
@@ -82,15 +82,15 @@
       "schedule_display": "every 5m",
       "repeat": {
         "times": null,
-        "completed": 2268
+        "completed": 3055
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:25.751341+08:00",
-      "next_run_at": "2026-12-21T09:28:27.474381+08:00",
-      "last_run_at": "2026-12-21T09:23:27.474381+08:00",
+      "next_run_at": "2026-12-28T17:19:02.371692+08:00",
+      "last_run_at": "2026-12-28T17:14:02.371692+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -112,10 +112,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T00:34:07.136139+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 31708.7,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-28T17:12:43.003632+08:00",
+        "dispatched_at": "2026-12-28T17:13:25.309396+08:00",
+        "lateness_seconds": 42.3,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "failure_deliver": "telegram:6492216968",
@@ -139,27 +139,30 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "30 3 * * 1",
-        "display": "30 3 * * 1"
+        "expr": "30 10 * * 1",
+        "display": "30 10 * * 1 (Mon 10:30)"
       },
       "schedule_display": "30 3 * * 1",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 4
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:27.479729+08:00",
-      "next_run_at": "2026-12-28T03:30:00+08:00",
-      "last_run_at": "2026-12-14T09:23:59.560647+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
+      "next_run_at": "2027-01-04T10:30:00+08:00",
+      "last_run_at": "2026-12-28T10:34:34.527924+08:00",
+      "last_status": "error",
+      "last_error": "Script exited with code 2\nstdout:\n[tgwrap] hermes_home_sync.sh rc=2 stdout_bytes=84 sent=yes",
+      "last_delivery_error": "platform 'telegram' not configured/enabled",
       "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
+      "last_failure": {
+        "at": "2026-12-28T10:34:34.527924+08:00",
+        "detail": "Script exited with code 2\nstdout:\n[tgwrap] hermes_home_sync.sh rc=2 stdout_bytes=84 sent=yes"
+      },
+      "failure_streak": 1,
       "deliver": "local",
       "origin": {
         "platform": "telegram",
@@ -172,18 +175,15 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T03:30:00+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 21155.9,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-28T10:30:00+08:00",
+        "dispatched_at": "2026-12-28T10:30:26.547112+08:00",
+        "lateness_seconds": 26.5,
+        "kind": "on_time"
       },
-      "fire_claim": {
-        "at": "2026-12-21T09:24:07.025538+08:00",
-        "by": "DESKTOP-NMUPG6K:1399:c2147ea90adf42a8a79f48ab0fe06873",
-        "adopted_by": "DESKTOP-NMUPG6K:2689"
-      },
+      "fire_claim": null,
       "failure_deliver": "telegram:6492216968",
-      "last_run_silent": false
+      "last_run_silent": false,
+      "last_delivery_reached_none": true
     },
     {
       "id": "3d40ea93f984",
@@ -202,21 +202,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "10 4 * * *",
-        "display": "10 4 * * *"
+        "expr": "40 1 * * *",
+        "display": "40 1 * * *"
       },
       "schedule_display": "10 4 * * *",
       "repeat": {
         "times": null,
-        "completed": 14
+        "completed": 22
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:29.135332+08:00",
-      "next_run_at": "2026-12-22T04:10:00+08:00",
-      "last_run_at": "2026-12-20T09:14:09.256892+08:00",
+      "next_run_at": "2026-12-29T01:40:00+08:00",
+      "last_run_at": "2026-12-28T08:14:10.800312+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -235,16 +235,12 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T04:10:00+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 18755.9,
+        "scheduled_at": "2026-12-28T01:40:00+08:00",
+        "dispatched_at": "2026-12-28T08:07:38.016978+08:00",
+        "lateness_seconds": 23258.0,
         "kind": "catch_up"
       },
-      "fire_claim": {
-        "at": "2026-12-21T09:24:09.142342+08:00",
-        "by": "DESKTOP-NMUPG6K:1399:6ced127ffe594c8c8f5ab5f36a143747",
-        "adopted_by": "DESKTOP-NMUPG6K:2712"
-      },
+      "fire_claim": null,
       "failure_deliver": "telegram:6492216968",
       "last_run_silent": false
     },
@@ -265,27 +261,30 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "0 9 * * 1",
-        "display": "0 9 * * 1"
+        "expr": "0 11 * * 1",
+        "display": "0 11 * * 1 (Mon 11:00)"
       },
       "schedule_display": "0 9 * * 1",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 4
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:31.059591+08:00",
-      "next_run_at": "2026-12-28T09:00:00+08:00",
-      "last_run_at": "2026-12-14T09:28:29.349801+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
+      "next_run_at": "2027-01-04T11:00:00+08:00",
+      "last_run_at": "2026-12-28T11:04:03.705079+08:00",
+      "last_status": "error",
+      "last_error": "Script exited with code 1\nstdout:\n[tgwrap] h_backup_reminder.sh rc=1 stdout_bytes=119 sent=yes",
+      "last_delivery_error": "platform 'telegram' not configured/enabled",
       "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
+      "last_failure": {
+        "at": "2026-12-28T11:04:03.705079+08:00",
+        "detail": "Script exited with code 1\nstdout:\n[tgwrap] h_backup_reminder.sh rc=1 stdout_bytes=119 sent=yes"
+      },
+      "failure_streak": 1,
       "deliver": "local",
       "origin": {
         "platform": "telegram",
@@ -298,18 +297,15 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T09:00:00+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 1355.9,
-        "kind": "late"
+        "scheduled_at": "2026-12-28T11:00:00+08:00",
+        "dispatched_at": "2026-12-28T11:00:25.364890+08:00",
+        "lateness_seconds": 25.4,
+        "kind": "on_time"
       },
-      "fire_claim": {
-        "at": "2026-12-21T09:24:23.909654+08:00",
-        "by": "DESKTOP-NMUPG6K:1399:5235507f67cc4f83a2c8049dc04d133f",
-        "adopted_by": "DESKTOP-NMUPG6K:2931"
-      },
+      "fire_claim": null,
       "failure_deliver": "telegram:6492216968",
-      "last_run_silent": false
+      "last_run_silent": false,
+      "last_delivery_reached_none": true
     },
     {
       "id": "2693ebf0d1af",
@@ -334,24 +330,24 @@
       "schedule_display": "0 1 * * *",
       "repeat": {
         "times": null,
-        "completed": 15
+        "completed": 22
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-06T20:48:32.826296+08:00",
-      "next_run_at": "2026-12-22T01:00:00+08:00",
-      "last_run_at": "2026-12-21T09:23:43.302631+08:00",
+      "next_run_at": "2026-12-29T01:00:00+08:00",
+      "last_run_at": "2026-12-28T08:08:25.624478+08:00",
       "last_status": "blocked_config",
       "last_error": "[blocked_config:silent] delivery platform 'telegram' has no gateway credentials configured (not connected). Configure it via `hermes setup` or change the job's `deliver` target.",
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-21T09:23:43.302631+08:00",
+        "at": "2026-12-28T08:08:25.624478+08:00",
         "detail": "[blocked_config:silent] delivery platform 'telegram' has no gateway credentials configured (not connected). Configure it via `hermes setup` or change the job's `deliver` target."
       },
-      "failure_streak": 12,
+      "failure_streak": 19,
       "deliver": "local",
       "origin": {
         "platform": "telegram",
@@ -364,14 +360,14 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-21T01:00:00+08:00",
-        "dispatched_at": "2026-12-21T09:22:35.859925+08:00",
-        "lateness_seconds": 30155.9,
+        "scheduled_at": "2026-12-28T01:00:00+08:00",
+        "dispatched_at": "2026-12-28T08:07:38.016978+08:00",
+        "lateness_seconds": 25658.0,
         "kind": "catch_up"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "4fcb654123214fce84ca67d63409b95c"
+        "a86c0749e39b4755bc2853efee69d39f"
       ],
       "failure_deliver": "telegram:6492216968",
       "preflight_alerted": true,
@@ -437,5 +433,5 @@
       "last_run_silent": true
     }
   ],
-  "updated_at": "2026-12-21T09:24:23.910686+08:00"
+  "updated_at": "2026-12-28T17:14:02.374826+08:00"
 }

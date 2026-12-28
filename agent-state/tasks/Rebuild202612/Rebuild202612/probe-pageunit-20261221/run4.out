@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/home/kevin/Rebuild202612/probe-pageunit-20261221/probe.py", line 200, in <module>
+    asyncio.run(main())
+    ~~~~~~~~~~~^^^^^^^^
+  File "/home/kevin/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/asyncio/runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/kevin/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/kevin/.local/share/uv/python/cpython-3.14.7-linux-x86_64-gnu/lib/python3.14/asyncio/base_events.py", line 720, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/kevin/Rebuild202612/probe-pageunit-20261221/probe.py", line 180, in main
+    final = gov._rpc_sync("state", {"bucket": "bprobe"}, 15)
+  File "/home/kevin/Rebuild202612/hermes-egressd/egressd_sidecar/governor.py", line 52, in _rpc_sync
+    s.connect(self.socket_path)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^
+ConnectionRefusedError: [Errno 111] Connection refused

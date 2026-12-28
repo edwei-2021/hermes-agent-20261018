@@ -43,7 +43,17 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   exists; do not chase the path, just strip it to the filename.
   CLI: `hermes cron create '<cron>' '<prompt>' --name <n> --script foo.py --deliver <target> --no-agent`
   — on `create`, schedule and prompt are **positional**; `--schedule`/`--prompt`
-  exist only on `edit` and are rejected by `create`.
+  exist only on `edit` and are rejected by `create`. The `cronjob_manage`
+  tool's `create` refuses a job with neither prompt nor skills — pure
+  script jobs must be created via this CLI. When the real script lives
+  elsewhere (a repo's scripts dir), put a thin wrapper under
+  `~/.hermes/scripts/` that `exec`s it by absolute path.
+- **Resolve a job's script path from its jobs.json record before editing
+  the script** — identically named copies of one script exist in
+  `~/.hermes/scripts/` and `profiles/<p>/scripts/` and drift apart over
+  time. Editing the orphan copy looks applied but the job keeps running
+  its own copy and rewrites the shared state file, so "deleted" targets
+  or removed alerts reappear next tick.
 - **Credentialless satellite profiles cannot deliver to arbitrary chats.**
   A satellite (no platform token) delivery to `telegram:<chat_id>` fails
   closed with `platform 'telegram' not configured/enabled` unless the
@@ -66,8 +76,13 @@ the `cronjob` tool, the `hermes cron` CLI (`list`, `add`, `edit`,
   runs to completion, and its delivery still arrives. When pausing a job
   within a few minutes of its scheduled time, re-check the job record's
   `last_run_at` (it stamps the fire's **completion** time) before telling
-  the user "today's run was stopped" — if it fired, say so and label that
-  run as the last one.
+   the user "today's run was stopped" — if it fired, say so and label that
+   run as the last one. The flip side matters whenever a pause is meant to
+   "stop data collection": already-started long-running workers (multi-hour
+   crawl/backfill, incl. ones launched manually from a pty) survive every
+   pause — sweep `ps -eo pid,etime,cmd` for collection verbs
+   (crawl/scan/backfill/watch) and wind down in-flight processes before
+   reporting collection stopped.
 - **Invariants:** 3-minute hard interrupt per run, `.tick.lock` file
   prevents duplicate ticks across processes, cron sessions pass
   `skip_memory=True` by default, and cron deliveries are framed with a

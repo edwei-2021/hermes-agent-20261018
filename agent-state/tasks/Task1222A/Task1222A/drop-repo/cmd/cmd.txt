@@ -1,0 +1,5 @@
+city=tn
+cityname=台南市
+mode=run
+note=熔斷至09:07皆自家閘擋-591零接觸-09:07後飛航10秒換網再手動run-同IP會被擋勿重試
+regionid=15

@@ -1,9 +1,9 @@
 {
-  "last_report_path": "/home/kevin/.hermes/profiles/watchdog/logs/curator/20261216-162219",
-  "last_run_at": "2026-12-16T16:22:19.727372+00:00",
-  "last_run_duration_seconds": 0.653955,
+  "last_report_path": "/home/kevin/.hermes/profiles/watchdog/logs/curator/20261224-050533",
+  "last_run_at": "2026-12-24T05:05:33.931647+00:00",
+  "last_run_duration_seconds": 0.404603,
   "last_run_summary": "auto: no changes; llm: skipped (consolidation off)",
   "last_run_summary_shown_at": "2026-11-11T12:40:36.884352+00:00",
   "paused": false,
-  "run_count": 8
+  "run_count": 9
 }

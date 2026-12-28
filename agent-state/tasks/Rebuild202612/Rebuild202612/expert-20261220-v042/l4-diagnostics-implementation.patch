@@ -1,0 +1,622 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -5,6 +5,8 @@
+ env:
+   L1_PIN: "52f39891066b9489c7fb11c8b68cfef00ac42f91"
+   L23_PIN: "0134ed2c456fd2e48e1c01b8e6afdb1f12b0a70c"
++  # Replace with the merged L0 diagnostic PR commit before merging L4.
++  L0_DIAG_PIN: "REPLACE_WITH_MERGED_L0_SHA"
+ jobs:
+   unit:
+     # L4 快測（假件注入）；integration/ 不在本作業——依賴缺席即紅，不 silent skip。
+@@ -69,13 +71,38 @@
+       - name: Collected (full)
+         run: |
+           set -o pipefail
+-          python -m pytest tests -q --collect-only 2>&1 | tee collected.log | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
++          python -m pytest tests -q --ignore=tests/integration/test_render_diag_browser.py --collect-only 2>&1 | tee collected.log | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+       - name: Integration tests (required L1+L2/L3+expert probes)
+         timeout-minutes: 15
+         run: |
+           set -o pipefail
+-          python -m pytest tests -q | tee -a "$GITHUB_STEP_SUMMARY"
++          python -m pytest tests -q --ignore=tests/integration/test_render_diag_browser.py | tee -a "$GITHUB_STEP_SUMMARY"
+       - name: Optional X1 X3 gate (labeled separate)
+         run: |
+           set -o pipefail
+           python -m pytest tests/test_x1_x3_adopted.py -q | tee -a "$GITHUB_STEP_SUMMARY"
++  diagnostic-browser:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    env:
++      HERMES_EGRESSD_REPO: "${{ github.workspace }}/_pins/hermes-egressd"
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/checkout@v4
++        with:
++          repository: edwei-2021/hermes-egressd
++          ref: "${{ env.L0_DIAG_PIN }}"
++          path: _pins/hermes-egressd
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.13"
++      - name: Install L4 and pinned L0 browser dependencies
++        run: |
++          python -m pip install --upgrade pip
++          pip install -e ".[dev]" -e "_pins/hermes-egressd[browser]"
++          python -m playwright install --with-deps chromium
++      - name: Verify pinned L0 and run loopback diagnostic integration
++        run: |
++          test "$(git -C _pins/hermes-egressd rev-parse HEAD)" = "$L0_DIAG_PIN"
++          python -m pytest tests/integration/test_render_diag_browser.py -v --junit-xml=diag-integration.xml
++          python _pins/hermes-egressd/tools/check_diagnostic_junit.py --junit diag-integration.xml --min-tests 1
+--- a/realestate/managed_browser.py
++++ b/realestate/managed_browser.py
+@@ -17,6 +17,8 @@
+ import asyncio
+ import os
+ import sys
++
++from .render_diag import DiagnosticCollector, HTML_EXPRESSION
+ 
+ 
+ def _unavailable(why: str) -> RuntimeError:
+@@ -53,7 +55,8 @@
+ 
+ async def _render_one(url: str, *, js: str | None, wait_js: str | None,
+                       settle_s: float, timeout_s: float,
+-                      user_agent: str | None, executable: str) -> object:
++                      user_agent: str | None, executable: str,
++                      diagnostic_sink: DiagnosticCollector | None = None) -> object:
+     (BrowserGate, ManagedBrowser, UnixGovernor, PairingLedger,
+      AuthenticatedProxy, SessionRegistry) = _load_sidecar()
+     sock = os.environ.get("EGRESSD_SOCK",
+@@ -63,34 +66,79 @@
+     registry = SessionRegistry()
+     proxy = AuthenticatedProxy(gov, registry)
+     px_port = await proxy.start(port=0)          # loopback only（SPEC §13）
++    mb = None
+     try:
+         ledger = PairingLedger(gov)
+         args = [f"--user-agent={user_agent}"] if user_agent else []
++        kwargs = ({"on_event": diagnostic_sink.offer_nowait}
++                  if diagnostic_sink is not None else {})
+         mb = await ManagedBrowser.launch(BrowserGate(ledger), registry, px_port,
+-                                         executable=exe, extra_args=args)
++                                         executable=exe, extra_args=args, **kwargs)
++        await mb.new_context("l4-render")
++        if diagnostic_sink is not None:
++            diagnostic_sink.bind("l4-render")
++        tid = (await mb.new_page("l4-render"))["targetId"]
++        r = await mb.navigate(tid, url, timeout=timeout_s)
++        if r.get("errorText"):               # 導航失敗＝錯，不吞成空結果
++            raise RuntimeError(f"browser_nav_error: {r['errorText']} for {url}")
++        if wait_js:
++            deadline = asyncio.get_running_loop().time() + 15.0
++            while asyncio.get_running_loop().time() < deadline:
++                if await mb.evaluate(tid, wait_js):
++                    break
++                await asyncio.sleep(0.5)
++        await asyncio.sleep(settle_s)
++        result = await mb.evaluate(tid, js) if js else None
++        if diagnostic_sink is not None:
++            try:
++                diagnostic_sink.record_dom(await mb.evaluate(
++                    tid, diagnostic_sink.dom_expression()))
++            except Exception:
++                # Diagnostics are evidence; a broken probe cannot turn an
++                # otherwise successful governed render into a source failure.
++                diagnostic_sink.fail("dom_probe_failed")
++            if diagnostic_sink.raw_dir is not None:
++                try:
++                    diagnostic_sink.record_html(await mb.evaluate(
++                        tid, HTML_EXPRESSION))
++                except Exception:
++                    diagnostic_sink.fail("raw_html_probe_failed")
++        return result
++    except BaseException as exc:
++        if diagnostic_sink is not None:
++            diagnostic_sink.fail(type(exc).__name__)
++        raise
++    finally:
++        primary_error = sys.exc_info()[1]
++        cleanup_errors = []
+         try:
+-            await mb.new_context("l4-render")
+-            tid = (await mb.new_page("l4-render"))["targetId"]
+-            r = await mb.navigate(tid, url, timeout=timeout_s)
+-            if r.get("errorText"):               # 導航失敗＝錯，不吞成空結果
+-                raise RuntimeError(f"browser_nav_error: {r['errorText']} for {url}")
+-            if wait_js:
+-                deadline = asyncio.get_running_loop().time() + 15.0
+-                while asyncio.get_running_loop().time() < deadline:
+-                    if await mb.evaluate(tid, wait_js):
+-                        break
+-                    await asyncio.sleep(0.5)
+-            await asyncio.sleep(settle_s)
+-            return await mb.evaluate(tid, js) if js else None
+-        finally:
+-            await mb.close()
+-    finally:
+-        await proxy.close()
++            if mb is not None:
++                await mb.close()
++        except BaseException as exc:
++            cleanup_errors.append(exc)
++            if diagnostic_sink is not None:
++                diagnostic_sink.fail("browser_close_failed")
++        try:
++            if diagnostic_sink is not None:
++                diagnostic_sink.flush(
++                    mb.diagnostic_status() if mb is not None else
++                    {"incomplete": True, "launch_failed": True})
++        except BaseException as exc:
++            cleanup_errors.append(exc)
++        try:
++            await proxy.close()
++        except BaseException as exc:
++            cleanup_errors.append(exc)
++        # Preserve the source/navigation failure. A cleanup failure is raised
++        # only when there was no earlier failure to preserve.
++        if primary_error is None and cleanup_errors:
++            raise cleanup_errors[0]
+ 
+ 
+ def render(url: str, *, js: str | None = None, wait_js: str | None = None,
+            settle_s: float = 1.0, timeout_s: float = 45.0,
+-           user_agent: str | None = None) -> object:
++           user_agent: str | None = None,
++           diagnostic_sink: DiagnosticCollector | None = None) -> object:
+     """同步入口：受管瀏覽器開頁→等渲染→取回 js 表達式結果（JSON 可序列化）。
+ 
+     同步∕非同步混用注意：內部 asyncio.run，不得在已運行的 event loop 中調用
+@@ -100,4 +148,5 @@
+     return asyncio.run(_render_one(url, js=js, wait_js=wait_js,
+                                    settle_s=settle_s, timeout_s=timeout_s,
+                                    user_agent=user_agent,
+-                                   executable=_chromium_exe()))
++                                   executable=_chromium_exe(),
++                                   diagnostic_sink=diagnostic_sink))
+--- /dev/null
++++ b/realestate/render_diag.py
+@@ -0,0 +1,172 @@
++"""Upper-owned, opt-in evidence for one governed browser render.
++
++L0 only forwards bounded CDP events. This module decides what to keep and
++never writes page data to the L0 trace or the shared L1 database.
++"""
++from __future__ import annotations
++
++import hashlib
++import hmac
++import json
++import os
++import time
++from pathlib import Path
++
++
++DOM_EXPRESSION = r"""(() => {
++  const selector = __SELECTOR__;
++  const nodes = Array.from(document.querySelectorAll(selector)).slice(0, 32);
++  const shape = (node) => ({
++    path: Array.from((function* () {
++      for (let n = node, i = 0; n && i < 6; n = n.parentElement, i++)
++        yield n.tagName.toLowerCase();
++    })()).reverse(),
++    attrs: Array.from(node.attributes, a => a.name).sort().slice(0, 16),
++    tokens: [node.id, ...node.classList].filter(Boolean).slice(0, 16),
++  });
++  return {selector_hits: document.querySelectorAll(selector).length,
++          script_count: document.scripts.length,
++          candidates: nodes.map(shape)};
++})()"""
++HTML_EXPRESSION = """(() => { const html = document.documentElement?.outerHTML || '';
++  return {prefix: html.slice(0, 65536), truncated: html.length > 65536}; })()"""
++
++
++class DiagnosticCollector:
++    """Synchronous bounded sink; flush only after the managed browser closes.
++
++    Supply a task-owned directory. Raw mode needs a separate restricted
++    directory and a deliberate caller decision; it never turns on implicitly.
++    """
++
++    def __init__(self, out_dir: str | Path, *, selector: str,
++                 raw_dir: str | Path | None = None,
++                 fingerprint_key: bytes | None = None,
++                 max_events: int = 300, max_bytes: int = 1024 * 1024):
++        if max_events < 1 or max_bytes < 1 or not selector:
++            raise ValueError("invalid diagnostic limits or selector")
++        self.out_dir = Path(out_dir)
++        self.raw_dir = Path(raw_dir) if raw_dir is not None else None
++        if self.raw_dir is not None and self.raw_dir.resolve() == self.out_dir.resolve():
++            raise ValueError("raw evidence needs a separate directory")
++        self.selector = selector
++        self.key = fingerprint_key
++        self.max_events, self.max_bytes = max_events, max_bytes
++        self.context_id: str | None = None
++        self.events: list[dict] = []
++        self.raw_events: list[dict] = []
++        self.used_bytes = 0
++        self.dropped = 0
++        self.errors: list[str] = []
++        self.dom: dict | None = None
++        self._flushed = False
++
++    def bind(self, context_id: str) -> None:
++        if self.context_id is not None:
++            raise RuntimeError("collector belongs to one render")
++        self.context_id = context_id
++
++    def offer_nowait(self, envelope: dict) -> None:
++        """Called by L0's CDP reader: CPU/memory only, no I/O or await."""
++        if envelope.get("context_id") != self.context_id or self.context_id is None:
++            return
++        # A size limit applies to the complete transport payload, even when
++        # default mode records only a field-name/position summary.
++        encoded = json.dumps(envelope, ensure_ascii=False,
++                             separators=(",", ":")).encode("utf-8")
++        if (len(self.events) >= self.max_events or
++                self.used_bytes + len(encoded) > self.max_bytes):
++            self.dropped += 1
++            return
++        self.used_bytes += len(encoded)
++        params = envelope.get("params") or {}
++        details = params.get("exceptionDetails") or {}
++        record = {k: envelope.get(k) for k in
++                  ("version", "method", "session_id", "target_id",
++                   "context_id", "timestamp_s")}
++        record["level"] = params.get("type") or (params.get("entry") or {}).get("level")
++        record["line"] = details.get("lineNumber")
++        record["column"] = details.get("columnNumber")
++        # No URL, text, JS value, headers, cookie or DOM token in default mode.
++        self.events.append(record)
++        if self.raw_dir is not None:
++            self.raw_events.append(envelope)
++
++    def dom_expression(self) -> str:
++        return DOM_EXPRESSION.replace("__SELECTOR__", json.dumps(self.selector))
++
++    def record_dom(self, result: object) -> None:
++        if not isinstance(result, dict):
++            self.errors.append("dom_shape_invalid")
++            return
++        candidates = []
++        for node in result.get("candidates", [])[:32]:
++            item = {"path": node.get("path", [])[:6],
++                    "attrs": node.get("attrs", [])[:16],
++                    "token_count": len(node.get("tokens", [])[:16])}
++            if self.key is not None:
++                tokens = node.get("tokens", [])[:16]
++                item["fingerprint"] = hmac.new(
++                    self.key, json.dumps(tokens, ensure_ascii=False).encode(),
++                    hashlib.sha256).hexdigest()[:24]
++            candidates.append(item)
++        self.dom = {"selector_hits": result.get("selector_hits"),
++                    "script_count": result.get("script_count"),
++                    "candidates": candidates}
++        if self.raw_dir is not None:
++            self._raw_dom = result
++
++    def record_html(self, result: object) -> None:
++        """Keep at most 64KiB UTF-8 in the explicit upper raw artifact."""
++        if self.raw_dir is None:
++            raise RuntimeError("HTML capture requires explicit raw mode")
++        if not isinstance(result, dict) or not isinstance(result.get("prefix"), str):
++            self.errors.append("html_shape_invalid")
++            return
++        value = result["prefix"].encode("utf-8")
++        fragment = value[:65536].decode("utf-8", errors="ignore")
++        self._raw_html = {"fragment": fragment,
++                          "truncated": bool(result.get("truncated") or
++                                            len(value) > 65536),
++                          "fragment_sha256": hashlib.sha256(
++                              fragment.encode("utf-8")).hexdigest()}
++
++    def fail(self, reason: str) -> None:
++        # Do not persist exception text: it can contain URLs or page secrets.
++        self.errors.append(reason)
++
++    @staticmethod
++    def _write_private(path: Path, rows: list[dict]) -> None:
++        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
++        if path.parent.stat().st_mode & 0o077:
++            raise PermissionError(f"diagnostic directory is not private: {path.parent}")
++        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++        with os.fdopen(fd, "w", encoding="utf-8") as fp:
++            for row in rows:
++                fp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
++
++    def flush(self, transport_status: dict | None) -> Path:
++        """Write a sanitized artifact and optional separate raw artifact."""
++        if self._flushed:
++            raise RuntimeError("collector flushed twice")
++        self._flushed = True
++        status = transport_status or {}
++        incomplete = bool(self.dropped or self.errors or
++                          status.get("incomplete") or self.dom is None)
++        stamp = f"{time.time_ns()}_{os.getpid()}"
++        path = self.out_dir / f"render_{stamp}.jsonl"
++        header = {"kind": "summary", "incomplete": incomplete,
++                  "dropped": self.dropped, "errors": self.errors,
++                  "transport": status, "dom": self.dom,
++                  "event_count": len(self.events)}
++        self._write_private(path, [header] +
++                            [{"kind": "event", **row} for row in self.events])
++        if self.raw_dir is not None:
++            raw = self.raw_dir / f"render_{stamp}.jsonl"
++            self._write_private(raw, [{"kind": "raw_event", **row}
++                                      for row in self.raw_events] +
++                                [{"kind": "raw_dom", "value":
++                                  getattr(self, "_raw_dom", None)},
++                                 {"kind": "raw_html", "value":
++                                  getattr(self, "_raw_html", None)}])
++        return path
+--- /dev/null
++++ b/scripts/diagnose_render.py
+@@ -0,0 +1,42 @@
++"""Manual one-navigation diagnostic. Never called by the scheduled scanner.
++
++Example:
++  python scripts/diagnose_render.py --url https://example.test/page \
++      --selector '.card' --out /private/task-123/diag
++The L0 sidecar checkout and UDS socket are selected by HERMES_EGRESSD_REPO
++and EGRESSD_SOCK, exactly as in the existing managed_browser client.
++"""
++from __future__ import annotations
++
++import argparse
++import json
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from realestate.managed_browser import render  # noqa: E402
++from realestate.render_diag import DiagnosticCollector  # noqa: E402
++
++
++def main() -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--url", required=True)
++    parser.add_argument("--selector", required=True)
++    parser.add_argument("--out", type=Path, required=True,
++                        help="private, task-owned diagnostic directory")
++    parser.add_argument("--raw-out", type=Path,
++                        help="explicit restricted raw evidence directory")
++    parser.add_argument("--settle-s", type=float, default=1.0)
++    args = parser.parse_args()
++    if args.settle_s < 0:
++        parser.error("--settle-s must be nonnegative")
++    sink = DiagnosticCollector(args.out, selector=args.selector,
++                               raw_dir=args.raw_out)
++    render(args.url, settle_s=args.settle_s, diagnostic_sink=sink)
++    # Only the task-owned artifact path is reported; no page content is printed.
++    print(json.dumps({"diagnostic_dir": str(args.out)}, ensure_ascii=False))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+--- /dev/null
++++ b/tests/integration/test_render_diag_browser.py
+@@ -0,0 +1,74 @@
++"""Run L4 -> pinned L0 -> real Chromium -> L4 artifact on loopback only."""
++import importlib.util
++import json
++import os
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++
++from realestate.managed_browser import render
++from realestate.render_diag import DiagnosticCollector
++
++
++class Site(BaseHTTPRequestHandler):
++    def log_message(self, *args): pass
++
++    def do_GET(self):
++        body = (b'<html><body><div class="card"></div><script>'
++                b'console.error("fixture-secret");'
++                b'throw new Error("fixture-secret")</script></body></html>')
++        self.send_response(200)
++        self.send_header("Content-Type", "text/html; charset=utf-8")
++        self.send_header("Content-Length", str(len(body)))
++        self.end_headers()
++        self.wfile.write(body)
++
++
++def test_governed_render_to_upper_artifact(tmp_path, monkeypatch):
++    repo = Path(os.environ["HERMES_EGRESSD_REPO"])
++    # Load the pinned repository's already maintained daemon fixture under a
++    # unique name, without importing or changing L0 application code.
++    spec = importlib.util.spec_from_file_location(
++        "pinned_l0_fixtures", repo / "tests" / "conftest.py")
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    daemon = module.DaemonCtl(tmp_path, policy=module.base_policy(), name="diag")
++    site = ThreadingHTTPServer(("127.0.0.1", 0), Site)
++    worker = threading.Thread(target=site.serve_forever, daemon=True)
++    worker.start()
++    monkeypatch.setenv("EGRESSD_SOCK", daemon.sock)
++    trace_path = tmp_path / "l0-trace.jsonl"
++    monkeypatch.setenv("EGRESSD_CDP_TRACE", str(trace_path))
++    out = tmp_path / "private-diag"
++    collector = DiagnosticCollector(out, selector=".card")
++    try:
++        value = render(f"http://127.0.0.1:{site.server_address[1]}/diag",
++                       js="document.querySelectorAll('.card').length",
++                       settle_s=0.5, diagnostic_sink=collector)
++        assert value == 1
++        artifact = next(out.glob("*.jsonl"))
++        data = artifact.read_text()
++        header = json.loads(data.splitlines()[0])
++        methods = {json.loads(row).get("method") for row in
++                   data.splitlines()[1:]}
++        assert header["dom"]["selector_hits"] == 1
++        assert header["incomplete"] is False, header
++        assert {"Runtime.exceptionThrown", "Runtime.consoleAPICalled",
++                "Page.loadEventFired"} <= methods, methods
++        assert "fixture-secret" not in data
++        if trace_path.exists():
++            assert "fixture-secret" not in trace_path.read_text()
++        from egressd_sidecar.governor import UnixGovernor
++        from egressd_sidecar.ledger import PairingLedger
++        # ManagedBrowser.close() already settled permits. Count by daemon
++        # state; additional background browser requests are also governed.
++        import asyncio
++        async def check():
++            gov = UnixGovernor(daemon.sock)
++            st = await gov._rpc("state", {"bucket": "fixture"}, 15)
++            assert st["counters"]["acquired"] == st["counters"]["completed"]
++        asyncio.run(check())
++    finally:
++        site.shutdown()
++        site.server_close()
++        daemon.stop()
+--- /dev/null
++++ b/tests/test_render_diag.py
+@@ -0,0 +1,143 @@
++"""Offline contract checks for the upper-owned collector and close path."""
++import asyncio
++import json
++import tempfile
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++
++from realestate.render_diag import DiagnosticCollector
++from realestate import managed_browser
++
++
++def event(secret="fixture-secret"):
++    return {"version": 1, "method": "Runtime.consoleAPICalled",
++            "session_id": "s", "target_id": "t", "context_id": "l4-render",
++            "timestamp_s": 1.0, "params": {"type": "error", "args":
++                                              [{"value": secret}]}}
++
++
++class CollectorTests(unittest.TestCase):
++    def test_keyed_dom_fingerprint_detects_value_change(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            c = DiagnosticCollector(Path(tmp) / "diag", selector=".card",
++                                    fingerprint_key=b"stable-task-key")
++            base = {"selector_hits": 1, "script_count": 1,
++                    "candidates": [{"path": ["html", "div"],
++                                    "attrs": ["class"],
++                                    "tokens": ["old-class"]}]}
++            c.record_dom(base)
++            first = c.dom["candidates"][0]["fingerprint"]
++            base["candidates"][0]["tokens"] = ["new-class"]
++            c.record_dom(base)
++            self.assertNotEqual(first, c.dom["candidates"][0]["fingerprint"])
++            self.assertEqual(c.dom["candidates"][0]["attrs"], ["class"])
++
++    def test_default_is_bounded_and_does_not_persist_values(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            c = DiagnosticCollector(Path(tmp) / "diag", selector=".card",
++                                    max_events=1)
++            c.bind("l4-render")
++            c.offer_nowait(event())
++            c.offer_nowait(event())
++            c.record_dom({"selector_hits": 0, "script_count": 1,
++                          "candidates": [{"path": ["html", "div"],
++                                          "attrs": ["class"],
++                                          "tokens": ["fixture-secret"]}]})
++            result = c.flush({"incomplete": False})
++            data = result.read_text()
++            self.assertNotIn("fixture-secret", data)
++            self.assertIn('"dropped":1', data)
++            self.assertTrue(json.loads(data.splitlines()[0])["incomplete"])
++
++    def test_explicit_raw_is_separate_and_private(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            c = DiagnosticCollector(Path(tmp) / "diag", selector=".card",
++                                    raw_dir=Path(tmp) / "raw")
++            c.bind("l4-render")
++            c.offer_nowait(event())
++            c.record_dom({"selector_hits": 1, "script_count": 0,
++                          "candidates": []})
++            c.record_html({"prefix": "fixture-secret" + "界" * 30000,
++                           "truncated": False})
++            public = c.flush({"incomplete": False})
++            private = next((Path(tmp) / "raw").glob("*.jsonl"))
++            self.assertNotIn("fixture-secret", public.read_text())
++            self.assertIn("fixture-secret", private.read_text())
++            self.assertEqual(private.stat().st_mode & 0o777, 0o600)
++            raw_html = [json.loads(line)["value"] for line in
++                        private.read_text().splitlines()
++                        if json.loads(line)["kind"] == "raw_html"][0]
++            self.assertLessEqual(len(raw_html["fragment"].encode()), 65536)
++            self.assertTrue(raw_html["truncated"])
++
++    def test_navigation_failure_closes_and_flushes(self):
++        class AnyArg:
++            def __init__(self, *args, **kwargs): pass
++        class Proxy:
++            def __init__(self, *_): pass
++            async def start(self, **kw): return 1234
++            async def close(self): pass
++        class Browser:
++            closed = False
++            @classmethod
++            async def launch(cls, *args, **kwargs): return cls()
++            async def new_context(self, _): pass
++            async def new_page(self, _): return {"targetId": "t"}
++            async def navigate(self, *_ , **kw): return {"errorText": "injected"}
++            async def close(self): self.closed = True
++            def diagnostic_status(self): return {"incomplete": False}
++        with tempfile.TemporaryDirectory() as tmp:
++            c = DiagnosticCollector(Path(tmp) / "diag", selector=".card")
++            fake = (AnyArg, Browser, AnyArg, AnyArg, Proxy, AnyArg)
++            with patch.object(managed_browser, "_load_sidecar", return_value=fake):
++                with self.assertRaisesRegex(RuntimeError, "browser_nav_error"):
++                    asyncio.run(managed_browser._render_one(
++                        "http://127.0.0.1/x", js=None, wait_js=None,
++                        settle_s=0, timeout_s=1, user_agent=None,
++                        executable="unused", diagnostic_sink=c))
++            output = next((Path(tmp) / "diag").glob("*.jsonl"))
++            self.assertTrue(json.loads(output.read_text().splitlines()[0])["incomplete"])
++            c2 = DiagnosticCollector(Path(tmp) / "diag2", selector=".card")
++            with patch.object(managed_browser, "_load_sidecar", return_value=fake):
++                with patch.object(c2, "flush", side_effect=PermissionError("no output")):
++                    with self.assertRaisesRegex(RuntimeError, "browser_nav_error"):
++                        asyncio.run(managed_browser._render_one(
++                            "http://127.0.0.1/x", js=None, wait_js=None,
++                            settle_s=0, timeout_s=1, user_agent=None,
++                            executable="unused", diagnostic_sink=c2))
++
++    def test_dom_probe_failure_does_not_break_successful_render(self):
++        class AnyArg:
++            def __init__(self, *args, **kwargs): pass
++        class Proxy:
++            def __init__(self, *_): pass
++            async def start(self, **kw): return 1234
++            async def close(self): pass
++        class Browser:
++            @classmethod
++            async def launch(cls, *args, **kwargs): return cls()
++            async def new_context(self, _): pass
++            async def new_page(self, _): return {"targetId": "t"}
++            async def navigate(self, *args, **kwargs): return {}
++            async def evaluate(self, _, expression):
++                if "querySelectorAll" in expression:
++                    raise RuntimeError("injected probe failure")
++                return 5
++            async def close(self): pass
++            def diagnostic_status(self): return {"incomplete": False}
++        with tempfile.TemporaryDirectory() as tmp:
++            c = DiagnosticCollector(Path(tmp) / "diag", selector=".card")
++            fake = (AnyArg, Browser, AnyArg, AnyArg, Proxy, AnyArg)
++            with patch.object(managed_browser, "_load_sidecar", return_value=fake):
++                value = asyncio.run(managed_browser._render_one(
++                    "http://127.0.0.1/x", js="5", wait_js=None,
++                    settle_s=0, timeout_s=1, user_agent=None,
++                    executable="unused", diagnostic_sink=c))
++            self.assertEqual(value, 5)
++            output = next((Path(tmp) / "diag").glob("*.jsonl"))
++            self.assertIn("dom_probe_failed", output.read_text())
++
++
++if __name__ == "__main__":
++    unittest.main()

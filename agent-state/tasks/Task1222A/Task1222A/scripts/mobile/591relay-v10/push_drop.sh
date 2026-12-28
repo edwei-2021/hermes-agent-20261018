@@ -1,0 +1,68 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# push_drop.sh — 上行通道：把最新交件檔＋狀態 push 進 591relay-drop repo（走 git over HTTPS）
+# 由 run.sh 於掃描後呼叫；token 只讀 ~/.phone591/git_token（600），不入 URL/config。
+set -uo pipefail
+D="$(cd "$(dirname "$0")" && pwd)"
+DROP="$HOME/.phone591/drop"
+TK="$HOME/.phone591/git_token"
+REPO="https://github.com/edwei-2021/591relay-drop.git"
+[ -f "$TK" ] || { echo "[push] 無 git token，略過上行"; exit 0; }
+[ -d "$DROP/.git" ] || { echo "[push] drop repo 未 clone，略過上行"; exit 0; }
+CRE=(-c credential.helper=
+  -c "credential.helper=!f(){ echo username=oauth2; echo password=\$(cat '$TK'); };f")
+
+cd "$DROP"
+git "${CRE[@]}" pull --rebase -q origin main 2>/dev/null || true
+
+# 最新交件檔（run.sh 掃描後寫在 out/last_gz.txt）
+LAST="$D/out/last_gz.txt"
+if [ -f "$LAST" ]; then
+  SRC="$(cat "$LAST")"
+  if [ -f "$SRC" ]; then
+    mkdir -p drop status
+    cp "$SRC" "drop/$(basename "$SRC")"
+    # 入庫即清，避免重複上行
+    python3 - "$D" "$SRC" <<'PY'
+import os, sys
+d, src = sys.argv[1], sys.argv[2]
+open(os.path.join(d, "out", "last_gz.txt"), "w").close()
+try: os.remove(src)
+except OSError: pass
+PY
+  fi
+fi
+
+# 探測檔（v10：城市/區探測結果，H 判讀用；隨上行清出）
+for f in "$D"/out/probe-*.json; do
+  [ -f "$f" ] || continue
+  mkdir -p drop
+  cp "$f" "drop/$(basename "$f")"
+  rm -f "$f"
+done
+
+# 狀態檔（供本機對帳：頁數/熔斷；鍵名與 phone_591_sale.py state 逐字對齊）
+python3 - "$D" "status/status.json" <<'PY'
+import json, os, sys, datetime
+d, out = sys.argv[1], sys.argv[2]
+try:
+    st = json.load(open(os.path.join(d, "state", "state.json")))
+except Exception:
+    st = {}
+rows = 0
+rp = os.path.join(d, "out", "rows-%s.jsonl" % datetime.datetime.now().strftime("%Y%m%d"))
+if os.path.exists(rp):
+    rows = sum(1 for _ in open(rp))
+os.makedirs(os.path.dirname(out), exist_ok=True)
+json.dump({"device": os.environ.get("PHONE591_DEVICE", "phone-a"),
+           "city": os.environ.get("PHONE591_CITY", "tp"),
+           "ts_local": datetime.datetime.now().isoformat(timespec="seconds"),
+           "date": st.get("date"), "pages_today": st.get("pages", 0),
+           "rows_today": rows, "breaker_level": st.get("breaker_level", 0),
+           "breaker_until": st.get("breaker_until", 0)},
+          open(out, "w"), ensure_ascii=False, indent=1)
+PY
+
+git add drop status
+if git diff --cached --quiet; then echo "[push] 無新檔"; exit 0; fi
+git -c user.name=phone-a -c user.email=phone-a@local commit -q -m "drop $(date -u +%Y%m%dT%H%M%SZ)"
+git "${CRE[@]}" push -q origin HEAD:main && echo "[push] 上行完成" || echo "[push] push 失敗（下輪自動重試）"

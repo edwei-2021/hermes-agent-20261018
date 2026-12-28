@@ -1,0 +1,63 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (package must be importable after a clean install)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Import check
+        run: python -c "import egressd, egressd_client, egressd_sidecar; print(egressd.__version__, egressd.INTERFACE_VERSION)"
+      - name: Tests (all traffic stays on 127.0.0.1 fixtures)
+        # 護欄：本機全量 <4 分鐘；runner 異常拖慢時 10 分鐘快速失敗重跑，
+        # 不讓單一步驟靜默卡 40 分鐘（2026-12-17 兩度 runner 假卡事件）。
+        timeout-minutes: 10
+        run: python -m pytest tests -q
+  # L0-2 發布閘（12-18 外部覆核）：browser job 用釘版 playwright/Chromium
+  # 真跑 E1–E10；收集證據由 tools/check_browser_evidence.py 硬斷言——
+  # 靜默 skip 在這裡是紅燈，不是綠燈。
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install (pinned browser extra)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,browser]"
+      - name: Install pinned Chromium (build pinned inside playwright 1.66.0)
+        run: python -m playwright install --with-deps chromium
+      - name: E1–E10 must be collected
+        run: |
+          python -m pytest tests/test_sidecar_browser.py --collect-only -q > collect.txt
+          python tools/check_browser_evidence.py --collect collect.txt
+      - name: E1–E10 acceptance (real Chromium, all traffic on 127.0.0.1)
+        run: python -m pytest tests/test_sidecar_browser.py -v --junit-xml=browser.xml
+      - name: B4 close-race regression (needs browser extra for websockets)
+        # 本檔 import cdp 需 websockets——unit job 依慣例 skip；真正執行閘在這裡。
+        # 不寫進 browser.xml，避免干擾 E1–E10 證據斷言。
+        run: python -m pytest tests/test_close_race.py -v
+      - name: B5 auto-attach listener-order regression (browser extra only)
+        # 同 B4 慣例：unit job 依 importorskip skip；真正執行閘在這裡。
+        run: python -m pytest tests/test_autoattach_order_review.py -v
+      - name: B6 diagnostic event transit (real Chromium + controlled CDP)
+        run: |
+          python -m pytest tests/test_event_transit.py -v --junit-xml=event.xml
+          python tools/check_diagnostic_junit.py --junit event.xml --min-tests 5
+      - name: Evidence gate (8 executed, zero skipped, zero failures)
+        if: always()
+        run: python tools/check_browser_evidence.py --junit browser.xml

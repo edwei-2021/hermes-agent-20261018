@@ -23,7 +23,11 @@ metadata:
 
 ## 日常同步（正典路徑，勿手動重發名）
 
-- 手動/驗證：`bash ~/.hermes/scripts/hermes_home_sync.sh`（冪等；無變化靜默）。
+- **正典腳本＝`~/.hermes/profiles/sysops/scripts/hermes_home_sync.sh`**（手動/驗證都跑這支）。
+  `~/.hermes/scripts/hermes_home_sync.sh` 是 12-06 拆分前的**凍結舊拷貝，勿跑勿改**——
+  12-22 實誤跑舊拷貝（profiles 硬編名單漏 sysops/reviewer）觸發 231 檔刪除守衛；
+  正典版三個修復都在：profiles 用 glob、plugin tests 白名單、env-var grep 單 `=`。
+  手動跑法一律 `bash sync.sh > $LOG 2>&1; echo EXIT=$?` 再驗遠端 tag。
 - **PR 流程（Ed 12-01 指令：所有更新走 PR，不直推 main）**：sync 只推
   `agent-state-sync` 分支＋**每次留 `sync-YYYYmmddHHMMSS` tag**（force-push 蓋不掉回滾錨）
   並開/更新 PR；tree 與上次推送相同則跳過不重複推；合併由 Ed 決定。
@@ -44,6 +48,7 @@ metadata:
   用 `git checkout origin/agent-state-sync -- agent-state/RESTORE.md agent-state/ROLLBACK.md`。
 - 偵測既有 PR 用 `gh pr list --repo R --head <branch> --json number,url`（`gh pr view` 沒有 `--head`，會靜默走到 pr create 撞「already exists」）。
 - **gh 指令一律帶 `-R edwei-2021/hermes-agent-20261018`**：12-09 實測 `gh pr merge 6` 在 sync clone 目錄內被解析到 **NousResearch/hermes-agent#6**（上游同号 PR，幸已 MERGED 成 noop）；合併後必用 `gh pr view N -R …` 驗 state=MERGED＋mergeCommit oid，再 fetch main 抽驗 head 關鍵行。
+- **驗分支 head 必以遠端為準，本機 remote-tracking ref 可能是陳舊的**：sync clone 的 fetch refspec 曾只收 main（`+refs/heads/main:refs/remotes/origin/main`），`origin/agent-state-sync` 就停在數週前的舊 commit——拿它抽驗會大誤判「分支缺十萬行、目錄缺收」而白查一輪。驗法：以 `git ls-remote origin refs/heads/<branch>` 或 `gh pr view N -R … --json headRefOid` 為準；發現 ls-tree 結果詭異先比對 ls-remote sha，sha 不同＝tracking ref 舊，一次改對 refspec：`git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' && git fetch`。
 - **合併前必驗 PR head 內容，不信本地記憶**：曾發生 sysops 拆分落地程序用內嵌模板重寫 run_*.sh，把先前 sed 的改道（TG Home 目標）蓋回舊值→快照带舊值進 PR；`git show <PRhead>:<path>` 抽验關鍵行才合併。同理本機改檔若遇上可能的遷移/部署重跑，隔日要再 grep 一次現行檔。若抽驗發現髒值：先修本機→重跑 sync 讓 PR 更新→再驗一次 head，髒 head 不可請 Ed 合併。
 - **改道/交付目標要審四層，缺一層就漏**：(1) 腳本預設值（tgwrap.sh `target=` 行、run_*.sh）(2) cron prompt 內文 (3) job 的 `deliver` 欄 (4) job 的 `failure_deliver` 欄——failure_deliver 在建立 job 時無聲繼承來源對話的 chat id（含 DM），失敗通知會繞過所有腳本修正直達舊目標。查殘留用逐欄掃描：`json.dumps` 每個 job 欄位比對舊 chat id，`origin` 欄屬溯源 metadata 可免（deliver 已明示時）。改欄用 `HERMES_HOME=<profile> hermes cron edit <id> --deliver/--failure-deliver <目標>`；`cron add` 的排程是**位置參數**（`"every 10m"`），無 `--every` 旗標。批次迴圈用明確 `for`，別用 `xargs -n1 -I{}`（互斥、靜默不執行）。
 - **路由標籤必須綁死 chat id**：「TG Home」之類標籤曾被執行者各自解讀（有人認知為 DM、有人為群）導致反覆「修正」回滾——腳本註解與守衛判定一律寫死完整 chat id＋「見 guard 腳本」指引，不用裸標籤。
@@ -106,5 +111,8 @@ Ed 重建 .env → systemd enable（不 --now，catchup timer 验证过后才sta
 新 skill/profile/系統服務：確認在同步範圍内，然後跑一次同步腳本。
 profiles 收錄清單在 hermes_home_sync.sh 曾是硬編名單（12-06 建 sysops 後 12-07
 才發現漏收，已改 glob `~/.hermes/profiles/*/`）；教訓：新建 profile 後務必驗
-`ls agent-state/profiles/` 有它，別信清單自動涵蓋。systemd unit 名字必須
+`ls agent-state/profiles/` 有它，別信清單自動涵蓋。任務目錄是另一份硬編名單
+（`for t in ~/Task* …`），新建工作區頂目錄同樣會漏收——手動擴清單後跑同步，
+再用 `git ls-tree <PRhead>:agent-state/tasks` 驗證收錄（注意 rsync 來源無尾斜線
+→內容落在 `tasks/<名>/<名>/` 下層，不是目錄不存在）。systemd unit 名字必須
 hermes-* 才會被 `cp hermes-*` 收進去。

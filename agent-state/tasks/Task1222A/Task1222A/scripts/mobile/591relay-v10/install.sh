@@ -1,0 +1,97 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# 591 手機中繼 一鍵安裝——在解壓縮目錄中執行：bash install.sh
+set -u
+D="$(cd "$(dirname "$0")" && pwd)"
+say(){ printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
+die(){ printf '\n\033[31m✗ %s\033[0m\n' "$1"; exit 1; }
+
+# 1) 環境檢查
+case "${PREFIX:-}" in
+  *com.termux*) ;;
+  *) die "請在 Termux(F-Droid 版) 裡執行本腳本，且先解壓縮整個 591relay 資料夾";;
+esac
+command -v apt-get >/dev/null || die "找不到 Termux 套件管理(apt)，請更新 Termux 後重試"
+echo "環境 OK：Termux／$(uname -m)／Android $(getprop ro.build.version.release 2>/dev/null || echo '?')"
+
+# 2) 儲存空間權限（要讀 Download）
+if [ ! -d "$HOME/storage/shared" ]; then
+  say "第一次需要儲存空間權限：彈窗請按【允許】"
+  termux-setup-storage || die "儲存權限設定失敗"
+fi
+
+# 3) 裝依賴
+need=()
+command -v python3 >/dev/null || need+=(python)
+command -v git >/dev/null || need+=(git)
+if [ "${#need[@]}" -gt 0 ]; then
+  say "安裝依賴：${need[*]}（要網路，幾分鐘）"
+  pkg update -y || true
+  # shellcheck disable=SC2086
+  pkg install -y "${need[@]}" || die "套件安裝失敗——檢查網路後重跑 bash install.sh"
+else
+  echo "依賴已齊：python／git"
+fi
+
+# 4) 每日排程：不用 runit/cron（實機屢報 service directory 錯），改常駐排程
+say "啟動每日 02:30 常駐排程"
+mkdir -p "$D/out"
+pgrep -f "scheduler.py" >/dev/null 2>&1 || \
+  nohup python3 "$D/scheduler.py" >> "$D/out/sched.log" 2>&1 &
+sleep 1
+pgrep -f "scheduler.py" >/dev/null 2>&1 || die "排程常駐啟動失敗——截圖給 H"
+# 開機自啟鉤子（Termux 載入時執行）
+mkdir -p "$HOME/.termux/boot"
+printf '#!/data/data/com.termux/files/usr/bin/bash\npgrep -f scheduler.py >/dev/null 2>&1 || nohup python3 %s/scheduler.py >> %s/out/sched.log 2>&1 &\n' "$D" "$D" > "$HOME/.termux/boot/591relay"
+chmod 700 "$HOME/.termux/boot/591relay"
+# 清掉舊版殘留的 crontab 行（若有）
+crontab -l 2>/dev/null | grep -v '591relay-run' | crontab - 2>/dev/null || true
+termux-wake-lock 2>/dev/null || echo "（喚鎖指令不可用：請手動把 Termux 加入省電白名單）"
+
+# 5) bot token（存 Termux 私人目錄，不放 SD 卡）
+TK="$HOME/.phone591/bot_token"
+mkdir -p "$HOME/.phone591" && chmod 700 "$HOME/.phone591"
+if [ -f "$D/token.txt" ]; then
+  tr -d ' \t\r\n' < "$D/token.txt" > "$TK" && rm -f "$D/token.txt"
+  say "已從 token.txt 讀入 token"
+elif [ ! -s "$TK" ]; then
+  say "向 BotFather 要 @h4ed_bot 的 token（傳 /token），貼在下面（螢幕不會顯示）"
+  read -rsp "token> " T; echo
+  [ "${#T}" -ge 30 ] || die "token 太短，沒寫入；重跑 bash install.sh"
+  printf '%s' "$T" > "$TK"; unset T
+else
+  say "偵測到既有 token，沿用"
+fi
+chmod 600 "$TK"
+
+# 5.5) git 上行通道（591relay-drop repo；token 只存私人目錄）
+say "設定 git 上行通道"
+GT="$HOME/.phone591/git_token"
+if [ ! -s "$GT" ]; then
+  say "貼上 GitHub fine-grained token（只能寫 591relay-drop 那組，github_pat_ 開頭；螢幕不顯示）"
+  read -rsp "git token> " G; echo
+  [ "${#G}" -ge 40 ] || die "git token 太短，沒寫入；重跑 bash install.sh"
+  printf '%s' "$G" > "$GT"; unset G
+else
+  echo "沿用既有 git token"
+fi
+chmod 600 "$GT"
+if [ ! -d "$HOME/.phone591/drop/.git" ]; then
+  git -c init.defaultBranch=main -c credential.helper= \
+    -c "credential.helper=!f(){ echo username=oauth2; echo password=\$(cat '$GT'); };f" \
+    clone -q https://github.com/edwei-2021/591relay-drop.git "$HOME/.phone591/drop" \
+    || die "drop repo clone 失敗——檢查 token 或網路後重跑"
+fi
+echo "上行通道 OK（~/.phone591/drop）"
+
+# 6) 自體檢查
+mkdir -p "$D/state" "$D/out"
+python3 - "$D/phone_591_sale.py" <<'PY' || die "phone_591_sale.py 破損"
+import ast,sys; ast.parse(open(sys.argv[1]).read())
+PY
+
+say "安裝完成。接著："
+echo "  1) 關 WiFi、開【行動數據】（必須！家用 IP 正被 591 標記）"
+echo "  2) 冒煙測試 2 頁：  PHONE591_TARGET=2 bash run.sh"
+echo "     群裡看到 .jsonl.gz ＋ terminal 出現「[push] 上行完成」＝雙通道都通"
+echo "  3) 之後每日 02:30 自動跑；手動補跑：bash run.sh"
+echo "  4) 把省電模式對 Termux 設為【無限制】（設定→開發人員/電池→允許背景執行）"

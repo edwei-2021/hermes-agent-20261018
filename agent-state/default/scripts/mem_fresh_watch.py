@@ -18,6 +18,8 @@ import sys
 
 MEM_FILE = os.path.expanduser("~/.hermes/memories/MEMORY.md")
 RUNLOG = os.path.expanduser("~/.hermes/data/runlog.jsonl")
+ACK_FILE = os.path.expanduser("~/.hermes/data/mem_fresh_ack.json")
+ACK_TTL_DAYS = 30  # Ed 回「留」之後，同一條目這個天數內不再提問
 DST = "telegram:6492216968"
 DAYS = 7
 DRY = os.environ.get("MEM_FRESH_DRY") == "1"
@@ -26,11 +28,15 @@ DRY = os.environ.get("MEM_FRESH_DRY") == "1"
 PROTECTED = ("規則", "教訓", "政策", "通知", "遮罩", "白名單", "路由",
              "積壓", "執行賬", "開機看門狗", "優先")
 
-# 任務目錄證據源（目錄名 → 用於比對條文與 mtime）
+# 任務目錄證據源：(目錄, 遞迴深度)。深度 0＝只看頂層檔案（ drvfs 上
+# walk 進大量檔案的子目錄會卡死，Ed 12-25 教訓）。
 TASK_DIRS = [
-    "~/Task3", "~/Task4", "~/Task5", "~/HouseDB", "~/HousePurchase",
-    "~/CryptoResearch", "~/Rebuild202612", "~/CommonTasks", "~/共同任務A",
-    "~/ProjectReview", "~/TaskUpdate1210", "~/Task2", "~/Task1",
+    ("~/Task3", 2), ("~/Task4", 2), ("~/Task5", 2), ("~/HouseDB", 2),
+    ("~/HousePurchase", 2), ("~/CryptoResearch", 2), ("~/Rebuild202612", 2),
+    ("~/CommonTasks", 2), ("~/共同任務A", 2), ("~/ProjectReview", 2),
+    ("~/TaskUpdate1210", 2), ("~/Task2", 2), ("~/Task1", 2),
+    # housedb 爬蟲寫 D 碟 DB，本機目錄 mtime 不動 → 誤報（Ed 12-25 教訓）
+    ("/mnt/d/h-data/housedb", 0),
 ]
 
 
@@ -78,15 +84,30 @@ def runlog_last() -> dict:
 def entry_signals(entry: str, runlog: dict) -> list:
     """條文引用的證據時間列（epoch）。找不到任何證據＝回空列（不提問）。"""
     sigs = []
-    for d in TASK_DIRS:
-        name = d.split("/")[-1]
+    for d, depth in TASK_DIRS:
+        name = d.rstrip("/").split("/")[-1]
         if name in entry or d in entry:
-            sigs.append(dir_last_modified(d))
+            sigs.append(dir_last_modified(d, depth))
     for task, t in runlog.items():
         if task and re.search(rf"(?<![0-9A-Za-z]){re.escape(task)}(?![0-9A-Za-z])",
                               entry):
             sigs.append(t)
     return sigs
+
+
+def acks_load() -> dict:
+    try:
+        import json
+        with open(ACK_FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def ack_key(entry: str) -> str:
+    import hashlib
+    return hashlib.sha1(
+        re.sub(r"\s+", " ", entry).encode("utf-8")).hexdigest()[:16]
 
 
 def main() -> int:
@@ -105,7 +126,23 @@ def main() -> int:
         if last < cutoff:
             when = dt.datetime.fromtimestamp(last).strftime("%m/%d")
             head = re.sub(r"\s+", " ", e)[:72]
-            stale.append((when, head))
+            stale.append((when, head, ack_key(e)))
+    # MEM_FRESH_ACK=1：Ed 回「留」後由 agent 執行，寫入冷卻（30 天不再問）
+    if os.environ.get("MEM_FRESH_ACK") == "1":
+        import json
+        acks = acks_load()
+        now = dt.datetime.now().isoformat(timespec="seconds")
+        for _, _, k in stale:
+            acks[k] = now
+        with open(ACK_FILE, "w", encoding="utf-8") as fh:
+            json.dump(acks, fh, ensure_ascii=False, indent=1)
+        print(f"ACKED {len(stale)} entries")
+        return 0
+    acks = acks_load()
+    ack_cut = dt.datetime.now().timestamp() - ACK_TTL_DAYS * 86400
+    stale = [(w, h) for w, h, k in stale
+             if dt.datetime.fromisoformat(acks.get(k, "2000-01-01")).timestamp()
+             < ack_cut]
     if not stale:
         print("NOTHING_TO_ASK")
         return 0

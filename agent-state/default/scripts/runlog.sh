@@ -9,11 +9,11 @@ phase="${2:?usage: runlog.sh task phase [note]}"
 note="${3:-}"
 session="${HERMES_SESSION_KEY:-${BH_AGENT_SESSION_ID:-manual}}"
 ts=$(date -Iseconds)
-python3 - "$LOG" "$ts" "$task" "$phase" "$note" "$session" <<'EOF'
+python3 - "$LOG" "$ts" "$task" "$phase" "$note" "$session" "$$" <<'EOF'
 import json, sys
-log, ts, task, phase, note, session = sys.argv[1:7]
+log, ts, task, phase, note, session, pid = sys.argv[1:8]
 with open(log, 'a') as f:
     f.write(json.dumps({'ts': ts, 'task': task, 'phase': phase,
-                        'note': note, 'by': session}, ensure_ascii=False) + '\n')
+                        'note': note, 'by': session, 'pid': int(pid)}, ensure_ascii=False) + '\n')
 EOF
 echo "logged: $task $phase"

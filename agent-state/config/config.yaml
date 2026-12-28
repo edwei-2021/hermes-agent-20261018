@@ -33,6 +33,7 @@ kanban:
   review_dispatch: true
 cron:
   catch_up_missed: true
+  script_timeout_seconds: 21600
 terminal:
   backend: local
   cwd: .
@@ -197,7 +198,6 @@ stt:
 code_execution:
   timeout: 300
   max_tool_calls: 50
-delegation: {}
 display:
   compact: false
   cleanup_progress: false
@@ -263,6 +263,7 @@ known_builtin_toolsets:
     - yuanbao
 command_allowlist:
   - execute_code
+  - script execution via -e/-c flag
 platforms:
   line:
     enabled: true
@@ -271,6 +272,9 @@ platforms:
       chat_id: U509b2abc1ac5a15e89771018ef8d5568
       name: U509b2abc1ac5a15e89771018ef8d5568
       user_id: U509b2abc1ac5a15e89771018ef8d5568
+    channel_overrides:
+      C641b4169fd277bf4f1267290998b6a42:
+        allow_silence: true
   telegram:
     enabled: true
     home_channel:
@@ -302,6 +306,10 @@ profile_routes:
     platform: telegram
     chat_id: '-1005856851618'
     profile: reviewer
+  - name: contacts-group
+    platform: telegram
+    chat_id: '-1005646990252'
+    profile: contacts
 _default_plugins_installed:
   - google
   - hermes-mobile-app-connector
