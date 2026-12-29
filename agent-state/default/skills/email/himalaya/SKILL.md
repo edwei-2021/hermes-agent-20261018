@@ -15,6 +15,20 @@ prerequisites:
 
 # Himalaya Email CLI
 
+## ⚠ v3.0.0（現裝機版）與本檔 v2 語法不相容——先查隨附樣本再動手
+- 裝機自帶權威 schema：`~/.local/share/doc/himalaya/config.sample.toml`（v3 格式以它為準，本檔下方 v2 例已過期；照抄會報 TOML parse error 並在訊息裡列出合法鍵）。
+- 子命令改名：`folder`→`mailbox`；**v3 無 `template` 子命令** → 送信用 `himalaya message send`（pipe 純 RFC5322，自備 `Subject: =?UTF-8?B?...?=` 與 `Content-Type: text/plain; charset=UTF-8`）；`envelope list` 選信箱用 `-m/--mailbox`，**無 `--folder`**。
+- v3 設定鍵全部扁在 `[accounts.NAME]` 之下，**無 `[accounts.NAME.backend]` 區塊**：
+  - `default = true`、`email`、`display-name`
+  - `message.send.save-copy = true`
+  - `mailbox.alias.inbox = "INBOX"`（另有 `.sent`/`.drafts`/`.trash`；不是 `folder.aliases.*`）
+  - `imap.server = "mail.example.org"`（隱式 TLS on 993；`imap://host` = 143 明文）
+  - `imap.sasl.plain.username` + `imap.sasl.plain.password.command = "tr -d '\r\n' < /path/purevalue.pass"` ← 憑證走這條，設定檔不落明文
+  - `smtp.server = "smtp://host:587"` + `smtp.starttls = true` + `smtp.sasl.plain.*` 同形
+- 验鏈路順序：`himalaya mailbox list`（驗 IMAP 登入）→ `message send` 寄外部信箱 → 再寄一筆给自己後 `envelope list` 看收得回（驗 SMTP+投递+IMAP 全程）。
+- 回信要掛串：首選 `message reply <id>`（自動建 In-Reply-To/References，可 `--print` 先審再 `--send`）；若手寫 `message send`，Message-ID 用 `message read <id> --raw` 抓（**v3 無 `message export`**；`message read` 不顯示 Message-ID，漏抓就會寄出空 In-Reply-To）。
+- 主旨中文：必用送前即時計算 `=?UTF-8?B?$(printf '%s' "主旨" | base64 -w0)?=`；手寫死 base64 曾在 Gmail 顯示變簡體亂碼（12-29 實測）。
+
 Himalaya is a CLI email client that lets you manage emails from the terminal using IMAP, SMTP, Notmuch, or Sendmail backends.
 
 This skill is separate from the Hermes Email gateway adapter. The gateway

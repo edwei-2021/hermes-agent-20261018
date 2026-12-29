@@ -1,0 +1,7 @@
+name: garbage-filter
+version: "0.1.0"
+description: "出口過濾器：任何回覆/工具結果中的 Google News 跳轉連結、base64 data-URI、超長 URL 一律移除，避免推送到 Telegram 变成乱码字墙（1228 us-preopen 事故預防）。"
+author: "invest-profile (Hermes)"
+provides_hooks:
+  - transform_llm_output
+  - transform_tool_result

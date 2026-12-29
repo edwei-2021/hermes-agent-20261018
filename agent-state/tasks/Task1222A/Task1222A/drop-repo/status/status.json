@@ -1,11 +1,14 @@
 {
  "device": "phone-a",
  "city": "tn",
- "ts_local": "2026-12-26T07:26:45",
- "date": "2026-12-26",
- "pages_today": 31,
- "pages_ledger": 31,
- "rows_today": 773,
- "breaker_level": 1,
- "breaker_until": 1798229653.4233594
+ "ts_local": "2026-12-29T10:29:55",
+ "date": "2026-12-29",
+ "pages_today": 1,
+ "pages_ledger": 1,
+ "rows_today": 0,
+ "breaker_level": 3,
+ "breaker_until": 1798596389.726231,
+ "cmd_src": "stale|直取 HTTP 404; git保險失敗: fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+ "cmd_applied": "city=tn\ncityname=台南市\nmode=run\nnote=瑞勢探測已畢-CF擋403-手機軌停手-改回run-熔斷誤傷待Ed准reset\nregionid=15\n",
+ "last_run_tail": "[cmd] ⚠ 收件失敗（直取 HTTP 404; git保險失敗: fatal: could not read Username for 'https://github.com': terminal prompts disabled）——本輪沿用舊指令，不影響執行\n[12-29 10:29:53] 出口IP：42.79.126.37\n[12-29 10:29:53] htmlprobe：熔斷中，本輪不動 591\n[12-29 10:29:53] HTML探測輪結束（檔由 push_drop 上行）\n"
 }

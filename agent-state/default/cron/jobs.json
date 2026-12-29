@@ -626,21 +626,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "0 6 * * 0",
-        "display": "0 6 * * 0"
+        "expr": "30 10 * * 0",
+        "display": "30 10 * * 0 (Sun 10:30)"
       },
       "schedule_display": "0 6 * * 0",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 3
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-11T12:37:28.084869+08:00",
-      "next_run_at": "2026-12-27T06:00:00+08:00",
-      "last_run_at": "2026-12-20T09:21:06.881410+08:00",
+      "next_run_at": "2027-01-03T10:30:00+08:00",
+      "last_run_at": "2026-12-27T11:47:38.353562+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -661,10 +661,10 @@
       "failure_deliver": "telegram:6492216968",
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-20T06:00:00+08:00",
-        "dispatched_at": "2026-12-20T09:08:29.205055+08:00",
-        "lateness_seconds": 11309.2,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-27T10:30:00+08:00",
+        "dispatched_at": "2026-12-27T11:34:41.006254+08:00",
+        "lateness_seconds": 3881.0,
+        "kind": "late"
       },
       "fire_claim": null,
       "last_run_silent": true
@@ -804,21 +804,24 @@
       "schedule_display": "0 15 * * *",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 5
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-21T19:40:55.078016+08:00",
-      "next_run_at": "2026-12-26T15:00:00+08:00",
-      "last_run_at": "2026-12-25T19:32:33.089960+08:00",
-      "last_status": "ok",
-      "last_error": null,
+      "next_run_at": "2026-12-29T15:00:00+08:00",
+      "last_run_at": "2026-12-28T15:02:55.656560+08:00",
+      "last_status": "error",
+      "last_error": "Script exited with code 1\nstdout:\npre: {\"breaker_open\": false, \"daily_used\": 448}\n2026-12-28 信義灰度 OK｜頁次 1｜真請求 1｜deny 0｜列 0｜128.9s\nWARN errors: [{\"stage\": \"list\", \"err\": \"TimeoutError\", \"msg\": \"\"}]",
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
+      "last_failure": {
+        "at": "2026-12-28T15:02:55.656560+08:00",
+        "detail": "Script exited with code 1\nstdout:\npre: {\"breaker_open\": false, \"daily_used\": 448}\n2026-12-28 信義灰度 OK｜頁次 1｜真請求 1｜deny 0｜列 0｜128.9s\nWARN errors: [{\"stage\": \"list\", \"err\": \"TimeoutError\", \"msg\": \"\"}]"
+      },
+      "failure_streak": 1,
       "deliver": "telegram:6492216968",
       "origin": {
         "platform": "telegram",
@@ -832,13 +835,14 @@
       "workdir": null,
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-23T15:00:00+08:00",
-        "dispatched_at": "2026-12-25T19:29:26.672832+08:00",
-        "lateness_seconds": 188966.7,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-28T15:00:00+08:00",
+        "dispatched_at": "2026-12-28T15:00:08.706222+08:00",
+        "lateness_seconds": 8.7,
+        "kind": "on_time"
       },
       "fire_claim": null,
-      "last_run_silent": false
+      "last_run_silent": false,
+      "catch_up": false
     },
     {
       "id": "0eff492faeb3",
@@ -857,26 +861,29 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "30 9 * * *",
-        "display": "30 9 * * *"
+        "expr": "30 10 * * *",
+        "display": "30 10 * * *"
       },
       "schedule_display": "30 9 * * *",
       "repeat": {
         "times": null,
-        "completed": 2
+        "completed": 5
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-22T13:08:50.459406+08:00",
-      "next_run_at": "2026-12-27T09:30:00+08:00",
-      "last_run_at": "2026-12-26T07:51:25.144415+08:00",
+      "next_run_at": "2026-12-30T10:30:00+08:00",
+      "last_run_at": "2026-12-28T11:19:19.055829+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-27T12:38:19.741635+08:00",
+        "detail": "Script timed out after 3600s: /home/kevin/.hermes/scripts/newtrack_daily_collect.sh"
+      },
       "failure_streak": 0,
       "deliver": "telegram",
       "origin": {
@@ -890,13 +897,18 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-26T03:00:00+08:00",
-        "dispatched_at": "2026-12-26T07:40:42.905654+08:00",
-        "lateness_seconds": 16842.9,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-29T10:30:00+08:00",
+        "dispatched_at": "2026-12-29T10:30:51.740627+08:00",
+        "lateness_seconds": 51.7,
+        "kind": "on_time"
       },
-      "fire_claim": null,
-      "last_run_silent": false
+      "fire_claim": {
+        "at": "2026-12-29T14:17:07.380225+08:00",
+        "by": "DESKTOP-NMUPG6K:481:982796798be34168aa501c4eab18372b",
+        "adopted_by": "DESKTOP-NMUPG6K:4687"
+      },
+      "last_run_silent": false,
+      "catch_up": false
     },
     {
       "id": "525dc12a6332",
@@ -973,21 +985,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "0 */4 * * *",
-        "display": "0 */4 * * *"
+        "expr": "0 11,15,19,23 * * *",
+        "display": "0 11,15,19,23 * * *"
       },
       "schedule_display": "0 */4 * * *",
       "repeat": {
         "times": null,
-        "completed": 23
+        "completed": 37
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-22T21:26:44.093647+08:00",
-      "next_run_at": "2026-12-26T12:00:00+08:00",
-      "last_run_at": "2026-12-26T08:00:59.601901+08:00",
+      "next_run_at": "2026-12-29T15:00:00+08:00",
+      "last_run_at": "2026-12-29T11:01:04.857646+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1009,9 +1021,9 @@
       "timezone": "Asia/Taipei",
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-26T08:00:00+08:00",
-        "dispatched_at": "2026-12-26T08:00:33.085443+08:00",
-        "lateness_seconds": 33.1,
+        "scheduled_at": "2026-12-29T11:00:00+08:00",
+        "dispatched_at": "2026-12-29T11:00:51.739351+08:00",
+        "lateness_seconds": 51.7,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -1141,15 +1153,15 @@
       "schedule_display": "every 30m",
       "repeat": {
         "times": null,
-        "completed": 29
+        "completed": 103
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-25T12:53:11.471949+08:00",
-      "next_run_at": "2026-12-26T10:45:48.371859+08:00",
-      "last_run_at": "2026-12-26T10:15:48.371859+08:00",
+      "next_run_at": "2026-12-29T14:46:51.282886+08:00",
+      "last_run_at": "2026-12-29T14:16:51.282886+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1173,9 +1185,9 @@
       "failure_deliver": "telegram:6492216968",
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-26T10:15:15.175465+08:00",
-        "dispatched_at": "2026-12-26T10:15:21.191574+08:00",
-        "lateness_seconds": 6.0,
+        "scheduled_at": "2026-12-29T14:15:24.758130+08:00",
+        "dispatched_at": "2026-12-29T14:15:52.038425+08:00",
+        "lateness_seconds": 27.3,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -1260,16 +1272,16 @@
       "schedule_display": "once at 2026-12-27 17:00",
       "repeat": {
         "times": 1,
-        "completed": 0
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
+      "enabled": false,
+      "state": "completed",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-26T00:37:07.043007+08:00",
-      "next_run_at": "2026-12-27T17:00:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": null,
+      "last_run_at": "2026-12-27T17:01:51.038707+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -1286,7 +1298,10 @@
       },
       "enabled_toolsets": null,
       "workdir": null,
-      "catch_up": true
+      "catch_up": true,
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false
     },
     {
       "id": "c0c31a5a86f1",
@@ -1313,16 +1328,16 @@
       "schedule_display": "once at 2026-12-26 14:10",
       "repeat": {
         "times": 1,
-        "completed": 0
+        "completed": 1
       },
-      "enabled": true,
-      "state": "scheduled",
+      "enabled": false,
+      "state": "completed",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-26T07:50:35.702783+08:00",
-      "next_run_at": "2026-12-26T14:10:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": null,
+      "last_run_at": "2026-12-26T14:26:34.605232+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -1343,7 +1358,13 @@
       ],
       "workdir": null,
       "timezone": "Asia/Taipei",
-      "catch_up": true
+      "catch_up": true,
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false,
+      "canonical_completions": [
+        "01912b2d78124c638631764d4154a313"
+      ]
     },
     {
       "id": "fb064f1ee412",
@@ -1368,16 +1389,16 @@
       "schedule_display": "10 15,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 6
       },
-      "enabled": false,
-      "state": "paused",
-      "paused_at": "2026-12-26T09:48:05.278796+08:00",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-26T08:38:16.779656+08:00",
-      "next_run_at": "2026-12-26T15:10:00+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-29T15:10:00+08:00",
+      "last_run_at": "2026-12-28T21:10:32.668940+08:00",
+      "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
@@ -1395,8 +1416,246 @@
       "enabled_toolsets": null,
       "workdir": null,
       "catch_up": false,
-      "wrap_response": false
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-28T21:10:00+08:00",
+        "dispatched_at": "2026-12-28T21:10:16.683507+08:00",
+        "lateness_seconds": 16.7,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
+    },
+    {
+      "id": "2ebd4bc0e58a",
+      "name": "t1229-591-pacing-review",
+      "prompt": "591 調速三天效果檢討（Ed 12-26 定案『先按照你的建議做看看，三天後檢討效果』）。做：1) 讀 /home/kevin/.hermes/logs/egressd_audit.jsonl 統計 12-26～12-28 每日 b591 的 403 次數、breaker_open（分軟板凳 forbidden_403_soft 與硬鎖 forbidden_403/probe_403）、pacing_rest 次數、rate_exhausted 次數、daily_used 額度消耗與完成頁數。2) 對照 12-22～12-25 基準（單日 495 筆被標、rate 3/分 burst 3）判斷新參數（rate 1.2/分、burst 1、concurrency 1、間隔 20~80 秒、每 15 頁休 3~8 分、板凳 50 分＋硬鎖 6h 起跳）是否達到『不再觸發 403』且日額 250 頁能完成。3) 若 403 歸零且日額完成→建議參數固化為正典；若仍觸發→提出具體降速提案（哪個參數、改成多少、為何）；若板凳太頻繁影響產出→提案校準 soft_lock_s。4) 回報 Ed：結論先行（有效／無效／需微調），附數據表，繁體中文短句。5) 檢討完成後把本排程自我停用（job remove）。細則見 skill tw-property-listing-scan 與 ~/Rebuild202612/hermes-egressd/docs/SPEC.md §14。",
+      "skills": [
+        "tw-property-listing-scan"
+      ],
+      "skill": "tw-property-listing-scan",
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 15 29 12 *",
+        "display": "0 15 29 12 *"
+      },
+      "schedule_display": "0 15 29 12 *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-26T16:20:26.224919+08:00",
+      "next_run_at": "2026-12-29T15:00:00+08:00",
+      "last_run_at": null,
+      "last_status": null,
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "catch_up": true
+    },
+    {
+      "id": "29755955c572",
+      "name": "t1228-resume-night-jobs",
+      "prompt": "執行夜盤job自動恢復（純腳本，無需推理）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "night_jobs_resume_shim.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "once",
+        "run_at": "2026-12-28T17:00:00+08:00",
+        "display": "once at 2026-12-28 17:00"
+      },
+      "schedule_display": "once at 2026-12-28 17:00",
+      "repeat": {
+        "times": 1,
+        "completed": 1
+      },
+      "enabled": false,
+      "state": "completed",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-27T23:00:31.507320+08:00",
+      "next_run_at": null,
+      "last_run_at": "2026-12-28T17:01:20.266084+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "timezone": "Asia/Taipei",
+      "run_claim": null,
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "9d04b4203273",
+      "name": "ua-guard-weekly",
+      "prompt": "UA 守門掃描",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "ua_guard_scan.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 13 * * 2",
+        "display": "30 13 * * 2"
+      },
+      "schedule_display": "30 13 * * 2",
+      "repeat": {
+        "times": null,
+        "completed": 1
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-28T08:21:39.615169+08:00",
+      "next_run_at": "2027-01-05T13:30:00+08:00",
+      "last_run_at": "2026-12-29T13:32:09.144319+08:00",
+      "last_status": "error",
+      "last_error": "Script exited with code 1\nstdout:\n⚠ 裸 UA 外連點 4 處（Ed 鐵令：所有對外 request 必帶 header）：\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:167: ctx[\"port_for\"](\"misc\").get(\"https://example.com/probe\")\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:181: ctx[\"port_for\"](\"misc\").get(\"https://toestate.tw/nope-99999.htm\")\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:204: home = ctx[\"port_for\"](\"court\").get(\"https://toestate.tw/\").text\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:208: page = ctx[\"port_for\"](\"court\").get(\"https://toestate.tw\" + cands[0]).text",
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": {
+        "at": "2026-12-29T13:32:09.144319+08:00",
+        "detail": "Script exited with code 1\nstdout:\n⚠ 裸 UA 外連點 4 處（Ed 鐵令：所有對外 request 必帶 header）：\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:167: ctx[\"port_for\"](\"misc\").get(\"https://example.com/probe\")\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:181: ctx[\"port_for\"](\"misc\").get(\"https://toestate.tw/nope-99999.htm\")\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:204: home = ctx[\"port_for\"](\"court\").get(\"https://toestate.tw/\").text\n  /home/kevin/Rebuild202612/hermes-realestate-core/scripts/live_matrix.py:208: page = ctx[\"port_for\"](\"court\").get(\"https://toestate.tw\" + cands[0]).text"
+      },
+      "failure_streak": 1,
+      "deliver": "telegram:6492216968",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "timezone": "Asia/Taipei",
+      "last_dispatch": {
+        "scheduled_at": "2026-12-29T13:30:00+08:00",
+        "dispatched_at": "2026-12-29T13:30:52.088919+08:00",
+        "lateness_seconds": 52.1,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "8daba4f427df",
+      "name": "t1228-cross-egress-watch",
+      "prompt": "純腳本 watcher（no_agent）：扫 egressd 審計尾的 cross_egress_alert（跨出口同時中鎖，B 案 Ed 12-28 定稿 900 秒窗、同窗只一則）；有警報時由腳本內 tgwrap 投 TG Home DM 6492216968（禁進群），零警報零輸出零打擾。cron deliver=local，投遞在腳本內完成。本警報屬本機 WSL 裝置；手機軌＝另一裝置不在管轄。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "run_cross_egress_watch.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "*/10 0,1,10-23 * * *",
+        "display": "*/10 0,1,10-23 * * *"
+      },
+      "schedule_display": "*/10 0,1,10-23 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 107
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-28T11:13:38.452334+08:00",
+      "next_run_at": "2026-12-29T14:20:00+08:00",
+      "last_run_at": "2026-12-29T14:11:01.284578+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "6492216968",
+        "chat_name": "Ed Wei",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "timezone": "Asia/Taipei",
+      "catch_up": false,
+      "wrap_response": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-29T14:10:00+08:00",
+        "dispatched_at": "2026-12-29T14:10:51.741862+08:00",
+        "lateness_seconds": 51.7,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
     }
   ],
-  "updated_at": "2026-12-26T10:15:48.374032+08:00"
+  "updated_at": "2026-12-29T14:17:07.381257+08:00"
 }

@@ -33,6 +33,7 @@ kanban:
   review_dispatch: true
 cron:
   catch_up_missed: true
+  script_timeout_seconds: 21600
 terminal:
   backend: local
   cwd: .
@@ -197,7 +198,6 @@ stt:
 code_execution:
   timeout: 300
   max_tool_calls: 50
-delegation: {}
 display:
   compact: false
   cleanup_progress: false
@@ -263,6 +263,8 @@ known_builtin_toolsets:
     - yuanbao
 command_allowlist:
   - execute_code
+  - script execution via -e/-c flag
+  - script execution via heredoc
 platforms:
   line:
     enabled: true
@@ -305,6 +307,10 @@ profile_routes:
     platform: telegram
     chat_id: '-1005856851618'
     profile: reviewer
+  - name: contacts-group
+    platform: telegram
+    chat_id: '-1005646990252'
+    profile: contacts
 _default_plugins_installed:
   - google
   - hermes-mobile-app-connector

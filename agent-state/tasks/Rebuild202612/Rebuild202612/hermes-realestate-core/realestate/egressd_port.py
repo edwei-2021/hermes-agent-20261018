@@ -10,7 +10,18 @@ from __future__ import annotations
 
 import time
 
-MAX_WAIT_S = 90.0   # 遵從閘道等待指示的累计上限；超時才記 FetchError（partial）
+# 遵從閘道等待指示的累计上限；超時才記 FetchError（partial）。
+# 12-28 推導修 90→600：上限必須 ≥ 政策最長合法單次等待。b591 政策最壞＝
+# 頁距上限(20+60)＋長休(180+300)≈560s；舊值 90s 會在閘門合法 RETRY_AFTER
+# 指示的中途放棄＝自己偽造出 rate_exhausted 中斷（12-28 台南租 p2 即此因）。
+MAX_WAIT_S = 600.0
+
+# Ed 12-28 鐵令：所有對外 request 必帶 header，嚴禁裸 UA。本端口是唯一出口，
+# 故在此結構性兜底——呼叫端沒帶 UA 就補瀏覽器 UA（帶了就不動，H591 等完整頭
+# 組原样通過）。教訓：12-26 裸 python-requests UA 被 591 擋、12-27 最小頭又被
+# WAF 擋；各呼叫點漏帶是常態，防呆必須做在收口處而非逐點自律。
+DEFAULT_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/129.0 Safari/537.36")
 
 
 class FetchError(Exception):
@@ -18,7 +29,10 @@ class FetchError(Exception):
 
     def __init__(self, source: str, cause: Exception):
         self.source = source
-        self.code = getattr(cause, "code", None) or type(cause).__name__
+        # code 可能是 int（curl_cffi 例外自帶 libcurl 數值碼，12-28 實證）——一律
+        # 摺成字串；為 None 時退回例外型名。
+        code = getattr(cause, "code", None)
+        self.code = str(code) if code is not None else type(cause).__name__
         self.retry_after_s = getattr(cause, "retry_after_s", None)
         detail = str(cause) or type(cause).__name__
         super().__init__(f"{self.code}:{detail}" if self.code not in detail else detail)
@@ -46,6 +60,8 @@ class EgressdPort:
         （可能已扣額度，紀律不变）。
         """
         deadline = time.monotonic() + MAX_WAIT_S
+        kw["headers"] = {**(kw.get("headers") or {})}
+        kw["headers"].setdefault("User-Agent", DEFAULT_UA)
         while True:
             try:
                 resp = getattr(self.client, verb)(url, **kw)
@@ -58,11 +74,15 @@ class EgressdPort:
                     continue
                 raise FetchError(self.source, e) from e
         if resp.status_code >= 400:
-            raise FetchError(self.source, _HttpStatus(resp.status_code, url))
+            # 12-27：帶回應本體摘要（WAF 攔除原因常寫在 body），摺平空白限 180 字
+            raise FetchError(self.source, _HttpStatus(
+                resp.status_code, url, getattr(resp, "text", "") or ""))
         return resp
 
 
 class _HttpStatus(Exception):
-    def __init__(self, status: int, url: str):
+    def __init__(self, status: int, url: str, body: str = ""):
         self.code = f"http_{status}"
-        super().__init__(f"http_{status} for {url}")
+        excerpt = " ".join(body.split())[:180]
+        super().__init__(f"http_{status} for {url}"
+                         + (f" | {excerpt}" if excerpt else ""))

@@ -1,6 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # 591 手機中繼 一鍵安裝——在解壓縮目錄中執行：bash install.sh
 set -u
+export GIT_TERMINAL_PROMPT=0   # v16：git 嚴禁互動要帳號密碼（一律走 token）
 D="$(cd "$(dirname "$0")" && pwd)"
 say(){ printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
 die(){ printf '\n\033[31m✗ %s\033[0m\n' "$1"; exit 1; }
@@ -35,8 +36,10 @@ fi
 # 4) 每日排程：不用 runit/cron（實機屢報 service directory 錯），改常駐排程
 say "啟動每日 02:30 常駐排程"
 mkdir -p "$D/out"
-pgrep -f "scheduler.py" >/dev/null 2>&1 || \
-  nohup python3 "$D/scheduler.py" >> "$D/out/sched.log" 2>&1 &
+# v17：先殺舊常駐/舊掃描進程（舊檔目錄被安裝搬走後，舊程式會拿舊碼劫持排程）
+pkill -f "scheduler.py" 2>/dev/null && { echo "已停掉舊常駐排程"; sleep 1; }
+pkill -f "phone_591_sale.py" 2>/dev/null && sleep 1
+nohup python3 "$D/scheduler.py" >> "$D/out/sched.log" 2>&1 &
 sleep 1
 pgrep -f "scheduler.py" >/dev/null 2>&1 || die "排程常駐啟動失敗——截圖給 H"
 # 開機自啟鉤子（Termux 載入時執行）
@@ -63,8 +66,8 @@ else
 fi
 chmod 600 "$TK"
 
-# 5.5) git 上行通道（591relay-drop repo；token 只存私人目錄）
-say "設定 git 上行通道"
+# 5.5) git 上下行通道（591relay-drop repo；v23：憑證統一 store --file 一個檔）
+say "設定 git 上下行通道"
 GT="$HOME/.phone591/git_token"
 if [ ! -s "$GT" ]; then
   say "貼上 GitHub fine-grained token（只能寫 591relay-drop 那組，github_pat_ 開頭；螢幕不顯示）"
@@ -75,13 +78,25 @@ else
   echo "沿用既有 git token"
 fi
 chmod 600 "$GT"
-if [ ! -d "$HOME/.phone591/drop/.git" ]; then
-  git -c init.defaultBranch=main -c credential.helper= \
-    -c "credential.helper=!f(){ echo username=oauth2; echo password=\$(cat '$GT'); };f" \
-    clone -q https://github.com/edwei-2021/591relay-drop.git "$HOME/.phone591/drop" \
-    || die "drop repo clone 失敗——檢查 token 或網路後重跑"
+CRED="$HOME/.phone591/cred"
+printf 'https://oauth2:***@github.com\n' "$(cat "$GT")" > "$CRED"
+chmod 600 "$CRED"
+DROPD="$HOME/.phone591/drop"
+GCRED=(-c credential.helper= -c "credential.helper=store --file=$CRED")
+if [ ! -d "$DROPD/.git" ]; then
+  git -c init.defaultBranch=main "${GCRED[@]}" \
+    clone -q https://github.com/edwei-2021/591relay-drop.git "$DROPD" \
+    || die "drop repo clone 失敗——token 或網路問題；重跑 bash install.sh"
+else
+  git -C "$DROPD" remote set-url origin https://github.com/edwei-2021/591relay-drop.git
 fi
-echo "上行通道 OK（~/.phone591/drop）"
+# 即時驗證：收發各通一次（收＝fetch，發＝ls-remote；失敗当场講，不留到跑整輪才發現）
+git -C "$DROPD" "${GCRED[@]}" fetch -q origin main \
+  && echo "收件通道 OK（git fetch 通）" \
+  || die "git fetch 失敗——token 或網路問題（截圖給 H）"
+git -C "$DROPD" "${GCRED[@]}" ls-remote origin HEAD >/dev/null 2>&1 \
+  && echo "上行通道 OK（push 權限通）" \
+  || echo "⚠ push 權限檢查失敗（token 可能唯讀）——交件會上不去，截圖給 H"
 
 # 6) 自體檢查
 mkdir -p "$HOME/.phone591/state" "$D/out"

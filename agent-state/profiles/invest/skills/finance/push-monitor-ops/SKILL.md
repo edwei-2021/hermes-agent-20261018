@@ -45,6 +45,12 @@ metadata:
 ## 盤中走向研判與盤前快照
 「猜未來 N 小時走向」類需求：用透明投票信號（每項＋1多/-1空，≥2 偏多、≤-2 偏空、其餘盤整，信號原文附在推送裡），符合使用者「客觀可檢核、無黑箱分數」要求。規則與盤前快照抓法見 references/intraday-forecast.md。
 
+## 推送亂碼事故與出口防護（1228 us-preopen）
+- 事故形态：報告引用新聞時貼了 Google News 跳轉連結（news.google.com/rss/articles/<~15KB base64 token>），整份回覆被 Telegram 切成 6 則，第 2～6 則全是 base64 字牆。使用者看到的就是亂碼，不是排程壞掉。
+- 硬性防護（已上線）：invest profile 外掛 `plugins/garbage-filter/`，掛 `transform_tool_result`＋`transform_llm_output` 兩鉤子，硬刪：news.google.com/rss/articles URL、base64 data-URI、>300字 md 連結、>500字裸 URL。新裝外掛用 `hermes plugins enable <name>` 會熱重載（回「active in the running gateway now」＝免重啟 gateway）。
+- 軟性防護（已寫進 us-preopen/us-preopen-summer 指令的「連結紀律」）：禁 Google News 跳轉連結與 >300字 URL；查不到原始來源就只給「標題＋網站名＋時間」。
+- 若推送又出現亂碼字牆：先 `hermes plugins list` 確認 garbage-filter 仍 enabled，再查 `cron/output/<job_id>/` 最新輸出檔內有無 `QUFBQU`／`base64,` 字樣定位來源段落。
+
 ## Pitfalls
 - Python `%` 字串格式化遇到中文標籤或裸 `%`（「跌>=10% 後」）拋 ValueError，scratch 一律 f-string（詳見 stock-deep-analysis Pitfalls）。
 - 改推送行為前不讀腳本直接改 cron 頻率＝只改了一半：使用者要的常是「回報模式」變更（閘門↔定時、加研判欄位），先確認再動手。

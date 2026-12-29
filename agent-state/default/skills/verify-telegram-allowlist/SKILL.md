@@ -8,6 +8,8 @@ author: H
 ## When to Use
 需要查/改 TELEGRAM_ALLOWED_USERS（新增或移除 TG 白名單成員）、或驗證白名單現行有效值時。
 
+**接新群前的前置檢查**：只要要接的群預計讓白名單以外的人發言（聯絡人收集群、來賓、對外群），先查現行白名單並向 Ed 確認要加誰——白名單是使用者級、全域、在 gateway 進件最前段攔，比 profile_routes 路由更早生效；路由設好但人不在名單＝群看起來"沒反應"，誤判成路由壞掉。
+
 # 驗證 Telegram 白名單
 
 **正典來源**：`~/.hermes/.env` 的 `TELEGRAM_ALLOWED_USERS`（逗號分隔 user_id）。

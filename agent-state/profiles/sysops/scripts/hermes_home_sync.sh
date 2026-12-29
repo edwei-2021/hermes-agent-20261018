@@ -30,6 +30,8 @@ cp ~/.hermes/cron/jobs.json agent-state/default/cron/jobs.json
 cp ~/.hermes/config.yaml agent-state/config/config.yaml 2>/dev/null || true
 cp ~/.hermes/profile.yaml agent-state/config/profile.yaml 2>/dev/null || true
 cp ~/.hermes/channel_directory.json agent-state/config/ 2>/dev/null || true
+# himalaya 郵件設定（12-29 新增；只有路徑引用無密鑰值，密鑰在 secrets/ 永不進 git）
+cp ~/.config/himalaya/config.toml agent-state/config/himalaya-config.toml 2>/dev/null || true
 
 # 衛星 profiles（整體重建，刪掉的 profile 不會復活）
 mkdir -p agent-state/profiles
@@ -91,7 +93,7 @@ if command -v gitleaks >/dev/null; then
   if ! gitleaks detect --no-git --source "$S" -f json -r "$GLJ" >/dev/null 2>&1; then
     HITS=$(python3 - "$GLJ" <<'PY'
 import json,sys
-allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","plugins/hermes-mobile-app-connector/tests/")
+allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","plugins/hermes-mobile-app-connector/tests/","plugins/google/tests/")
 try: findings=json.load(open(sys.argv[1]))
 except Exception: findings=[]
 for f in findings:
@@ -103,7 +105,7 @@ PY
   rm -f "$GLJ"
 fi
 if [ -z "$HITS" ]; then
-  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|plugins/hermes-mobile-app-connector/tests/' || true)
+  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|plugins/hermes-mobile-app-connector/tests/|plugins/google/tests/' || true)
 fi
 if [ -n "$HITS" ]; then
   echo "密鑰掃描中止本次同步：" ; echo "$HITS"
