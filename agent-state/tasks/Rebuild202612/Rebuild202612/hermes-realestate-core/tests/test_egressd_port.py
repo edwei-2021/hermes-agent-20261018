@@ -48,6 +48,29 @@ def test_passes_through_ok():
     assert port.post("https://x").status_code == 200
 
 
+class RecClient:
+    def __init__(self):
+        self.kw: dict = {}
+
+    def get(self, url, **kw):
+        self.kw = kw
+        return Resp()
+
+
+def test_default_ua_always_attached_ed_1228():
+    """Ed 12-28 鐵令收口：呼叫端沒帶 UA 必補；帶了 headers 不動其 UA。"""
+    from realestate.egressd_port import DEFAULT_UA
+    c = RecClient()
+    port = EgressdPort(c, source="misc")
+    port.get("https://x")                                   # 完全沒帶
+    assert c.kw["headers"]["User-Agent"] == DEFAULT_UA
+    port.get("https://x", headers={"Referer": "https://r/"})  # 帶他頭沒帶 UA
+    assert c.kw["headers"]["User-Agent"] == DEFAULT_UA
+    assert c.kw["headers"]["Referer"] == "https://r/"
+    port.get("https://x", headers={"User-Agent": "H591custom"})  # 自帶不動
+    assert c.kw["headers"]["User-Agent"] == "H591custom"
+
+
 def test_l0_error_code_is_preserved_not_overwritten():
     port = EgressdPort(DenyClient(), source="591")
     with pytest.raises(FetchError) as ei:
@@ -70,3 +93,14 @@ def test_http_status_becomes_code():
 def test_port_error_is_a_fetch_failure_for_scan():
     # scan 的隔離判別：type 名 FetchError ∕ .source → 記失敗不炸全輪
     assert scan._is_fetch_error(FetchError("591", Blocked()))
+
+
+def test_fetch_error_int_code_curl_cffi_1228():
+    """curl_cffi 例外自帶 int .code（libcurl 碼）——FetchError 摺字串不得再炸
+    TypeError（12-28 台南租 Timeout 實證：'in <string>' requires string）。"""
+    class CurlishTimeout(Exception):
+        code = 28
+        def __str__(self): return "Timeout"
+    e = FetchError("591", CurlishTimeout())
+    assert e.code == "28"
+    assert "28" in str(e)

@@ -512,7 +512,7 @@
     {
       "id": "92d997a524bb",
       "name": "us-preopen",
-      "prompt": "美股盤前任務（冬令時段：22:10 執行，目標 22:25 前完成推送；美股 9:30 AM 美東開盤＝台北 22:30（冬令）。先執行 TZ=America/New_York date 確認目前 DST 狀態：若為夏令（DST=True，開盤台北 21:30），本任務只回覆一行「⏭ 美股盤前：目前夏令，由 us-preopen-summer 負責」並結束。資料為前一交易日收盤＋隔夜新聞。若超過 22:25 仍未完成，先推送已完成部分並標註未完成項。\n1) 讀 /home/kevin/.hermes/profiles/invest/watchlist.json，取所有 lang==en 的股票代號。\n2) 執行 python3 /home/kevin/.hermes/profiles/invest/scripts/price_zones.py --symbols <美股代號空格分隔>，完整轉述輸出。\n3)【必附買進/賣出價位建議】對每檔美股依 price_zones 輸出給出：買進區、賣出區（分層）、失效/停損價。規則化門檻依序參考：MA20±3%、分位價、近期低點、無條件勝率與 p5/p95 尾碼。每檔同時寫出「趁跌分批」與「確認再買」兩種進場規則（若適用）。全部標明「規則化推導（門檻為助理自訂）非投資建議」。用語用台灣股市習慣。\n4) 隔夜消息：對每檔美股與總經關鍵詞（Fed、CPI、關稅、AI 晶片管制等）查最近 24 小時新聞，只列客觀標題＋URL＋發布時間，不解讀成建議。\n5) 美股宏觀：cd /home/kevin/.hermes/profiles/invest/scripts && timeout 600 python3 fini_scan.py，轉述其中美股/美元相關區塊（利率、債市壓力、流動性、美元）客觀統計。\n6) 輸出紀律：【資料】=客觀統計；引用外部資訊必附URL；禁止綜合分數與無來源意見。\n",
+      "prompt": "美股盤前任務（冬令時段：22:10 執行，目標 22:25 前完成推送；美股 9:30 AM 美東開盤＝台北 22:30（冬令）。先執行 TZ=America/New_York date 確認目前 DST 狀態：若為夏令（DST=True，開盤台北 21:30），本任務只回覆一行「⏭ 美股盤前：目前夏令，由 us-preopen-summer 負責」並結束。資料為前一交易日收盤＋隔夜新聞。若超過 22:25 仍未完成，先推送已完成部分並標註未完成項。\n1) 讀 /home/kevin/.hermes/profiles/invest/watchlist.json，取所有 lang==en 的股票代號。\n2) 執行 python3 /home/kevin/.hermes/profiles/invest/scripts/price_zones.py --symbols <美股代號空格分隔>，完整轉述輸出。\n3)【必附買進/賣出價位建議】對每檔美股依 price_zones 輸出給出：買進區、賣出區（分層）、失效/停損價。規則化門檻依序參考：MA20±3%、分位價、近期低點、無條件勝率與 p5/p95 尾碼。每檔同時寫出「趁跌分批」與「確認再買」兩種進場規則（若適用）。全部標明「規則化推導（門檻為助理自訂）非投資建議」。用語用台灣股市習慣。\n4) 隔夜消息：對每檔美股與總經關鍵詞（Fed、CPI、關稅、AI 晶片管制等）查最近 24 小時新聞，只列客觀標題＋URL＋發布時間，不解讀成建議。\n5) 美股宏觀：cd /home/kevin/.hermes/profiles/invest/scripts && timeout 600 python3 fini_scan.py，轉述其中美股/美元相關區塊（利率、債市壓力、流動性、美元）客觀統計。\n6) 輸出紀律：【資料】=客觀統計；引用外部資訊必附URL；禁止綜合分數與無來源意見。\n\n7) 【連結紀律】嚴禁在回覆中貼 base64／data: URI 或超過 300 字元的 URL；Google News 跳轉連結（news.google.com/rss/articles/…）一律禁用——改查原始來源直接網址，查不到就只給「標題＋網站名＋發布時間」不附連結。任何圖片一律不內嵌。",
       "skills": [],
       "skill": null,
       "model": null,
@@ -532,21 +532,21 @@
       "schedule_display": "10 22 * 11,12,1,2,3 * 1-5",
       "repeat": {
         "times": null,
-        "completed": 29
+        "completed": 33
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-27T21:57:43.288222+08:00",
-      "next_run_at": "2026-12-26T22:10:01+08:00",
-      "last_run_at": "2026-12-25T22:19:44.981565+08:00",
+      "next_run_at": "2026-12-29T22:10:01+08:00",
+      "last_run_at": "2026-12-28T23:26:00.905391+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-23T08:22:08.821431+08:00",
+        "at": "2026-12-27T22:39:56.401132+08:00",
         "detail": "interrupted"
       },
       "failure_streak": 0,
@@ -566,21 +566,21 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-25T22:10:01+08:00",
-        "dispatched_at": "2026-12-25T22:10:27.778376+08:00",
-        "lateness_seconds": 26.8,
+        "scheduled_at": "2026-12-28T22:10:01+08:00",
+        "dispatched_at": "2026-12-28T22:10:53.055439+08:00",
+        "lateness_seconds": 52.1,
         "kind": "on_time"
       },
       "fire_claim": null,
       "canonical_completions": [
-        "afa1201efea24396a8358959bece6f76"
+        "7379e56ca8d64621a860312975bb407d"
       ],
       "last_run_silent": false
     },
     {
       "id": "ba95535047f3",
       "name": "us-preopen-summer",
-      "prompt": "美股盤前任務（夏令時段：21:10 執行，目標 21:20 前完成推送；美股 9:30 AM 美東開盤＝台北 21:30（夏令）。先執行 TZ=America/New_York date 確認 DST 狀態：若為冬令（DST=False，開盤台北 22:30），本任務只回覆一行「⏭ 美股盤前：目前冬令，由 us-preopen 負責」並結束。資料為前一交易日收盤＋隔夜新聞。若超過 21:20 仍未完成，先推送已完成部分並標註未完成項。\n1) 讀 /home/kevin/.hermes/profiles/invest/watchlist.json，取所有 lang==en 的股票代號。\n2) 執行 python3 /home/kevin/.hermes/profiles/invest/scripts/price_zones.py --symbols <美股代號空格分隔>，完整轉述輸出。\n3)【必附買進/賣出價位建議】對每檔美股依 price_zones 輸出給出：買進區、賣出區（分層）、失效/停損價。規則化門檻依序參考：MA20±3%、分位價、近期低點、無條件勝率與 p5/p95 尾碼。每檔同時寫出「趁跌分批」與「確認再買」兩種進場規則（若適用）。全部標明「規則化推導（門檻為助理自訂）非投資建議」。用語用台灣股市習慣。\n4) 隔夜消息：對每檔美股與總經關鍵詞（Fed、CPI、關稅、AI 晶片管制等）查最近 24 小時新聞，只列客觀標題＋URL＋發布時間，不解讀成建議。\n5) 美股宏觀：cd /home/kevin/.hermes/profiles/invest/scripts && timeout 600 python3 fini_scan.py，轉述其中美股/美元相關區塊（利率、債市壓力、流動性、美元）客觀統計。\n6) 輸出紀律：【資料】=客觀統計；引用外部資訊必附URL；禁止綜合分數與無來源意見。",
+      "prompt": "美股盤前任務（夏令時段：21:10 執行，目標 21:20 前完成推送；美股 9:30 AM 美東開盤＝台北 21:30（夏令）。先執行 TZ=America/New_York date 確認 DST 狀態：若為冬令（DST=False，開盤台北 22:30），本任務只回覆一行「⏭ 美股盤前：目前冬令，由 us-preopen 負責」並結束。資料為前一交易日收盤＋隔夜新聞。若超過 21:20 仍未完成，先推送已完成部分並標註未完成項。\n1) 讀 /home/kevin/.hermes/profiles/invest/watchlist.json，取所有 lang==en 的股票代號。\n2) 執行 python3 /home/kevin/.hermes/profiles/invest/scripts/price_zones.py --symbols <美股代號空格分隔>，完整轉述輸出。\n3)【必附買進/賣出價位建議】對每檔美股依 price_zones 輸出給出：買進區、賣出區（分層）、失效/停損價。規則化門檻依序參考：MA20±3%、分位價、近期低點、無條件勝率與 p5/p95 尾碼。每檔同時寫出「趁跌分批」與「確認再買」兩種進場規則（若適用）。全部標明「規則化推導（門檻為助理自訂）非投資建議」。用語用台灣股市習慣。\n4) 隔夜消息：對每檔美股與總經關鍵詞（Fed、CPI、關稅、AI 晶片管制等）查最近 24 小時新聞，只列客觀標題＋URL＋發布時間，不解讀成建議。\n5) 美股宏觀：cd /home/kevin/.hermes/profiles/invest/scripts && timeout 600 python3 fini_scan.py，轉述其中美股/美元相關區塊（利率、債市壓力、流動性、美元）客觀統計。\n6) 輸出紀律：【資料】=客觀統計；引用外部資訊必附URL；禁止綜合分數與無來源意見。\n7) 【連結紀律】嚴禁在回覆中貼 base64／data: URI 或超過 300 字元的 URL；Google News 跳轉連結（news.google.com/rss/articles/…）一律禁用——改查原始來源直接網址，查不到就只給「標題＋網站名＋發布時間」不附連結。任何圖片一律不內嵌。",
       "skills": [],
       "skill": null,
       "model": null,
@@ -716,15 +716,15 @@
       "schedule_display": "40 13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 19
+        "completed": 21
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T14:22:25.870473+08:00",
-      "next_run_at": "2026-12-28T13:40:00+08:00",
-      "last_run_at": "2026-12-25T13:40:38.117959+08:00",
+      "next_run_at": "2026-12-30T13:40:00+08:00",
+      "last_run_at": "2026-12-29T13:41:09.762760+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -744,9 +744,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-25T13:40:00+08:00",
-        "dispatched_at": "2026-12-25T13:40:26.683637+08:00",
-        "lateness_seconds": 26.7,
+        "scheduled_at": "2026-12-29T13:40:00+08:00",
+        "dispatched_at": "2026-12-29T13:40:52.982550+08:00",
+        "lateness_seconds": 53.0,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -775,15 +775,15 @@
       "schedule_display": "24 13 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 19
+        "completed": 21
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-11-30T19:43:08.908944+08:00",
-      "next_run_at": "2026-12-28T13:24:00+08:00",
-      "last_run_at": "2026-12-25T13:31:07.750357+08:00",
+      "next_run_at": "2026-12-30T13:24:00+08:00",
+      "last_run_at": "2026-12-29T13:31:07.864029+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -803,9 +803,9 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-25T13:24:00+08:00",
-        "dispatched_at": "2026-12-25T13:24:26.684242+08:00",
-        "lateness_seconds": 26.7,
+        "scheduled_at": "2026-12-29T13:24:00+08:00",
+        "dispatched_at": "2026-12-29T13:24:51.777241+08:00",
+        "lateness_seconds": 51.8,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -828,21 +828,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "10 9 * * 1-5",
-        "display": "10 9 * * 1-5"
+        "expr": "30 10 * * 1-5",
+        "display": "30 10 * * 1-5"
       },
       "schedule_display": "10 9 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 18
+        "completed": 20
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-01T09:18:43.694710+08:00",
-      "next_run_at": "2026-12-28T09:10:00+08:00",
-      "last_run_at": "2026-12-25T11:52:10.521419+08:00",
+      "next_run_at": "2026-12-30T10:30:00+08:00",
+      "last_run_at": "2026-12-29T10:33:50.701503+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -862,10 +862,10 @@
       "workdir": null,
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-25T09:10:00+08:00",
-        "dispatched_at": "2026-12-25T11:47:34.476694+08:00",
-        "lateness_seconds": 9454.5,
-        "kind": "catch_up"
+        "scheduled_at": "2026-12-29T10:30:00+08:00",
+        "dispatched_at": "2026-12-29T10:30:53.561225+08:00",
+        "lateness_seconds": 53.6,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "last_run_silent": false
@@ -893,20 +893,23 @@
       "schedule_display": "10 14 * * 1-5",
       "repeat": {
         "times": null,
-        "completed": 19
+        "completed": 21
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-01T09:18:44.115095+08:00",
-      "next_run_at": "2026-12-28T14:10:00+08:00",
-      "last_run_at": "2026-12-25T14:14:23.843672+08:00",
+      "next_run_at": "2026-12-30T14:10:00+08:00",
+      "last_run_at": "2026-12-29T14:13:23.326476+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
-      "last_failure": null,
+      "last_failure": {
+        "at": "2026-12-28T15:09:17.986307+08:00",
+        "detail": "Script timed out after 3600s: /home/kevin/.hermes/profiles/invest/scripts/market_db.py"
+      },
       "failure_streak": 0,
       "deliver": "local",
       "origin": {
@@ -921,9 +924,9 @@
       "workdir": null,
       "catch_up": true,
       "last_dispatch": {
-        "scheduled_at": "2026-12-25T14:10:00+08:00",
-        "dispatched_at": "2026-12-25T14:10:26.683422+08:00",
-        "lateness_seconds": 26.7,
+        "scheduled_at": "2026-12-29T14:10:00+08:00",
+        "dispatched_at": "2026-12-29T14:10:52.680320+08:00",
+        "lateness_seconds": 52.7,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -1012,9 +1015,9 @@
         "times": null,
         "completed": 320
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2026-12-27T01:29:44.599546+08:00",
       "paused_reason": null,
       "created_at": "2026-12-07T22:04:47.946337+08:00",
       "next_run_at": "2026-12-28T21:00:00+08:00",
@@ -1066,21 +1069,21 @@
       "context_from": null,
       "schedule": {
         "kind": "cron",
-        "expr": "*/10 0-5 * * 2-6",
-        "display": "*/10 0-5 * * 2-6"
+        "expr": "*/10 0,1 * * 2-6",
+        "display": "*/10 0,1 * * 2-6"
       },
       "schedule_display": "*/10 0-5 * * 2-6",
       "repeat": {
         "times": null,
-        "completed": 131
+        "completed": 138
       },
-      "enabled": false,
-      "state": "paused",
-      "paused_at": "2026-12-26T00:35:18.182371+08:00",
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-07T22:04:49.314769+08:00",
-      "next_run_at": "2026-12-26T00:40:00+08:00",
-      "last_run_at": "2026-12-26T00:31:16.899485+08:00",
+      "next_run_at": "2026-12-30T00:00:00+08:00",
+      "last_run_at": "2026-12-29T10:08:26.143248+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1103,15 +1106,15 @@
       "workdir": null,
       "timezone": "Asia/Taipei",
       "last_dispatch": {
-        "scheduled_at": "2026-12-26T00:30:00+08:00",
-        "dispatched_at": "2026-12-26T00:30:07.269922+08:00",
-        "lateness_seconds": 7.3,
-        "kind": "on_time"
+        "scheduled_at": "2026-12-29T01:00:00+08:00",
+        "dispatched_at": "2026-12-29T10:08:05.244648+08:00",
+        "lateness_seconds": 32885.2,
+        "kind": "catch_up"
       },
       "fire_claim": null,
       "last_run_silent": true,
       "last_delivery_reached_none": null
     }
   ],
-  "updated_at": "2026-12-26T00:35:18.184483+08:00"
+  "updated_at": "2026-12-29T14:13:23.367462+08:00"
 }

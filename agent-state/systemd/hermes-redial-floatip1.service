@@ -1,0 +1,14 @@
+[Unit]
+Description=Hermes FloatIP1 boot redial (Ed 12-28: redial once every boot)
+After=default.target
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=%h/.hermes/scripts/redial_floatip1_boot.sh
+TimeoutStartSec=900
+RemainAfterExit=yes
+Nice=5
+
+[Install]
+WantedBy=default.target

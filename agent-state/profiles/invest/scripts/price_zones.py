@@ -11,9 +11,23 @@ WL = json.load(open(os.path.join(BASE, "watchlist.json")))
 if isinstance(WL, dict): WL = WL.get("watchlist", WL.get("items", []))
 
 def curl(url):
-    r = subprocess.run(["curl", "-sS", "--doh-url", "https://1.1.1.1/dns-query", "-m", "30", url, "-A", "Mozilla/5.0"],
-                       capture_output=True, text=True)
-    return json.loads(r.stdout)
+    # 依序嘗試：query1/query2 × 一般DNS/DoH × 兩輪（edge 節點、DoH 端點、429 限流皆可能暫時發生）
+    import time
+    last_err = None
+    for rnd in range(2):
+        if rnd:
+            time.sleep(4)
+        for u in (url, url.replace("query1.", "query2.")):
+            for doh in (False, True):
+                cmd = ["curl", "-sS", "-m", "15", u, "-A", "Mozilla/5.0"]
+                if doh:
+                    cmd[1:1] = ["--doh-url", "https://1.1.1.1/dns-query"]
+                r = subprocess.run(cmd, capture_output=True, text=True)
+                try:
+                    return json.loads(r.stdout)
+                except Exception as e:
+                    last_err = e
+    raise last_err
 
 def zones(code, board, lang="zh"):
     sym = code if lang == "en" else code + (".TWO" if board == "two" else ".TW")
@@ -46,23 +60,29 @@ def zones(code, board, lang="zh"):
     wstd = st.pstdev([c[i] / c[i - 5] - 1 for i in range(5, n)]) * 100
     vols = [x for x in qd["volume"] if x]
     v520 = (sum(vols[-6:-1]) / 5) / (sum(vols[-21:-1]) / 20) if len(vols) > 21 else None
-    print("### %s 現值 %.1f | 252日分位 %.0f%% | 區間 %.1f~%.1f(距高 %.1f%%)%s" % (
+    out = []
+    out.append("### %s 現值 %.1f | 252日分位 %.0f%% | 區間 %.1f~%.1f(距高 %.1f%%)%s" % (
         code, cur, pct, min(yr), max(yr), (cur / max(yr) - 1) * 100, note))
-    print("MA5 %.1f | MA20 %.1f | MA60 %.1f | MA120 %.1f | MA240 %.1f（現值%s）" % tuple(
+    out.append("MA5 %.1f | MA20 %.1f | MA60 %.1f | MA120 %.1f | MA240 %.1f（現值%s）" % tuple(
         [ma(5) or 0, ma(20) or 0, ma(60) or 0, ma(120) or 0, ma(240) or 0,
          "上" if ma(20) and cur > ma(20) else "下"]))
-    print("分位價 10:%.0f 20:%.0f 30:%.0f 40:%.0f 50:%.0f 60:%.0f 70:%.0f 80:%.0f 90:%.0f" % tuple(dec.values()))
+    out.append("分位價 10:%.0f 20:%.0f 30:%.0f 40:%.0f 50:%.0f 60:%.0f 70:%.0f 80:%.0f 90:%.0f" % tuple(dec.values()))
     a, b = rate(5) or (0, 0); a2, b2 = rate(20) or (0, 0)
-    print("無條件勝率 5日 %.0f%%(中位%.1f%%) 20日 %.0f%%(中位%.1f%%) | 週std %.1f%% 日std %.2f%% | 量比5/20 %.2f" % (a, b, a2, b2, wstd, st.pstdev(r5[-252:]) * 100, v520 or 0))
-    print("5日報酬分位 p5 %.1f%% p25 %.1f%% p50 %.1f%% p75 %.1f%% p95 %.1f%%" % tuple(qs))
-    print()
+    out.append("無條件勝率 5日 %.0f%%(中位%.1f%%) 20日 %.0f%%(中位%.1f%%) | 週std %.1f%% 日std %.2f%% | 量比5/20 %.2f" % (a, b, a2, b2, wstd, st.pstdev(r5[-252:]) * 100, v520 or 0))
+    out.append("5日報酬分位 p5 %.1f%% p25 %.1f%% p50 %.1f%% p75 %.1f%% p95 %.1f%%" % tuple(qs))
+    return "\n".join(out) + "\n"
 
+def run_one(code):
+    e = by_code.get(code, {"board": "tw", "lang": "en"})  # 清單外代號一律以美股處理
+    try:
+        return zones(code, e.get("board", "tw"), e.get("lang", "zh"))
+    except Exception as ex:
+        return "### %s 抓取失敗: %s\n\n" % (code, ex)
+
+from concurrent.futures import ThreadPoolExecutor
 want = sys.argv[2:] if len(sys.argv) > 2 and sys.argv[1] == "--symbols" else None
 by_code = {e["symbol"]: e for e in WL}
 codes = want if want else list(by_code)
-for code in codes:
-    e = by_code.get(code, {"board": "tw", "lang": "en"})  # 清單外代號一律以美股處理
-    try:
-        zones(code, e.get("board", "tw"), e.get("lang", "zh"))
-    except Exception as ex:
-        print("### %s 抓取失敗: %s" % (code, ex)); print()
+with ThreadPoolExecutor(max_workers=2) as ex:
+    for text in ex.map(run_one, codes):
+        print(text, flush=True)

@@ -52,6 +52,11 @@ DEFAULT_BREAKER = {
     "base_s": 21600.0,    # 首次熔斷冷卻（6h，Ed 12-13 定案）
     "max_s": 172800.0,    # 冷卻指數上限（48h，到頂即「放棄」，待人工 reset）
     "jitter": 0.2,        # 冷卻加註 0~jitter 比例的隨機亂數，防同步重試風暴
+    "soft_lock_s": 0.0,   # 兩級 403 冷卻（Ed 12-26 定案「見一次 403 就自我降速」）：
+                          # >0 時 24h 內**第 1 次** 403 熔斷改用此短冷卻（板凳級，
+                          # protected 桶在此也開放倒數＋半開探測）；窗內第 2 次
+                          # 或探測再被標 → 回 base_s 硬鎖階梯、protected 照舊
+                          # fail-closed 等人工。0＝停用（維持舊語意）。
 }
 
 TOP_KEYS = {"version", "lease_s", "breaker", "buckets", "domains",
@@ -59,9 +64,18 @@ TOP_KEYS = {"version", "lease_s", "breaker", "buckets", "domains",
 BUCKET_KEYS = {"rate_per_min", "burst", "concurrency", "daily",
                "protected", "lease_s", "breaker", "gate_weight",
                "unit", "page_hard_cap", "child_inflight_cap", "page_lease_s",
-               "max_page_waiters"}
+               "max_page_waiters",
+               # 人類節拍 pacing（Ed 12-26「兩次之間也必須有間隔時間」）：
+               "min_gap_s", "gap_jitter_s", "rest_every_n",
+               "rest_s", "rest_jitter_s",
+               # 出口維度 B 案（Ed 12-28，REQ-egress-dimension.md）：宣告即拆
+               # {桶 × 出口} 組合；缺席＝單一個體、不標出口（擱置歸屬）。
+               "egresses"}
+# 本裝置（WSL）的出口名冊（裝置屬性，非桶屬性；REQ-egress-dimension.md 第 1 項）
+EGRESS_NAMES = ("local", "float")
 BREAKER_KEYS = {"window_s", "trip_count", "forbidden_window_s",
-                "forbidden_trip_count", "base_s", "max_s", "jitter"}
+                "forbidden_trip_count", "base_s", "max_s", "jitter",
+                "soft_lock_s"}
 # l0.2（H1-05）：全域閘與服務面容量（正典：SPEC §6.7.2／提案 §2）
 GATE_KEYS = {"rate_per_min", "burst", "max_waiters_total",
              "max_waiters_per_bucket"}
@@ -165,6 +179,8 @@ def _validate_breaker(d, where):
     if "base_s" in d: _num(d["base_s"], 0.05, 7 * 86400, f"{where}.base_s")
     if "max_s" in d: _num(d["max_s"], 0.05, 30 * 86400, f"{where}.max_s")
     if "jitter" in d: _num(d["jitter"], 0.0, 1.0, f"{where}.jitter", hi_exclusive=True)
+    if "soft_lock_s" in d:
+        _num(d["soft_lock_s"], 0.0, 86400, f"{where}.soft_lock_s")
 
 
 def validate(policy: dict) -> dict:
@@ -190,8 +206,22 @@ def validate(policy: dict) -> dict:
         if not isinstance(name, str):
             raise PolicyError(f"{where}: 桶名需為字串（YAML 裸數字鍵非法），"
                               f"得到 {type(name).__name__}")
+        if "@" in name:
+            raise PolicyError(f"{where}: 桶名不得含 '@'（實例鍵分隔符 "
+                              f"bucket@egress 為系統保留）")
         if not isinstance(b, dict):
             raise PolicyError(f"{where}: 需為映射")
+        # 出口宣告（B 案）：清單、非空、不重複、名冊內（local/float）
+        if "egresses" in b:
+            eg = b["egresses"]
+            if not isinstance(eg, list) or not eg:
+                raise PolicyError(f"{where}.egresses: 需為非空清單")
+            if len(set(eg)) != len(eg):
+                raise PolicyError(f"{where}.egresses: 不得重複")
+            for e in eg:
+                if e not in EGRESS_NAMES:
+                    raise PolicyError(f"{where}.egresses: 未知出口 {e!r}"
+                                      f"（准許：{list(EGRESS_NAMES)}）")
         for k in b:
             if k not in BUCKET_KEYS:
                 raise PolicyError(f"{where}: 未知鍵 {k!r}")
@@ -220,6 +250,27 @@ def validate(policy: dict) -> dict:
         if "protected" in b and not isinstance(b["protected"], bool):
             raise PolicyError(f"{where}.protected: 需為布林")
         if "lease_s" in b: _num(b["lease_s"], 0.5, 86400, f"{where}.lease_s")
+        # ---- 人類節拍 pacing（Ed 12-26）----
+        if "min_gap_s" in b:
+            _num(b["min_gap_s"], 0.0, 3600, f"{where}.min_gap_s")
+        if "gap_jitter_s" in b:
+            _num(b["gap_jitter_s"], 0.0, 3600, f"{where}.gap_jitter_s")
+        if "rest_s" in b:
+            _num(b["rest_s"], 0.0, 3600, f"{where}.rest_s")
+        if "rest_jitter_s" in b:
+            _num(b["rest_jitter_s"], 0.0, 3600, f"{where}.rest_jitter_s")
+        if "rest_every_n" in b:
+            n = _num(b["rest_every_n"], 0, 100000, f"{where}.rest_every_n",
+                     integer=True)
+            if n == 1:
+                raise PolicyError(
+                    f"{where}.rest_every_n: 1＝每頁都休息，等同癱瘓，拒絕")
+        if (float(b.get("rest_s", 0) or 0) > 0
+                or float(b.get("rest_jitter_s", 0) or 0) > 0) \
+                and int(b.get("rest_every_n", 0) or 0) < 2:
+            raise PolicyError(
+                f"{where}: 設了 rest_s/rest_jitter_s 就必須給 rest_every_n≥2"
+                "（否則休息永不觸發＝靜默無效設定，嚴格模式拒絕）")
         if "breaker" in b: _validate_breaker(b["breaker"], f"{where}.breaker")
         # 生效值（全域＋桶級覆寫後）的熔斷形状也要合法（H1-01）
         eff = dict(DEFAULT_BREAKER)
@@ -228,6 +279,11 @@ def validate(policy: dict) -> dict:
         if float(eff["base_s"]) > float(eff["max_s"]):
             raise PolicyError(f"{where}: breaker base_s({eff['base_s']}) "
                               f"> max_s({eff['max_s']})")
+        if float(eff["soft_lock_s"]) > 0 \
+                and float(eff["soft_lock_s"]) >= float(eff["base_s"]):
+            raise PolicyError(
+                f"{where}: breaker soft_lock_s({eff['soft_lock_s']}) 需 < "
+                f"base_s({eff['base_s']})——板凳必須比硬鎖短，兩級制才有意義")
 
     domains = policy.get("domains", {})
     if not isinstance(domains, dict):

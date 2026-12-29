@@ -1,0 +1,21 @@
+# twsac.org 信箱（Modoboa: mail.twsac.org）— himalaya v3 格式
+# 憑證正典：~/.hermes/secrets/twsac_mail.pass（純值、600）；本檔∕日誌不落明文
+[accounts.twsac]
+default = true
+email = "twsac.assistant@twsac.org"
+display-name = "TWSAC Assistant"
+message.send.save-copy = true
+
+mailbox.alias.inbox = "INBOX"
+mailbox.alias.sent = "Sent"
+mailbox.alias.drafts = "Drafts"
+mailbox.alias.trash = "Trash"
+
+imap.server = "mail.twsac.org"                    # 隱式 TLS on 993
+imap.sasl.plain.username = "twsac.assistant@twsac.org"
+imap.sasl.plain.password.command = "tr -d '\r\n' < /home/kevin/.hermes/secrets/twsac_mail.pass"
+
+smtp.server = "smtp://mail.twsac.org:587"
+smtp.starttls = true
+smtp.sasl.plain.username = "twsac.assistant@twsac.org"
+smtp.sasl.plain.password.command = "tr -d '\r\n' < /home/kevin/.hermes/secrets/twsac_mail.pass"

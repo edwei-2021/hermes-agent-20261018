@@ -10,7 +10,9 @@ metadata:
     related_skills: [tw-auction-property-scan, blocked-page-recovery]
 ---
 
-# Taiwan normal-sale property listing scan
+# Taiwan normal-sale property listing
+
+> 子任務「以某地址為中心 N km 內」掛牌＋實價聯查：中心錨定、門牌 geocode 階梯、lvr 季包口徑、代理形態判定與交付驗證 → `references/nearby-radius-survey.md` scan
 
 ## When to Use
 Scanning 正常銷售 (non-auction) 房屋/土地 listings on Taiwan broker sites: site-availability checks, price comparison, land hunting (台南/高雄 etc.), or building listing inventories for Ed. 法拍 objects belong to tw-auction-property-scan, not here.
@@ -101,6 +103,14 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 - land.591 cheap 農地/魚塭 list cards show 單價 in **元/坪** (e.g. 4000) when <1萬/坪 — never trust the scraped unit; always recompute 單價=總價÷面積 in 萬/坪 at report time.
 - Remote browser crashes every ~5-8 min (`no close frame received or sent`): keep batches ≤5-8 districts, append JSONL + flush per district, resume from crash point; if harness dir vanishes (`_stdout_get` missing) `mkdir -p` the named dir and retry.
 - 信義房屋有路徑分頁（/buy/list/<市>/<zip>-zip/N，預設序不可改）；766住展 buy.houseol + housefun old URLs dead. 全量庫存＝591＋信義雙源（Ed 11-19 規則）。
+
+## 591 真人化間距＋行為序列（core 軌，2026-12-28 PR#30 已併 main 9c6bf5d）
+- 位置：core repo `realestate/humanize.py`（HumanProfile/HumanSession）＋adapters `HumanDriver`/`HumanSession`；cron_daily 跑 sale/rent 腿自動注入，transport 上報 humanize 身分（ua_guard 守門隨身分走）。
+- 行為序列：進場頁 2~3 頁（首頁＋搜尋頁）先建立 cookie → 每頁前取間距 lognormal(中位≈28s、尾≈95s) → 每 3~5 頁穿插 1 筆真實詳情頁（機率隨頁數上升） → 每 ~7 頁長休 3~8 分 → 詳情失敗即棄那間、不殺整輪。
+- 身分日輪替：seed=當日日期 → 抽一組三元組（curl target、UA、Accept-Language）；同日固定、隔天自動換。
+- 被標記後的實測（12-28）：Float IP 同時被 591∕信義黑洞＝TCP 通但 TLS∕HTTP 無回應（真瀏覽器同死＝IP層非指紋）；此时禁再發任何 591/信義請求，等探測 200 復活。
+- 回歸舊態＝注入 human=None（固定節奏、requests 原生 header）。scratch 手動探測 591 禁手寫 sleep 假真人化，一律複用 HumanProfile（裸UA＝事故，Ed 12-28 鐵令）。
+- 驗證：tests/test_humanize.py（本地＋CI 綠）；實跑日誌 ~/TaskTNN591/run-*.log。
 
 ## 591 BFF 分頁陷阱與 3A 實價分母（2026-11-04 定案）
 - BFF list API（bff-house.591.com.tw/v1/web/sale/list）**忽略 page 參數**（任何 page 回同批 30 筆）——分頁正典 `firstRow`＝0-based offset（0/30/60 零重疊、高偏移可用）；用 page 會每檔僅收 30 筆、總量縮水（實測 1465 vs 應有 ~25k）。
@@ -331,6 +341,14 @@ Caveats to state: 租賃實價坪數=登記面積, 月租總額比每坪可靠; 
 ## 1127A 報告分類口徑（Ed 12-03）
 - 下架重掛（Ed 12-03 定稿）：正文每件只列 1 行「→ 現刊登」正常格式（取掛牌代碼最大者＝現主刊登，從池 join 补坪/單價/樓層，行末標「（下架過）」）；全部刊登頁面列檔尾「附錄三 下架標的完整刊登清單」；全量另存 ARCH `watch_status-<date>.json` 每日快照。
 - 已下架件（未見重掛＋追蹤中）每行末必附快照完整路徑：glob ARCH `pdf/<safe>__*.pdf` 取最新日期檔（safe=re.sub('[^0-9A-Za-z_-]','_',key)），無檔標尚無。
+
+## 站方「靜默裝死」模式（12-28 實證，591 與信義都是）
+- 被標記後**不回 403/429，直接掛住連線到逾時**；換指紋／換 cookie 救不了，是 IP＋頻率冷卻
+- 觸發門檻低：一日內多輪測試連發（含 0.35s 頁間）就會進觀察期；**手動探測本身就是消耗**，同 IP 手動探測控制在個位數
+- 恢復偵測：背景 probe loop（每 20 分鐘經 egressd 單發 1 請求）回 200 才准重跑整輪；嚴禁盲目重試轟站
+- 591 API 不需 cookie 暖機（#27 誤診已撤）：先前 p2 裝死＝頁間 0.35s 連發，隔 ≥2s 正常
+- 真瀏覽器軌：未註冊域名的 ERR_BLOCKED_BY_CLIENT＝閘門 fail-closed 正常；被擋時分清「閘門沒放（無 audit 行）」還是「放了但上游掛（有 page_open＋heartbeat 後 closed）」
+- curl_cffi 例外自帶 int .code（libcurl 碼）——錯誤包裝必摺 str（core #29 已修）
 - **來源池詳情快取只补不刷新＝價格凍結**（事故：信義 5152MB 池 2480、實際 2450）。每期覆核正解＝`refresh_sinyi_price.py`：全 code curl 詳情，現價 token＝`"price":24500000`（元）或「總價2450萬」；404/已售出→移出池（watch 自然接住）；429/短頁(<50KB)→retry 保留現值絕不當下架；每 50 件增量落盤防 timeout。其他來源同理：凡池欄位來自可復用快取者，都要配覆核腳本進 pipeline。
 - 銷售公寓「套房≥3 間 或 衛浴≥3」→ 從銷售章抽出另列獨立節。判別欄位：591＝BFF sale/detail `ware.room`（房/套房數）＋`ware.toilet`（衛浴數）＋標題/描述「X套房」regex；信義＝池「格局」欄 regex `(\d+)衛`。增量緩存 `fill_sale_shape.py`→`sale_shape.jsonl`（≤1.2km、2.6s/件、連續 3 次 429 休息 240s、增量跳已完成 id；實測 204 件成功 186、失敗者下期自動補）。
 - **章節拆分類需求只在顯示層 split，原資料陣列、ITEMS、watch key 一律不動**（動了＝watch 全池誤報下架＋archive 類別漂移）；拆完自驗「各節件數相加＝拆分前總數」＋diff 0。

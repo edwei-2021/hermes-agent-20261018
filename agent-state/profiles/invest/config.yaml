@@ -6,6 +6,7 @@ model:
 _config_version: 57
 plugins:
   enabled:
+    - garbage-filter
     - google
     - hermes-mobile-app-connector
     - qqbot

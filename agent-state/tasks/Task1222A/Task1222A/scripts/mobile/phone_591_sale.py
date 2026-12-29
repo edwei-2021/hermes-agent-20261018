@@ -8,7 +8,7 @@
 紅線常數（推導見 HANDOFF-SPEC.md，正典=hermes-egressd/policy/buckets.yaml b591）：
   DAILY_CAP   250   單 IP 日額天花板（12-22 實證 495→被標、~200/日無事）
   DAILY_TARGET 220  每日目標（≥200 門檻＋30 重試餘裕）
-  MIN_INTERVAL 20s  每分 3 頁（60/3）；burst 3 由逐頁節奏自然滿足
+  節奏 pace_sleep：白天(08–20) 35～50s/頁、夜間 20～25s，每 10 頁歇 1～2 分（類人）
 熔斷（403/401/429/封鎖特徵）：6h→12h→24h→48h 到頂後停手等人工。
 
 v10（Ed 12-25 令「優先台南」）：蒐集範圍由 repo cmd 驅動——
@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import multiprocessing as mp
 import os
 import signal
 import sys
@@ -42,8 +43,7 @@ from pathlib import Path
 # ── 政策常數（勿放寬；改常數要回 SPEC 改推導）───────────────────────────
 DAILY_CAP = 250
 DAILY_TARGET = int(os.environ.get("PHONE591_TARGET", "220"))  # 冒煙測試可覆寫小值
-MIN_INTERVAL = 20.0            # 秒/頁（每分 3）
-JITTER = 5.0                   # 0~5s 隨機抖動，避免機械節拍
+# 節拍見 pace_sleep()：白天類人放慢、夜間快；硬性截止見 _get_hard()
 BREAKER_STEPS_H = (6, 12, 24, 48)   # 到頂後不再自動，等人工
 PAGE_WINDOW = 30               # 591 BFF 每頁窗口（正典同 core）
 URL = "https://bff-house.591.com.tw/v1/web/sale/list"
@@ -93,6 +93,7 @@ def load_state() -> dict:
     st.setdefault("pages", 0)
     st.setdefault("breaker_until", 0)
     st.setdefault("breaker_level", 0)
+    st.setdefault("breaker_trip_ip", "")
     # v11：用量帳本為真相——state 比帳本小（被重裝歸零）時以帳本為準，防超額
     truth = usage_pages_today()
     if truth > int(st.get("pages", 0) or 0):
@@ -105,12 +106,13 @@ def save_state(st: dict) -> None:
     (STATE_DIR / "state.json").write_text(json.dumps(st, ensure_ascii=False))
 
 
-def trip_breaker(st: dict, why: str) -> None:
+def trip_breaker(st: dict, why: str, origin: str = "591") -> None:
     st["breaker_level"] = min(st.get("breaker_level", 0) + 1, len(BREAKER_STEPS_H))
     h = BREAKER_STEPS_H[st["breaker_level"] - 1]
     st["breaker_until"] = now_h() + h * 3600
+    st["breaker_trip_ip"] = egress_ip()   # v20：記下被擋當時的出口IP，到期不换IP不放行
     save_state(st)
-    log(f"熔斷 L{st['breaker_level']}：{why} → 停 {h}h（至 {datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}）")
+    log(f"【{origin}擋的】熔斷 L{st['breaker_level']}：{why} → 停 {h}h（至 {datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}；其間自家擋下所有請求，591零接触）")
 
 
 def log(msg: str) -> None:
@@ -172,23 +174,78 @@ def report(msg: str) -> None:
             pass
 
 
-def http_get(params: dict) -> tuple[int, bytes]:
-    q = urllib.parse.urlencode(params)
-    req = urllib.request.Request(f"{URL}?{q}", headers=HEADERS)
-    last: Exception | None = None
-    for attempt in range(1, 4):
+HARD_DEADLINE_S = 40           # 單次請求硬性截止：到點殺掉子行程（timeout 會被慢速位元組重置，不可靠）
+
+
+def _raw_get(url: str, hdrs: dict | None = None) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, headers=hdrs or HEADERS)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, (e.read() if e.fp else b"")
+
+
+def _get_hard(url: str, hdrs: dict | None = None,
+              deadline: float = HARD_DEADLINE_S):
+    """子行程抓取＋硬性截止：對「連得上但拖死不回」型無回應免疫。回 (code, body) 或 'STALL'。
+    Pipe 直寫（無 feeder 執行緒），子行程送完即可安全 terminate；子行程內異常＝立即 STALL。"""
+    ctx = mp.get_context("fork")
+    rd, wr = ctx.Pipe(duplex=False)
+
+    def _child():
         try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return r.status, r.read()
-        except urllib.error.HTTPError as e:
-            return e.code, e.read() if e.fp else b""
-        except Exception as e:   # 逾時/連線重製/對端掛死：重試而非無限等
-            last = e
-            log(f"網路第 {attempt}/3 次失敗：{type(e).__name__}"
-                + ("，10 秒後重試" if attempt < 3 else ""))
-            if attempt < 3:
-                time.sleep(10)
-    raise NetStall(f"網路無回應（3 次試畢）：{type(last).__name__}")
+            wr.send(_raw_get(url, hdrs))
+        except Exception as e:
+            try:
+                wr.send(("ERR", type(e).__name__))
+            except Exception:
+                pass
+
+    p = ctx.Process(target=_child, daemon=True)
+    p.start()
+    wr.close()
+    try:
+        if rd.poll(deadline):
+            try:
+                res = rd.recv()
+            except (EOFError, OSError):
+                return "STALL"
+            if isinstance(res, tuple) and res and res[0] == "ERR":
+                log(f"抓取失敗：{res[1]}（視同無回應重試）")
+                return "STALL"
+            return res
+        return "STALL"
+    finally:
+        p.terminate()
+        p.join(2)
+        rd.close()
+
+
+def http_get(params: dict) -> tuple[int, bytes]:
+    url = f"{URL}?{urllib.parse.urlencode(params)}"
+    for attempt in range(1, 4):
+        res = _get_hard(url)
+        if res != "STALL":
+            return res
+        log(f"網路第 {attempt}/3 次逾時（硬性截止 {HARD_DEADLINE_S}s）"
+            + ("，10 秒後重試" if attempt < 3 else ""))
+        if attempt < 3:
+            time.sleep(10)
+    raise NetStall(f"網路無回應（3 次試畢，各逾時 {HARD_DEADLINE_S}s）")
+
+
+def pace_sleep(page_no: int) -> None:
+    """類人節奏：白天(08–20) 35～50 秒/頁、夜間 20～25 秒；每滿 10 頁歇 1～2 分鐘。"""
+    h = datetime.now().hour
+    base, jit = (35.0, 15.0) if 8 <= h < 20 else (20.0, 5.0)
+    r = os.urandom(1)[0] / 255.0
+    t = base + jit * r
+    if page_no and page_no % 10 == 0:
+        extra = 60 + 60 * (os.urandom(1)[0] / 255.0)
+        log(f"已連續 {page_no} 頁，休息 {int(extra)} 秒")
+        t += extra
+    time.sleep(t)
 
 
 def trip_rows(data: dict) -> list[dict]:
@@ -267,7 +324,14 @@ def _fetch_page(params: dict) -> tuple[list[dict], int]:
     """單頁抓取（含熔斷/日額記帳）。回傳 (列, total)；熔斷/超限丟 Skipped。"""
     st = load_state()
     if now_h() < st["breaker_until"]:
-        raise Skipped(f"熔斷中（至 {datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}）")
+        raise Skipped(f"⛔【自己人擋的，非591回應】熔斷冷卻中（至 "
+                      f"{datetime.fromtimestamp(st['breaker_until']).isoformat(timespec='minutes')}）"
+                      f"——591零接触；解除＝換出口IP自動放行，或下 cmd reset_breaker=1")
+    tip = st.get("breaker_trip_ip", "")
+    if st.get("breaker_level", 0) > 0 and tip and now_h() >= st["breaker_until"] \
+            and egress_ip() == tip:
+        raise Skipped(f"⛔【自己人擋的，非591回應】熔斷已到期，但出口IP仍是當初被攔那顆（{tip}）"
+                      f"——同IP重試只會惡化；換網（飛航10秒/熱點）自動放行，或下 cmd reset_breaker=1")
     if st["pages"] >= DAILY_CAP:
         raise Skipped(f"今日已達日額 {st['pages']}/{DAILY_CAP}")
     code, body = http_get(params)
@@ -323,7 +387,7 @@ def _scan_seq(params_base: dict, off_key: str, seen: set, fh, city_name: str):
             complete = True
             break
         off += PAGE_WINDOW
-        time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+        pace_sleep(st["pages"])
     return rows_new, complete, pages_used
 
 
@@ -434,15 +498,21 @@ def _town_mismatch(path: Path, want: str, start_byte: int = 0) -> float:
 
 def probe() -> dict:
     """城市/區探測：只翻第一頁看結構，產物 JSON 隨上行送 H 判讀。"""
+    st = load_state()
+    if now_h() < st["breaker_until"]:   # v20：探測同受熔斷管制（教訓：探測也是請求）
+        report("⛔【自己人擋的，非591回應】熔斷冷卻中——探測同受管制，本輪不碰591")
+        return {}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     result = {"kind": "probe", "device": DEVICE, "ts_utc": ts,
               "pages_budget_left_at_end": 0, "cities": {}, "sections": {}}
     _city = os.environ.get("PHONE591_CITYNAME") or {
         "tn": "台南市", "tc": "台中市"}.get(os.environ.get("PHONE591_CITY", ""), "")
+    _r0 = int(os.environ.get("PHONE591_RIDSTART", "1") or 1)
+    _r1 = int(os.environ.get("PHONE591_RIDEND", "12") or 12)
     SCOPE[0] = (_city + "區探測 rid=" + os.environ.get("PHONE591_RID", "?")
                 if os.environ.get("PHONE591_SECTIONPROBE", "") == "1"
-                else _city + "城市探測 rid 1..12")
+                else _city + f"城市探測 rid {_r0}..{_r1}")
     report(f"任務範圍：{SCOPE[0]}（每格 1 頁）")
     try:
         if os.environ.get("PHONE591_SECTIONPROBE", "") == "1":
@@ -455,8 +525,14 @@ def probe() -> dict:
                           "shType": "list", "sort": 1}
                 try:
                     lst, total = _fetch_page(params)
+                    stalled_run = 0
                 except NetStall:
-                    raise
+                    stalled_run += 1
+                    result["sections"][str(sid)] = {"stalled": True}
+                    if stalled_run >= 3:
+                        result["stopped"] = "連續 3 頁無回應（邊緣拖死）——本輪探測退場"
+                        break
+                    continue
                 except Skipped:
                     break
                 names = [str(t.get("section_name", "")) for t in lst]
@@ -464,15 +540,24 @@ def probe() -> dict:
                 mixed = len(set(n for n in names if n))
                 result["sections"][str(sid)] = {
                     "dominant": dom, "distinct": mixed, "total": total}
-                time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+                report(f"[section {sid}] ✓ {dom}（{total} 件，混 {mixed} 區）")
+                pace_sleep(sid)
         else:
-            for rid in range(1, 13):
+            stalled_run = 0
+            for rid in range(_r0, _r1 + 1):
                 params = {"type": 2, "category": 1, "regionid": rid,
                           "firstRow": 0, "shType": "list", "sort": 1}
                 try:
                     lst, total = _fetch_page(params)
+                    stalled_run = 0
                 except NetStall:
-                    raise
+                    stalled_run += 1
+                    result["cities"][str(rid)] = {"stalled": True}
+                    report(f"[rid {rid}] 無回應（拖死），跳過")
+                    if stalled_run >= 3:
+                        result["stopped"] = "連續 3 頁無回應（邊緣拖死）——本輪探測退場"
+                        break
+                    continue
                 except Skipped:
                     break
                 first = lst[0] if lst else {}
@@ -483,7 +568,9 @@ def probe() -> dict:
                     "city_like_fields": {k: v for k, v in first.items()
                                          if "city" in k.lower()},
                     "keys": sorted(first.keys())[:60]}
-                time.sleep(MIN_INTERVAL + JITTER * (os.urandom(1)[0] / 255.0))
+                report(f"[rid {rid}] ✓ {total} 件｜"
+                       + "、".join(result["cities"][str(rid)]["sections_sample"][:4]))
+                pace_sleep(rid)
     except Skipped as e:
         result["stopped"] = str(e)
     result["pages_budget_left_at_end"] = DAILY_CAP - load_state()["pages"]
@@ -547,6 +634,54 @@ def deliver() -> str | None:
     return None
 
 
+def htmlprobe() -> None:
+    """抓一次網頁（列表頁／區清單資料源），原檔 gz 上行交 H 判讀。只記 1 頁。"""
+    url = os.environ.get("PHONE591_HTMLURL", "")
+    if not url.startswith("https://"):
+        report("htmlprobe 需要 htmlurl=（https）"); return
+    st = load_state()
+    if now_h() < st["breaker_until"]:
+        report("htmlprobe：熔斷中，本輪不動 591"); return
+    if st["pages"] >= DAILY_CAP:
+        report(f"htmlprobe：今日已達日額 {st['pages']}/{DAILY_CAP}"); return
+    SCOPE[0] = "HTML探測 " + url[:60]
+    report(f"任務範圍：{SCOPE[0]}")
+    hdr = dict(HEADERS)
+    hdr["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+    res = "STALL"
+    for attempt in range(1, 3):
+        res = _get_hard(url, hdr)
+        if res != "STALL":
+            break
+        log(f"HTML 網路第 {attempt}/2 次逾時（硬性截止 {HARD_DEADLINE_S}s）")
+        if attempt < 2:
+            time.sleep(10)
+    if res == "STALL":
+        report("HTML探測中止：網路無回應（硬性截止逾時）")
+        return
+    code, body = res
+    st = load_state(); st["pages"] += 1; log_usage(); save_state(st)
+    if code in (401, 403, 409, 429):
+        host = urllib.parse.urlparse(url).netloc
+        if "591.com.tw" in host:
+            trip_breaker(st, f"HTML {code}")
+            report(f"HTML {code} 熔斷"); return
+        # v22（12-29 教訓）：第三方站的 403 是該站的牆（例樂屋=CF 擋腳本），
+        # 不是 591 擋——不得連坐拉斷 591 熔斷，標示也必寫實際站名。
+        log(f"【{host}擋的】HTML {code}——非 591 來源，不拉 591 熔斷，本輪照常收工")
+        report(f"HTML {code}（{host} 擋，非591，未熔斷）"); return
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    p = OUT_DIR / f"htmlprobe-{DEVICE}-{ts}.txt.gz"
+    p.write_bytes(gzip.compress(body))
+    (OUT_DIR / f"htmlprobe-{DEVICE}-{ts}.json").write_text(json.dumps(
+        {"kind": "htmlprobe", "device": DEVICE, "ts_utc": ts, "url": url,
+         "status": code, "bytes": len(body),
+         "pages_budget_left_at_end": DAILY_CAP - load_state()["pages"]},
+        ensure_ascii=False), encoding="utf-8")
+    report(f"HTML探測完成 {code} {len(body)}B → {p.name}")
+
+
 def egress_ip() -> str:
     """啟動時揭露出口 IP：一眼分辨手機走行動網還是 WiFi（勿與本機同出口）。"""
     try:
@@ -564,11 +699,20 @@ def _on_sigint(signum, frame):
 if __name__ == "__main__":
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     signal.signal(signal.SIGINT, _on_sigint)
+    if os.environ.get("PHONE591_RESET_BREAKER", "").strip() == "1":  # v20：Ed 明示解除
+        _st = load_state()
+        _st.update({"breaker_level": 0, "breaker_until": 0, "breaker_trip_ip": ""})
+        save_state(_st)
+        log("🔓 保險絲已人工解除（reset_breaker=1，Ed 明示指令）")
     mode = sys.argv[1] if len(sys.argv) > 1 else "run"
-    if mode in ("run", "probe"):
+    if mode in ("run", "probe", "htmlprobe"):
         report(f"出口IP：{egress_ip()}")
     if mode == "deliver":
         sys.exit(0 if deliver() else 1)
+    if mode == "htmlprobe":
+        htmlprobe()
+        log("HTML探測輪結束（檔由 push_drop 上行）")
+        sys.exit(0)
     if mode == "probe":
         probe()
         log("探測輪結束（不交資料件；probe 檔由 push_drop 上行）")
