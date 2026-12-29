@@ -34,7 +34,9 @@ metadata:
 - 排程狀態憑記憶宣稱「都停了」→漏看別 profile 還排著的 job，關機靜默跳過。只認 jobs.json 實查值。
 - **12-26 教訓：查了 subagent∕repo∕cron enabled 就回綠燈＝假綠燈**。invest 的 us-track-evening∕latenight 每 10 分鐘真在跑（起 session、寫 DB、吃 GPU），不在 spawn-tree∕terminal 檢查範圍內，被漏掉；Ed 親眼看到投資小組在做事。根因＝把「設定沒有在排」當成「現在沒有在動」；活動有無只能靠足跡（輸出 mtime∕log∕strata∕wal），即步驟 0 腳本。
 - 市場休市∕非交易時段 ≠ job 不會跑：cron 照 schedule 觸發，只是輸出空（silent）。別拿「今晚休市」當作活动在飛的解釋。
+- 關機窗固定態（Ed 12-26）：本機 02:00–10:00 必關機、窗內禁排定時任務 → 就緒檢查黃燈清單理應不再出現 02–10 的常規跳過；出現＝有排程漏遷移，先遷再關。
 - DB wal mtime 是 weak 訊號（gateway 重啟∕session GC 會一次碰全部 profile 的 wal）→ 腳本列 INFO，不單獨構成新紅燈；要配 cron/log 訊號交叉。
 - **配對模型（Ed 12-26 定案，正典判準）**：每工作啟動記 start、結束記 end（runlog.sh，已加 pid），全配對＝直接綠、不用等靜音窗；開帳未收＝紅→收尾或強制停止（pid 已不存在＝補 end 標「孤帳結清」）。12-26 結清 9 筆 11 月歷史欠帳；腳本內建 ledger_open 檢查。配對模型的代價＝寫帳紀律必須活：任何新 agent 型 cron∕手動任務開工∕收尾都要 call runlog，否則帳本失真。
 - 腳本坑（已修）：jobs.json 的 once run_at 帶 tz→與 naive now 比較拋錯被吞＝once 漏報，必 astimezone 去 tz；no_agent tick（5∼30分監控類）自己會收尾，完成超 5 分鐘列 INFO 不列紅，否則每輪必紅永不會綠；對話中的 self 流量用 inbound∕close 配對判「對話進行中」，不是一有 log 就紅。
+- **`hermes cron once` 指令不存在**（靜默失敗只印 hint）→ 建任何 once/自動恢復排程一律用 cronjob_manage(action='create'，schedule=ISO 時間，純腳本用 no_agent+script)，建完必 list 回查確認排進去了。12-27 教訓：夜盤 resume 用錯指令建失敗，t1222a-drop-pull 從 01:11 掛起一整天無人發現。
 - 週期性 cron（週刷類）錯.once 通常無害，但要**主動講**「隔日會跳過一次、之後補跑即可」，讓 Ed 自己決定要不要開機跑。

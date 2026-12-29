@@ -1,4 +1,5 @@
-mode=probe
 city=tn
-regionid=13
-sectionprobe=1
+cityname=台南市
+mode=run
+note=瑞勢探測已畢-CF擋403-手機軌停手-改回run-熔斷誤傷待Ed准reset
+regionid=15

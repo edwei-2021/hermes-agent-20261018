@@ -2,14 +2,20 @@
 # push_drop.sh — 上行通道：把最新交件檔＋狀態 push 進 591relay-drop repo（走 git over HTTPS）
 # 由 run.sh 於掃描後呼叫；token 只讀 ~/.phone591/git_token（600），不入 URL/config。
 set -uo pipefail
+export GIT_TERMINAL_PROMPT=0   # v16：git 嚴禁互動要帳號密碼（一律走 token）
 D="$(cd "$(dirname "$0")" && pwd)"
 DROP="$HOME/.phone591/drop"
 TK="$HOME/.phone591/git_token"
+CRED="$HOME/.phone591/cred"
 REPO="https://github.com/edwei-2021/591relay-drop.git"
 [ -f "$TK" ] || { echo "[push] 無 git token，略過上行"; exit 0; }
+# v23：憑證統一 store --file（與 run.sh 收指令、install clone 同一支）
+if [ ! -f "$CRED" ] || [ "$TK" -nt "$CRED" ]; then
+  printf 'https://oauth2:***@github.com\n' "$(cat "$TK")" > "$CRED"
+  chmod 600 "$CRED"
+fi
 [ -d "$DROP/.git" ] || { echo "[push] drop repo 未 clone，略過上行"; exit 0; }
-CRE=(-c credential.helper=
-  -c "credential.helper=!f(){ echo username=oauth2; echo password=\$(cat '$TK'); };f")
+CRE=(-c credential.helper= -c "credential.helper=store --file=$CRED")
 
 cd "$DROP"
 git "${CRE[@]}" pull --rebase -q origin main 2>/dev/null || true
@@ -65,6 +71,22 @@ rp = os.path.join(d, "out", "rows-%s.jsonl" % datetime.datetime.now().strftime("
 if os.path.exists(rp):
     rows = sum(1 for _ in open(rp))
 os.makedirs(os.path.dirname(out), exist_ok=True)
+# v19：診斷三件組——指令來源、生效指令內容、本輪輸出尾聲（隨 status 上行，免截圖驗尸）
+tail6 = ""
+try:
+    tail6 = "".join(open(os.path.join(d, "out", "last_run.txt")))[-1200:]
+except Exception:
+    pass
+cmdsrc = ""
+try:
+    cmdsrc = open(os.path.join(sd, "cmdsrc.txt")).read().strip()
+except Exception:
+    pass
+cmdtxt = ""
+try:
+    cmdtxt = open(os.path.expanduser("~/.phone591/drop/cmd/cmd.txt")).read()
+except Exception:
+    pass
 json.dump({"device": os.environ.get("PHONE591_DEVICE", "phone-a"),
            "city": os.environ.get("PHONE591_CITY", "tp"),
            "ts_local": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -72,7 +94,9 @@ json.dump({"device": os.environ.get("PHONE591_DEVICE", "phone-a"),
            "pages_today": max(int(st.get("pages", 0) or 0), led),
            "pages_ledger": led,
            "rows_today": rows, "breaker_level": st.get("breaker_level", 0),
-           "breaker_until": st.get("breaker_until", 0)},
+           "breaker_until": st.get("breaker_until", 0),
+           "cmd_src": cmdsrc, "cmd_applied": cmdtxt,
+           "last_run_tail": tail6},
           open(out, "w"), ensure_ascii=False, indent=1)
 PY
 

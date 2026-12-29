@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from realestate.adapters import H591
+from realestate.pause import PauseSignal, is_pause_class
 
 HTML_GZ = ".html.gz"
 
@@ -138,7 +139,12 @@ def run_round(ports, pool_dirs: list[Path], root: Path, *,
     saved = photos = failed = 0
     from realestate.adapters import DegradeCollector  # noqa: F401 型別提示用
     for it in items:
-        source = it["key"].split(":", 1)[0]
+        # 源口徑＝池名（1228 修）：手機中繼池（t03_591phone）的 key 是裸掛牌
+        # 代碼、無「591:」前綴，依 key 前綴判源會把 '11789460' 當成非 591 源
+        # → 外打 591 詳情／圖床牆（1228 實證：600 筆撞牆、photo 403 誤觸熔斷、
+        # 每輪白燒上線額度）。池名尾段才是源的落帳事實；591* 一律走免外打軌。
+        tag = Path(it["pool"]).stem.rsplit("_", 1)[-1]
+        source = "591" if tag.startswith("591") else tag
         port = ports.get(source, ports.get("591"))
         if port is None:
             degrade.record(it["url"], f"snap: no port for {source}")
@@ -170,6 +176,10 @@ def run_round(ports, pool_dirs: list[Path], root: Path, *,
                 photo = getattr(p, "content", None) or b""
             except Exception as exc:                   # noqa: BLE001
                 err = (err + "; " if err else "") + f"photo failed: {exc}"
+        if err and is_pause_class(err):
+            # Ed 12-28 令：403/429/熔斷＝見一次即全停——舊「記帳續跑」曾造成
+            # 600 筆 deny 風暴（在牆前反覆撞頭＝再標記風險）。
+            raise PauseSignal("snap", err)
         if err or not html:
             degrade.record(it["url"], f"snap[{it['why']}]: {err or 'empty detail'}")
             index.execute(

@@ -38,6 +38,7 @@ category: productivity
 ## 掛牌快照層（12-22 Ed 令：下架前留住價格與標的物）
 - 代碼 `hermes-realestate-core/realestate/snapshots.py`；佇列＝今日新掛牌＋今日價格修訂（L1 revisions price diff），每日上限 600、同 sha 冪等；leg 在 cron_daily 清單腿之後（快照不是任務主體）、不打死清單輪；落 `/mnt/d/h-data/snapshots/<source>/`＋帳本 snapshots.db。
 - **591 詳情頁／圖床全被 JS challenge 牆（三實測：裸 HTTP 403、BFF 詳情端點 403、受管瀏覽器渲染回的也是「403 拒絕訪問」殼——6 檔同 sha 才看穿）**。口徑：591 快照＝L1 payload json.gz（列表 API 全欄位：價格/坪數/地址/樓層/posttime），零外打；信義/法拍詳情 port.get 存 html.gz＋抓圖。
+- **源／桶歸屬的口徑取入庫事實（池名∕欄位），禁解析 key 字串**：新資料源的 key 格式一變（手機中繼池＝裸掛牌代碼、無 `591:` 前綴），靠 key 前綴判源的下游全部誤判，把零外打軌的件外打撞牆（實證：每輪 600 筆 403→熔斷誤觸）——收新池時盤點所有 parse key 的消費者並補裸 key 回歸測；能問池名就別猜 key。
 - 教訓：渲染「成功」≠拿到內容——存檔前要比對已知殼頁（一批檔同 sha＝殼）。
 
 ## 正典路徑

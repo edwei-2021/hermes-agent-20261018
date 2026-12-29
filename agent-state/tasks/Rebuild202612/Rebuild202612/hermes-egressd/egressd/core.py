@@ -28,7 +28,8 @@ from .policy import (load as policy_load, PolicyError,
                      canonical_sha256, explicit_server, host_to_ascii)
 from .gate import GateState, fx
 from .statestore import (NullStore, StateError, StateStore,          # noqa: F401 再匯出 StateError
-                         EV_ACQ, EV_BRK, EV_CMP, EV_DEN, EV_LXP, EV_THR)
+                         EV_ACQ, EV_BRK, EV_CMP, EV_DEN, EV_LXP, EV_THR,
+                         SOFT_REARM_S)
 from .pageunit import PageKey, PageUnitBook, PageUnitError
 
 
@@ -66,6 +67,12 @@ class RpcError(Exception):
 class BucketState:
     def __init__(self, name: str, cfg: dict, generation: int = 1):
         self.name = name
+        # ---- 出口維度 B 案（REQ-egress-dimension.md）：實例鍵 bucket@egress ----
+        # 政策已保證基名不含 '@'；無 '@' ＝單一個體、出口歸屬擱置（Ed 裁 (a)）。
+        self.base, _, self.egress = name.partition("@")
+        # 403/429 事件簿（跨出口同時性偵測用，wall 基準）：REQ §3
+        self.last_incident_wall: float | None = None
+        self.last_incident_code: int | None = None
         self.cfg = cfg
         # ---- 第 5 步 B（提案 §9）：(name, generation) 帳簿身份 ----
         self.generation = generation
@@ -90,6 +97,11 @@ class BucketState:
         self.probe_outstanding = False
         self.active_probe_id: str | None = None   # 唯一有效探測證（H0-01）
         self.give_up = False                      # 冷卻到 max_s 頂＝停探測等人工（H1-02）
+        # ---- 兩級 403 冷卻＋人類節拍（Ed 12-26 定案）----
+        self.soft_open = False        # 当前開閘是否「板凳級」軟熔斷（可倒數∕探測）
+        self.soft_used_until: float | None = None  # 軟熔斷已用名額有效期至（mono）；
+                                                   # 窗內再 403 → 直接硬鎖階梯
+        self.next_grant_at: float | None = None    # 人類間隔：最早可發證時刻（mono）
         self.violations = 0
         self.counters = {"acquired": 0, "denied": 0, "throttle": 0,
                          "completed": 0, "errors": 0, "forbidden": 0}
@@ -100,6 +112,45 @@ class BucketState:
 
 def _today() -> str:
     return time.strftime("%Y-%m-%d")
+
+
+def _bucket_instances(name: str, cfg) -> list[str]:
+    """出口維度 B 案：桶→實例鍵清單（REQ-egress-dimension.md 第 1 項）。
+
+    宣告 `egresses` → 每個出口一個獨立個體（bucket@egress）；缺席＝單一個體、
+    不標出口。雙出口是裝置屬性、非桶屬性：日後任何桶在政策宣告即生效，
+    核心代碼不用再動。
+    """
+    egs = cfg.get("egresses") if isinstance(cfg, dict) else None
+    return [f"{name}@{e}" for e in egs] if egs else [name]
+
+
+class _EgressAudit:
+    """B 案審計包裝：bucket= 為實例鍵時自動注入 `egress` 欄（事件帶出口欄）。
+
+    其餘欄位與事件型別原樣透傳（含 StateStore 的 flush/fsync 路徑）。
+    """
+    __slots__ = ("_inner",)
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def emit(self, event, **fields):
+        bk = fields.get("bucket")
+        if isinstance(bk, str):
+            _, sep, eg = bk.rpartition("@")
+            if sep and eg:
+                fields.setdefault("egress", eg)
+        self._inner.emit(event, **fields)
+
+    def __getattr__(self, item):
+        return getattr(self._inner, item)
+
+
+# 跨出口同時性窗口（Ed 12-28 定稿 900 秒，REQ-egress-dimension.md §3）。
+# 推導：b591 有效節拍 ≈72 秒/頁，12 頁（≈864 秒）內兩條出口都中 403/429
+# ＝非行為巧合——板凳是 IP 層、自動處理；兩條同中＝站方打行為/UA 層，必須人看。
+CROSS_EGRESS_WINDOW_S = 900.0
 
 
 # 第 5 步 B（提案 §9）：退役世代帳簿界限
@@ -159,7 +210,8 @@ class Governor:
         if clock is None:
             clock = time.monotonic
         self.policy_path = policy_path
-        self.audit = audit
+        # B 案：審計出口欄自動注入包裝（StateStore 之外的一切事件經此）
+        self.audit = _EgressAudit(audit)
         self.rng = random.Random(seed)
         self.lease_override = lease_override
         self._lock = threading.RLock()          # 可重入：調度 pass 可被外部持鎖呼叫
@@ -183,6 +235,8 @@ class Governor:
         self.retired: dict[tuple[str, int], BucketState] = {}
         self.permit_index: dict[str, tuple[str, int]] = {}
         self._gen_used: dict[str, int] = {}
+        # 跨出口同時性警報抑制簿（base→抑制至 wall 時刻）：REQ §3「同窗口只發一則」
+        self._cross_alert_until: dict[str, float] = {}
         self._build_states()
         # H1-05：全域出口閘（l0.2）。RESTORED/啟用在 store.load 內的開機矩陣決定
         self.gate = GateState(now=self._now)   # 與調度同基準（可注入假時鐘）
@@ -235,13 +289,18 @@ class Governor:
         return pol, sha
 
     def _check_generation_caps(self, pol: dict):
-        """世代上限先驗（提案 §9）：任何狀態未動手前判定，超限＝驗證失敗。"""
-        for name in pol["buckets"]:
-            if (name not in self.state
-                    and self._gen_used.get(name, 0) + 1 > MAX_GENERATIONS_PER_NAME):
-                raise StateError(
-                    "validation",
-                    f"桶 {name}：世代數將超過 {MAX_GENERATIONS_PER_NAME} 上限")
+        """世代上限先驗（提案 §9）：任何狀態未動手前判定，超限＝驗證失敗。
+
+        B 案：按實例鍵計（宣告出口的桶，每個組合都是獨立個體）。
+        """
+        for name, cfg in pol["buckets"].items():
+            for inst in _bucket_instances(name, cfg):
+                if (inst not in self.state
+                        and self._gen_used.get(inst, 0) + 1
+                        > MAX_GENERATIONS_PER_NAME):
+                    raise StateError(
+                        "validation",
+                        f"桶 {inst}：世代數將超過 {MAX_GENERATIONS_PER_NAME} 上限")
 
     def _build_states(self):
         """政策→記憶體桶集。移除即退役（世代帳簿），同名重加＝新世代。
@@ -250,36 +309,73 @@ class Governor:
         ＝驗證失敗、現行政策不變（提案 §9）。
         """
         self._check_generation_caps(self.policy)
+        # ---- B 案：桶展開為實例鍵（REQ-egress-dimension.md 第 1 項）----
+        new_names = {inst for n, c in self.policy["buckets"].items()
+                     for inst in _bucket_instances(n, c)}
+        # 出口宣告遷移（熱重載把單一個體拆成 {桶 × 出口}）：舊體在退役前先留影，
+        # 建對時繼承——熔斷＋日額抄給**每一對**（保守：拆對不得讓當日總預算翻倍），
+        # 計數器∕violations 只給主對（清單首位出口＝原單一個體的延續身分）。
+        legacy: dict[str, BucketState] = {}
         for name in list(self.state):
-            if name not in self.policy["buckets"]:
+            if name in new_names:
+                continue
+            cfg0 = self.policy["buckets"].get(name)
+            if cfg0 and cfg0.get("egresses") and "@" not in name:
+                legacy[name] = self.state[name]
+        for name in list(self.state):
+            if name not in new_names:
                 self._retire_bucket(name)
         for name, cfg in self.policy["buckets"].items():
-            if name not in self.state:
-                gen = self._gen_used.get(name, 0) + 1
-                self._gen_used[name] = gen
-                st = BucketState(name, cfg, generation=gen)
-                st.last_refill = self._now()   # 補水基準與治理器同鐘（l0.2）
-                self.state[name] = st
-            else:
-                st = self.state[name]
-                if st.page_book is not None and any(
-                        st.cfg.get(k) != cfg.get(k) for k in
-                        ("unit", "page_hard_cap", "child_inflight_cap",
-                         "page_lease_s", "concurrency")):
+            for idx, inst in enumerate(_bucket_instances(name, cfg)):
+                if inst not in self.state:
+                    gen = self._gen_used.get(inst, 0) + 1
+                    self._gen_used[inst] = gen
+                    st = BucketState(inst, cfg, generation=gen)
+                    st.last_refill = self._now()   # 補水基準與治理器同鐘（l0.2）
+                    self.state[inst] = st
+                    old = legacy.get(name)
+                    if old is not None:
+                        self._inherit_egress_pair(old, st, primary=(idx == 0))
+                else:
+                    st = self.state[inst]
+                    if st.page_book is not None and any(
+                            st.cfg.get(k) != cfg.get(k) for k in
+                            ("unit", "page_hard_cap", "child_inflight_cap",
+                             "page_lease_s", "concurrency")):
+                        st.page_book = None
+                    st.cfg = cfg
+                if cfg.get("unit") == "page":
+                    if st.page_book is None:
+                        st.page_book = PageUnitBook(
+                            bucket=inst, generation=st.generation,
+                            max_pages=int(cfg["concurrency"]),
+                            page_hard_cap=cfg["page_hard_cap"],
+                            child_inflight_cap=cfg["child_inflight_cap"],
+                            page_lease_s=cfg["page_lease_s"], clock=self._now)
+                else:
                     st.page_book = None
-                st.cfg = cfg
-            st = self.state[name]
-            if cfg.get("unit") == "page":
-                if st.page_book is None:
-                    st.page_book = PageUnitBook(
-                        bucket=name, generation=st.generation,
-                        max_pages=int(cfg["concurrency"]),
-                        page_hard_cap=cfg["page_hard_cap"],
-                        child_inflight_cap=cfg["child_inflight_cap"],
-                        page_lease_s=cfg["page_lease_s"], clock=self._now)
-            else:
-                st.page_book = None
         self.policy_sha256 = canonical_sha256(self.policy)
+
+    def _inherit_egress_pair(self, old: BucketState, st: BucketState,
+                             primary: bool) -> None:
+        """單一個體→{桶×出口} 拆對遷移（REQ-egress-dimension.md 第 1 項）。"""
+        st.date = old.date
+        st.daily_used = old.daily_used
+        st.level = old.level
+        st.open_until = old.open_until
+        st.opened_at_wall = old.opened_at_wall
+        st.give_up = old.give_up
+        st.soft_open = old.soft_open
+        st.soft_used_until = old.soft_used_until
+        st.last_incident_wall = old.last_incident_wall
+        st.last_incident_code = old.last_incident_code
+        if primary:
+            st.counters = dict(old.counters)
+            st.violations = old.violations
+        self.audit.emit("egress_pair_migrated", bucket=st.name,
+                        from_bucket=old.name, level=st.level,
+                        daily_used=st.daily_used, give_up=st.give_up,
+                        primary=primary)
 
     def _page_reload_guard(self, pol: dict) -> bool:
         """Reject semantic changes while a page or page waiter is live."""
@@ -533,7 +629,8 @@ class Governor:
                 page_id: str | None = None, phase: str | None = None,
                 context_id: str | None = None,
                 top_target_id: str | None = None,
-                page_capability: str | None = None) -> dict:
+                page_capability: str | None = None,
+                egress: str | None = None) -> dict:
         if not isinstance(bucket, str):
             raise RpcError("DENY_POLICY", "bad_params", "bucket 需為字串")
         if op is not None and not isinstance(op, str):
@@ -552,6 +649,8 @@ class Governor:
         if phase == "per_request" and any(x is not None for x in
                 (page_id, context_id, top_target_id, page_capability)):
             raise RpcError("DENY_POLICY", "bad_params", "unexpected page fields")
+        if egress is not None and not isinstance(egress, str):
+            raise RpcError("DENY_POLICY", "bad_params", "egress 需為字串或 None")
         if phase != "per_request" and (not isinstance(page_id, str)
                 or not isinstance(context_id, str)
                 or not isinstance(top_target_id, str)
@@ -580,6 +679,28 @@ class Governor:
                 raise RpcError("DENY_POLICY", "host_bucket_mismatch",
                                f"域名冊把 {host!r} 映射到 {mapped!r}，"
                                f"與請求桶 {bucket!r} 不符")
+        # ---- 出口維度 B 案：基名 × 宣告出口 → 實例鍵（REQ-egress-dimension.md）----
+        # 宣告出口的桶：出口未宣告 → 落政策宣告清單首位（延續原單一個體身分），
+        # 審計留痕；宣告未開放出口 → fail-closed 拒絕。未宣告的桶帶 egress → 拒
+        # （歸屬擱置是 Ed 裁示，不接受運行時擅自貼標）。
+        if isinstance(bucket, str):
+            with self._lock:
+                bcfg = (self.policy.get("buckets") or {}).get(bucket)
+            if bcfg and bcfg.get("egresses"):
+                egresses = bcfg["egresses"]
+                if egress is None:
+                    egress = egresses[0]
+                    self.audit.emit("egress_defaulted",
+                                    bucket=f"{bucket}@{egress}",
+                                    reason="客戶端未宣告出口")
+                elif egress not in egresses:
+                    raise RpcError("DENY_POLICY", "unknown_egress",
+                                   f"桶 {bucket!r} 未開放出口 {egress!r}"
+                                   f"（宣告：{egresses}）")
+                bucket = f"{bucket}@{egress}"
+            elif egress is not None:
+                raise RpcError("DENY_POLICY", "egress_not_allowed",
+                               f"桶 {bucket!r} 未宣告出口維度，不得帶 egress 參數")
         now0 = self._now()
         deadline = now0 + timeout_s
         with self.cond:
@@ -835,6 +956,9 @@ class Governor:
             rate = float(b.cfg["rate_per_min"]) / 60.0
             ra = (1.0 - b.tokens) / rate if rate > 0 else 0.5
             return "rate_exhausted", max(0.001, ra)
+        pw = self._pacing_wait(b, now)
+        if pw > 0:
+            return "rate_exhausted", max(0.001, pw)
         page_slots = b.page_book.slots_used if b.page_book else 0
         if b.active + page_slots >= int(b.cfg["concurrency"]):
             est = float(self.policy.get("lease_s", 3.0))
@@ -870,8 +994,9 @@ class Governor:
         b.tokens = min(burst, b.tokens + max(0.0, now - b.last_refill) * rate)
         b.last_refill = now
         page_slots = b.page_book.slots_used if b.page_book else 0
-        return b.tokens >= 1.0 and (b.active + page_slots
-                                     < int(b.cfg["concurrency"]))
+        return (b.tokens >= 1.0 and (b.active + page_slots
+                < int(b.cfg["concurrency"]))
+                and self._pacing_wait(b, now) <= 0)
 
     def _enqueue(self, b, op, trace_id, deadline, wait=None,
                  phase="per_request", page_key=None, page_capability=None):
@@ -1045,6 +1170,8 @@ class Governor:
                 cands.append(min(p["_deadline"] for p in b.permits.values()))
             if b.open_until is not None:
                 cands.append(b.open_until)
+            if b.next_grant_at is not None and b.next_grant_at > now:
+                cands.append(b.next_grant_at)   # 人類間隔／休息到期準時回場
             if b.cfg.get("daily") and b.daily_used >= b.cfg["daily"]:
                 cands.append(now + _seconds_to_midnight())
         future = [c for c in cands if c > now]
@@ -1085,8 +1212,10 @@ class Governor:
         """回傳 (reason, retry_after_s) 表拒絕；None 表可繼續。"""
         now = self._now()
         if b.open_until is not None:
-            if b.cfg["protected"] or b.give_up:
-                # fail-closed／到頂：一律無倒數，等人工 breaker_reset（H1-02）
+            if ((b.cfg["protected"] and not b.soft_open) or b.give_up):
+                # fail-closed／到頂：一律無倒數，等人工 breaker_reset（H1-02）。
+                # 唯一例外（Ed 12-26 兩級制）：板凳級軟熔斷即使 protected 也開放
+                # 倒數＋半開探測——「見一次 403 就自我降速」不等於整天停擺。
                 return ("breaker_open", -1.0)
             if now < b.open_until:
                 return ("breaker_open", b.open_until - now)
@@ -1101,7 +1230,8 @@ class Governor:
                    page_capability=None) -> dict:
         now = self._now()
         half_open_probe = (b.open_until is not None and now >= b.open_until
-                           and not b.cfg["protected"] and not b.give_up)
+                           and (not b.cfg["protected"] or b.soft_open)
+                           and not b.give_up)
         reload_pending = False
         if phase == "page_reload":
             # (b) 語意（Ed 12-21）：同址重載續用同頁，hard cap 按一次文件
@@ -1177,6 +1307,12 @@ class Governor:
             self.store.append(EV_BRK, b=b.name, ev="halfopen",
                               ap=permit["permit_id"])
             return {"permit": permit}
+        pw = self._pacing_wait(b, now)
+        if pw > 0:
+            # 人類間隔（Ed 12-26「兩次之間也必須有間隔時間」）：上一頁剛翻完，
+            # 現在不發證。傳輸層沿用 rate_exhausted（同類重試語意、舊客戶端
+            # 零改動），「休息中」真相由 pacing_rest 稽核事件區隔。
+            return {"wait": ("rate_exhausted", pw)}
         rate = b.cfg["rate_per_min"] / 60.0
         b.tokens = min(float(b.cfg["burst"]), b.tokens + (now - b.last_refill) * rate)
         b.last_refill = now
@@ -1230,6 +1366,9 @@ class Governor:
                             top_target_id=page_key.top_target_id)
         elif phase == "page_subresource":
             b.page_book.commit_child(page_key, pid, page_capability)
+        if phase in ("per_request", "page_open"):
+            # 人類間隔計費（Ed 12-26）：包含探測證；子資源不計。
+            self._pace_charge(b, self._now())
         return permit
 
     def _gate_snap(self) -> dict:
@@ -1365,6 +1504,10 @@ class Governor:
                     b.counters["forbidden"] += 1
                 elif hs is not None and hs >= 500:
                     b.counters["errors"] += 1
+                if hs in (403, 429):
+                    # 過期探測的回包仍是線上真實 403/429：計入事件簿（REQ §3），
+                    # 但熔斷照舊不动（H0-01）。
+                    self._record_incident(b, hs)
                 self.audit.emit("probe_stale", bucket=b.name, permit_id=permit_id,
                                 http_status=hs, error=error, late=late or None)
                 self.store.append(EV_CMP, b=b.name, id=permit_id, h=hs, e=error)
@@ -1374,8 +1517,10 @@ class Governor:
                 if probe:
                     self._close_breaker(b, via="probe_error")
             elif hs == 429:
+                self._record_incident(b, 429)
                 self._on_throttle(b, probe)
             elif hs == 403:
+                self._record_incident(b, 403)
                 self._on_forbidden(b, probe)
             elif hs >= 500:
                 b.counters["errors"] += 1
@@ -1428,6 +1573,39 @@ class Governor:
         self.store.append(EV_CMP, b=b.name, id=permit_id, h=hs, e=error)
         return {"ok": True, "late": late, "retired": True}
 
+    def _record_incident(self, b: BucketState, hs: int) -> None:
+        """403/429 事件簿＋跨出口同時性偵測（REQ-egress-dimension.md §3，Ed 定稿）。
+
+        判準：同一個桶（基名，不論是否 b591）的**不同出口**各自至少一筆
+        403∕429、兩事件時間差 ≤ CROSS_EGRESS_WINDOW_S → 判「非巧合」，發一則
+        `cross_egress_alert` 審計事件；同一組反覆互中在同一窗口內只發一則
+        （自警報起算抑制一個窗口，不洗版）。語意：板凳是 IP 層、自動處理；
+        兩條同中＝站方打行為/UA 層，板凳擋不住，必須讓人看見（投遞由
+        sysops watcher 掃審計尾經 tgwrap 投 Home，屬裝置層、永不跨台）。
+        """
+        wall = time.time()
+        b.last_incident_wall, b.last_incident_code = wall, hs
+        if b.egress is None or b.retired:
+            return                       # 單一個體無同儕；退役體不參與偵測
+        for other in self.state.values():
+            if (other.base != b.base or other.name == b.name
+                    or other.retired or other.last_incident_wall is None
+                    or abs(wall - other.last_incident_wall)
+                    > CROSS_EGRESS_WINDOW_S):
+                continue
+            until = self._cross_alert_until.get(b.base)
+            if until is not None and wall < until:
+                return                   # 窗口內已發過：不洗版
+            self._cross_alert_until[b.base] = wall + CROSS_EGRESS_WINDOW_S
+            self.audit.emit("cross_egress_alert", bucket=b.base,
+                            window_s=CROSS_EGRESS_WINDOW_S,
+                            egress_a=other.egress,
+                            status_a=other.last_incident_code,
+                            ts_a=other.last_incident_wall,
+                            egress_b=b.egress, status_b=hs, ts_b=wall,
+                            device="wsl-ubuntu")
+            return
+
     def _on_throttle(self, b: BucketState, probe: bool):
         now = self._now()
         b.counters["throttle"] += 1
@@ -1459,11 +1637,44 @@ class Governor:
             b.forbidden.popleft()
         if b.open_until is None and \
                 len(b.forbidden) >= int(b.cfg["breaker"]["forbidden_trip_count"]):
-            self._open_breaker(b, reason="forbidden_403")
+            soft = float(b.cfg["breaker"].get("soft_lock_s", 0.0))
+            if soft > 0 and not b.soft_open and \
+                    (b.soft_used_until is None or now >= b.soft_used_until):
+                # 兩級制（Ed 12-26「見一次 403 就自我降速」）：24h 內首次達標
+                # → 板凳級短冷卻（可倒數、到點半開探測），不進硬鎖階梯。
+                self._open_soft(b)
+            else:
+                self._open_breaker(b, reason="forbidden_403")
+
+    def _open_soft(self, b: BucketState):
+        """板凳級熔斷（Ed 12-26 兩級制第一級）：soft_lock_s 短冷卻、不進階梯
+        （level 不動），protected 桶在此級也開放倒數＋半開探測。開過之後
+        SOFT_REARM_S（24h）內再被標（或探測再 403）→ 直接硬鎖階梯。"""
+        br = b.cfg["breaker"]
+        dur = float(br["soft_lock_s"]) * (
+            1.0 + self.rng.uniform(0.0, float(br["jitter"])))
+        b.open_until = self._now() + dur
+        b.soft_open = True
+        b.soft_used_until = self._now() + SOFT_REARM_S
+        b.opened_at_wall = time.time()
+        b.probe_outstanding = False
+        b.active_probe_id = None
+        b.next_grant_at = None
+        b.throttles.clear()
+        b.forbidden.clear()
+        self.audit.emit("breaker_open", bucket=b.name, level=b.level,
+                        cooldown_s=round(dur, 3), reason="forbidden_403_soft",
+                        give_up=False, soft=True)
+        self.store.append(EV_BRK, b=b.name, ev="open", lvl=b.level,
+                          until_w=round(time.time() + dur, 3),
+                          su_w=round(time.time() + SOFT_REARM_S, 3),
+                          gu=False, soft=1)
+        self._notify()
 
     def _open_breaker(self, b: BucketState, reason: str):
         br = b.cfg["breaker"]
         b.level += 1
+        b.soft_open = False     # 硬鎖覆蓋軟鎖狀態（含 probe_403 升級路徑）
         raw = float(br["base_s"]) * (2 ** (b.level - 1))
         if raw >= float(br["max_s"]):
             b.give_up = True      # 冷卻到頂：之後停自動探測，只准人工 reset（H1-02）
@@ -1473,6 +1684,7 @@ class Governor:
         b.opened_at_wall = time.time()
         b.probe_outstanding = False
         b.active_probe_id = None
+        b.next_grant_at = None
         b.throttles.clear()
         b.forbidden.clear()
         self.audit.emit("breaker_open", bucket=b.name, level=b.level,
@@ -1488,13 +1700,43 @@ class Governor:
             self.audit.emit("breaker_close", bucket=b.name, via=via, level=b.level)
         b.open_until = None
         b.level = 0
+        b.soft_open = False     # 軟鎖名額（soft_used_until）不清：24h 內再犯升硬鎖
         b.probe_outstanding = False
         b.active_probe_id = None
         b.give_up = False
+        b.next_grant_at = None
         b.throttles.clear()
         b.forbidden.clear()
         self.store.append(EV_BRK, b=b.name, ev="close", via=via)
         self._notify()
+
+    # ---------- 人類節拍 pacing（Ed 12-26「兩次之間也必須有間隔時間」） ----------
+    def _pacing_wait(self, b: BucketState, now: float) -> float:
+        """距離下一張「文件級」證還被人類間隔壓住的秒數（0＝可發）。"""
+        if float(b.cfg.get("min_gap_s", 0) or 0) <= 0 or b.next_grant_at is None:
+            return 0.0
+        return max(0.0, b.next_grant_at - now)
+
+    def _pace_charge(self, b: BucketState, now: float):
+        """領證後記帳：下一張證至少再等 gap＝min_gap_s＋U(0, gap_jitter_s)；
+        每 rest_every_n 頁加碼 U(rest_s, rest_s＋rest_jitter_s) 的休息——
+        「看幾頁把手機放下」的節奏，均值可推導＝(gap0＋gj/2)×(1＋rest均/gap均/n)。
+        探測證照樣計費（探測也是對源站真打一次，回場第一頁必須接在探測的
+        間隔之後）；子資源證不計費（伴隨頁面、非另一次翻頁）。"""
+        gap0 = float(b.cfg.get("min_gap_s", 0) or 0)
+        if gap0 <= 0:
+            return
+        gap = gap0 + self.rng.uniform(
+            0.0, float(b.cfg.get("gap_jitter_s", 0) or 0))
+        extra = 0.0
+        n = int(b.cfg.get("rest_every_n", 0) or 0)
+        if n >= 2 and b.daily_used % n == 0:
+            extra = float(b.cfg.get("rest_s", 0) or 0) + self.rng.uniform(
+                0.0, float(b.cfg.get("rest_jitter_s", 0) or 0))
+        b.next_grant_at = now + gap + extra
+        if extra > 0:
+            self.audit.emit("pacing_rest", bucket=b.name, every_n=n,
+                            rest_s=round(extra, 1), daily_used=b.daily_used)
 
     # ---------- 查詢與管理 ----------
     def state_snapshot(self, bucket: str | None = None) -> dict:
@@ -1504,13 +1746,23 @@ class Governor:
             names = list(self.state) if bucket is None else None
             if bucket is not None:
                 if bucket not in self.state:
-                    raise RpcError("DENY_POLICY", "unknown_bucket", f"未註冊的桶 {bucket!r}")
-                names = [bucket]
+                    # B 案：基名查無＝宣告出口的桶 → 回各組合檢視（逐對欄位，
+                    # 無合併列——REQ 第 1 項「沒有匯總池」，報告端自行並排）。
+                    pairs = {n: None for n in self.state
+                             if n.startswith(bucket + "@")}
+                    if not pairs:
+                        raise RpcError("DENY_POLICY", "unknown_bucket",
+                                       f"未註冊的桶 {bucket!r}")
+                    names = sorted(pairs)
+                else:
+                    names = [bucket]
             now = time.monotonic()
             out = {}
             for n in names:
                 b = self.state[n]
                 out[n] = {
+                    "egress": b.egress,
+                    "base": b.base,
                     "policy": b.cfg,
                     "breaker": {"open": b.open_until is not None and now < (b.open_until or 0),
                                 "level": b.level,
@@ -1518,6 +1770,7 @@ class Governor:
                                                     if b.open_until and b.open_until > now else None),
                                 "protected": b.cfg["protected"],
                                 "probe_outstanding": b.probe_outstanding,
+                                "soft_open": b.soft_open,
                                 "give_up": b.give_up},
                     "daily": {"used": b.daily_used, "limit": b.cfg.get("daily"), "date": b.date},
                     "concurrency": {"in_use": b.active + (
@@ -1529,19 +1782,38 @@ class Governor:
                     "counters": dict(b.counters),
                     "outstanding": sorted(b.permits),
                 }
-            return out if bucket is None else out[bucket]
+            if bucket is None or bucket not in self.state:
+                return out        # 全表∕基名多對視窗：字典（逐對、無合併列）
+            return out[bucket]    # 單實例鍵：單本
 
-    def breaker_reset(self, bucket: str, reason: str) -> dict:
-        if not isinstance(bucket, str) or bucket not in self.state:
+    def breaker_reset(self, bucket: str, reason: str,
+                      egress: str | None = None) -> dict:
+        """人工復位（Ed 鐵律：必附非空 reason 留痕）。
+
+        B 案：桶名可給基名——附 `egress` 只復位該組合；不附則復位該桶
+        **所有**組合（熔斷本就不連坐，人工復位要能逐對處置，也要能一次清）。
+        """
+        if not isinstance(bucket, str):
             raise RpcError("DENY_POLICY", "unknown_bucket", f"未註冊的桶 {bucket!r}")
+        if egress is not None and not isinstance(egress, str):
+            raise RpcError("DENY_POLICY", "bad_params", "egress 需為字串或 None")
         if not isinstance(reason, str) or not reason.strip():
             raise RpcError("DENY_POLICY", "bad_params", "breaker_reset 必附非空 reason（人工核准留痕）")
+        targets = ([f"{bucket}@{egress}"] if egress is not None else
+                   [n for n in self.state
+                    if n == bucket or n.startswith(bucket + "@")])
+        if not targets or any(t not in self.state for t in targets):
+            raise RpcError("DENY_POLICY", "unknown_bucket", f"未註冊的桶 {bucket!r}")
         with self._lock:
-            b = self.state[bucket]
-            was = {"level": b.level, "open_until": b.open_until is not None}
-            self._close_breaker(b, via="manual_reset")
-            self.audit.emit("breaker_reset", bucket=bucket, reason=reason, was=was)
-            return {"ok": True, "was": was}
+            was_all = {}
+            for t in targets:
+                b = self.state[t]
+                was = {"level": b.level, "open_until": b.open_until is not None}
+                self._close_breaker(b, via="manual_reset")
+                self.audit.emit("breaker_reset", bucket=t, reason=reason, was=was)
+                was_all[t] = was
+            return {"ok": True, "was": was_all[targets[0]] if len(targets) == 1
+                    else was_all}
 
     def domains_map(self) -> dict:
         """資料面专用的唯讀域名冊（客戶端逐跳定桶用，不回其他政策內容）。"""

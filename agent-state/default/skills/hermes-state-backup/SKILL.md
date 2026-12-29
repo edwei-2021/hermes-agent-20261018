@@ -111,8 +111,8 @@ Ed 重建 .env → systemd enable（不 --now，catchup timer 验证过后才sta
 新 skill/profile/系統服務：確認在同步範圍内，然後跑一次同步腳本。
 profiles 收錄清單在 hermes_home_sync.sh 曾是硬編名單（12-06 建 sysops 後 12-07
 才發現漏收，已改 glob `~/.hermes/profiles/*/`）；教訓：新建 profile 後務必驗
-`ls agent-state/profiles/` 有它，別信清單自動涵蓋。任務目錄是另一份硬編名單
-（`for t in ~/Task* …`），新建工作區頂目錄同樣會漏收——手動擴清單後跑同步，
+`ls agent-state/profiles/` 有它，別信清單自動涵蓋。任務目錄由 glob `~/Task*` 收錄——
+**任務目錄一律命名 `~/Task<名稱>`**；無 Task 前綴的工作區頂目錄會靜默漏備份，發現後 rename 成 Task 前綴（比改腳本清單快，注意同步後內容落在 `tasks/<名>/<名>/` 下層），
 再用 `git ls-tree <PRhead>:agent-state/tasks` 驗證收錄（注意 rsync 來源無尾斜線
 →內容落在 `tasks/<名>/<名>/` 下層，不是目錄不存在）。systemd unit 名字必須
 hermes-* 才會被 `cp hermes-*` 收進去。

@@ -1,0 +1,14 @@
+[Unit]
+Description=Contacts ledger web UI (127.0.0.1:8765)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Contacts
+ExecStart=%h/Contacts/scripts/run.sh
+Restart=on-failure
+RestartSec=3
+Nice=10
+
+[Install]
+WantedBy=default.target

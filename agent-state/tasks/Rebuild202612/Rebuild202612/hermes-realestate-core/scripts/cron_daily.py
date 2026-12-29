@@ -41,6 +41,7 @@ for _p in (_ROOT, _ROOT.parent / "hermes-datacore",
 from realestate import adapters, calibers            # noqa: E402
 from realestate.scan import pool_name, run_scan      # noqa: E402
 from realestate.scan_jobs import ParserEgress, SystemClock, guarded  # noqa: E402
+from realestate.pause import is_pause_class  # noqa: E402  (12-28：403/429 全停)
 
 SOCK = "/run/user/1000/hermes-egressd/egressd.sock"  # 同 live_round（EGRESSD_SOCK 由 client 讀）
 STATE_DIR = Path.home() / ".hermes" / "data" / "newtrack" / "daily"
@@ -55,6 +56,11 @@ COURT_FUSE = 250          #   門檻由兩腿列表分攤（Ed 定案單 IP 合�
                           #   12-22 實證 900/450 全量口徑單日 495 筆→被標，作廢。
                           # 台北市法拍全量走 b_auct3p（非 b591），額度獨立不動。
 SINYI_SALE_ZIP3 = ("103", "104")   # 1127A 涵蓋區（大同/中山）
+# 台南補件（Ed 12-27 令：本機優先補台南；手機軌兩端被標暫停）。額度與台北共用
+# b591 日額 250——由 egressd 日閘統一擋，此處 fuse 僅為單腿上限。信義台南腿
+# 待登錄（雙源規則），本批誠實登錄 591 單源。
+TN_SALE_FUSE = 150  # 本機不跑：台南售已由手機 5534 筆全量入庫 t03_591phone（12-27 覆核）
+TN_RENT_FUSE = 80   # 12-28 補回正典值（12-27 23:54 Ed「能抓多少算多少」臨時 60，已約定做復）
 SINYI_SALE_PAGES = 100    # 每 zip3；兩區合計 200 頁/日＝Ed 下限（頁次制 10 頁/分）
 SINYI_RENT_SAMPLE = 400   # 詳情樣本（sitemap 全量更大——誠實 partial，P8 對照放開）
 
@@ -80,7 +86,7 @@ def _concat(*gens):
     return run()
 
 
-def build_jobs(port_for):
+def build_jobs(port_for, human=None):
     """task → source → job（每日量級口徑；與 live_round 試跑版的差異全在這裡）。
 
     degrade 收集器在 job 執行時建立（每輪新帳），單點異常記帳續跑。
@@ -89,7 +95,7 @@ def build_jobs(port_for):
         "t03": {
             "591": lambda p: guarded("591", lambda: adapters.rows_sale_591(
                 p, regionid=1, price=None, max_pages=SALE_FUSE, city="台北市",
-                degrade=_dl("t03/591-sale", 20))),
+                degrade=_dl("t03/591-sale", 20), human=human)),
             "sinyi": lambda p: guarded("sinyi", lambda: _concat(
                 adapters.rows_sinyi_sale(p, city_slug="Taipei-city",
                                          zip3=SINYI_SALE_ZIP3[0],
@@ -101,9 +107,19 @@ def build_jobs(port_for):
         "trent": {
             "591": lambda p: guarded("591", lambda: adapters.rows_rent_591(
                 p, regionid=1, max_pages=RENT_FUSE,
-                degrade=_dl("trent/591-rent", 20))),
+                degrade=_dl("trent/591-rent", 20), human=human)),
             "sinyi": lambda p: guarded("sinyi", lambda: adapters.rows_sinyi_rent(
                 p, limit=SINYI_RENT_SAMPLE, degrade=_dl("trent/sinyi-rent", 10))),
+        },
+        "tnnsale": {
+            "591": lambda p: guarded("591", lambda: adapters.rows_sale_591(
+                p, regionid=15, price=None, max_pages=TN_SALE_FUSE, city="台南市",
+                degrade=_dl("tnnsale/591-sale", 20), human=human)),
+        },
+        "tnnrent": {
+            "591": lambda p: guarded("591", lambda: adapters.rows_rent_591(
+                p, regionid=15, max_pages=TN_RENT_FUSE,
+                degrade=_dl("tnnrent/591-rent", 20), human=human)),
         },
         "tauc": {
             "court": lambda p: guarded("court", lambda: adapters.rows_court_toestate(
@@ -133,7 +149,29 @@ def main() -> int:
     from egressd_client import EgressClient
     from realestate.egressd_port import EgressdPort
 
-    client = EgressClient(SOCK, default_trace_id=a.round_id)
+    # Ed 12-28 實測：591 WAF 對 python-requests 的 TLS 指紋靜默丟包——同 IP、
+    # 同 URL、同 H591 頭，requests 掛死 vs Chrome 指紋 200＋資料。故在此注入
+    # Chrome 指紋 session（egressd_client 本就支援注入）。缺庫時退回 requests
+    # 並把 transport 寫進報告＝降級必須可見，禁無聲換指紋。
+    # 12-28 真人化（准試）：含 591 腿的輪次建 HumanDriver——指紋身分每日
+    # 輪替（impersonate＋UA＋語系成組）、開場網頁、log-normal 停留、穿插看詳情。
+    from realestate import humanize
+    human = None
+    if want & {"t03", "trent", "tnnsale", "tnnrent"}:
+        human = humanize.HumanDriver(seed=a.round_id)
+    chrome_sess = None
+    transport = "requests"
+    if human is not None:
+        chrome_sess = human.profile.session()
+        transport = f"curl_cffi/{human.profile.impersonate}+human"
+    else:
+        try:
+            from curl_cffi import requests as _cr
+            chrome_sess = _cr.Session(impersonate="chrome")
+            transport = "curl_cffi/chrome"
+        except ImportError:
+            pass
+    client = EgressClient(SOCK, default_trace_id=a.round_id, session=chrome_sess)
     ports: dict = {}
 
     def port_for(source):
@@ -141,10 +179,19 @@ def main() -> int:
             ports[source] = EgressdPort(client, source=source)
         return ports[source]
 
-    task_jobs = {k: v for k, v in build_jobs(port_for).items() if k in want}
+    task_jobs = {k: v for k, v in build_jobs(port_for, human=human).items()
+                 if k in want}
     dc = Datacore(a.db)
-    report = {"round_id": a.round_id, "ts": int(time.time()), "tasks": {}}
+    report = {"round_id": a.round_id, "ts": int(time.time()),
+              "transport": transport, "tasks": {}}
+    if human is not None:
+        report["human"] = {"profile": human.profile.impersonate,
+                           "warmup_error": human.warmup_error,
+                           "actions": human.log[:200]}
     hard_fail, partials = [], []
+    # Ed 12-28 令：403/429/熔斷拒發＝見一次即全停（含後續腿與快照腿），
+    # 不重試、不續跑；熔斷保持開＝出站零；恢復须人工（Ed）明示。
+    paused = ""
 
     for task, jm in task_jobs.items():
         cal = calibers.load(task)
@@ -165,10 +212,20 @@ def main() -> int:
                      "per_source": [{"source": s.source, "rows": s.rows,
                                      "invalid": s.invalid, "complete": s.complete,
                                      "failure": s.failure} for s in res.results]}
+            hits = [f"{s['source']}({s['failure']})"
+                    for s in entry["per_source"]
+                    if s["failure"] and is_pause_class(s["failure"])]
+            if hits:
+                paused = f"{task}: " + "；".join(hits)
         except Exception as e:  # noqa: BLE001 —— 崩潰也收尾
             entry = {"status": "crashed", "error": f"{type(e).__name__}: {e}"}
+            if is_pause_class(entry["error"]):
+                entry["status"] = "paused"
+                paused = f"{task}: {entry['error']}"
         entry["elapsed_s"] = round(time.time() - t0, 1)
         report["tasks"][task] = entry
+        if paused:
+            break                       # 全停：後續腿一律不發請求
         if entry["status"] == "crashed":
             hard_fail.append(f"{task} crashed: {entry.get('error')}")
         if entry["status"] == "partial":
@@ -177,27 +234,41 @@ def main() -> int:
             partials.append(f"{task}: " + ",".join(bad))
 
     # 快照腿（Ed 12-22 令：下架前留價格與標的物——今日新掛牌＋今日價格修訂必拍）
-    try:
-        from realestate import snapshots
-        pool_dirs = [p for p in sorted((Path(a.db) / "pools").glob("*.db"))
-                     if "lvr" not in p.name]
-        snap = snapshots.run_round(
-            ports, pool_dirs, Path(a.snap_root),
-            since_epoch=int(time.time()) - 86400, limit=a.snap_limit,
-            degrade=_dl("snap", 20))
-        report["snapshot"] = snap
-    except Exception as e:  # noqa: BLE001 —— 快照失敗不打死清單輪
-        report["snapshot"] = {"error": f"{type(e).__name__}: {e}"}
+    if paused:
+        report["snapshot"] = {"skipped": f"403/429 全停：{paused}"}
+    else:
+        try:
+            from realestate import snapshots
+            pool_dirs = [p for p in sorted((Path(a.db) / "pools").glob("*.db"))
+                         if "lvr" not in p.name]
+            snap = snapshots.run_round(
+                ports, pool_dirs, Path(a.snap_root),
+                since_epoch=int(time.time()) - 86400, limit=a.snap_limit,
+                degrade=_dl("snap", 20))
+            report["snapshot"] = snap
+        except Exception as e:  # noqa: BLE001 —— 快照失敗不打死清單輪
+            if is_pause_class(f"{e}"):
+                paused = f"snap: {e}"          # 快照撞 403/429＝同样全停收口
+                report["snapshot"] = {"paused": str(e)}
+            else:
+                report["snapshot"] = {"error": f"{type(e).__name__}: {e}"}
     client.close()
     entry_extra = {"degraded": list(DEGRADES)}
     for task in report["tasks"]:
         report["tasks"][task].update(entry_extra)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     report["degraded_count"] = len(DEGRADES)
+    if paused:
+        report["paused"] = paused
     report_path = STATE_DIR / f"{a.round_id}.json"
     report_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
+    if paused:
+        print("⛔ 403/429 見一次即全停（Ed 12-28 令）：" + paused
+              + f"（round {a.round_id}）——不重試、後續腿與快照腿已跳過、"
+                "熔斷保持開＝出站零；恢復须 Ed 明示後人工 reset")
+        return 2
     if hard_fail:
         print("每日蒐集失敗：" + "；".join(hard_fail)
               + f"（round {a.round_id}）")
