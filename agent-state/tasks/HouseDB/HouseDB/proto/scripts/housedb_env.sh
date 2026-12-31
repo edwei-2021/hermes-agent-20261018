@@ -11,7 +11,7 @@ for c in \
   "$(command -v python3 || true)"
 do
   [ -x "$c" ] || continue
-  if "$c" -c "import playwright.sync_api" >/dev/null 2>&1; then
+  if "$c" -c "import playwright.sync_api, websockets" >/dev/null 2>&1; then
     HOUSEDB_PYTHON="$c"; break
   fi
 done

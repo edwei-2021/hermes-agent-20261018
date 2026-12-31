@@ -33,7 +33,9 @@ import os  # noqa: E402
 DB = os.environ.get("PHONE_RELAY_DB", DB)  # 測試用覆寫
 BASE = Path.home() / "Task1222A"
 INBOX, PROC, REPS = BASE / "inbox", BASE / "processed", BASE / "reports"
-NAME_RE = re.compile(r"^591sale-([a-z0-9-]+)-(\d{8}T\d{6}Z)\.jsonl\.gz$")
+# TG 落檔常帶 doc_<hash>_ 前綴（機器人收件常見），剝掉後再比正規檔名，否則整批被擋。
+# v28（Ed 12-31 令）：租盤軌交件 591rent-…（欄位契約 core rows_rent_591）。
+NAME_RE = re.compile(r"^(?:doc_[0-9a-f]{6,}+_)?591(sale|rent)-([a-z0-9-]+)-(\d{8}T\d{6}Z)\.jsonl\.gz$")
 
 
 def load_batch(path: Path) -> tuple[dict, list[dict]]:
@@ -72,16 +74,19 @@ def ingest(path: Path) -> dict:
     m = NAME_RE.match(path.name)
     if not m:
         raise ValueError(f"檔名不合規格：{path.name}")
+    tx = m.group(1)   # v28：sale／rent 交件軌別（檔名即正證，與行內 tx_kind 交叉核對）
     meta, rows = load_batch(path)
     fetched = int(datetime.strptime(meta["ts_utc"], "%Y%m%dT%H%M%SZ")
                   .replace(tzinfo=timezone.utc).timestamp())
     records, bad = [], 0
     for r in rows:
         pk = str(r.get("pk") or "")
-        if not pk or r.get("tx_kind") != "sale":
+        if not pk or r.get("tx_kind") != tx:
             bad += 1
             continue
-        records.append({"key": pk, "payload": r,
+        # 591 售／租 houseid 為兩套 ID 空間，同池共表——租盤鍵加命名空間，絕不碰撞售盤
+        key = pk if tx == "sale" else f"rent:{pk}"
+        records.append({"key": key, "payload": r,
                         "source_url": r.get("url") or "",
                         "fetched_at": fetched})
     dc = Datacore(DB)
@@ -90,7 +95,10 @@ def ingest(path: Path) -> dict:
                          freshness_max_days=30, gone_rounds=3)
     except Exception:  # 已在冊
         pass
-    round_id = f"phone-{meta['device']}-{meta['ts_utc']}"
+    # datacore 冪等鍵：v28 起納入 source（租／售軌別）——租售同秒交件屬正常事，
+    # 舊鍵（裝置＋秒）會把後到批次誤判重放吞帳（v28 單元測抓出）。
+    round_id = (f"phone-{meta['device']}-{meta.get('source', 'na')}-"
+                f"{meta['ts_utc']}")
     res = dc.ingest(POOL, records, trace_id=round_id, scan_round_id=round_id)
     summary = {"file": path.name, "device": meta["device"],
                "ts_utc": meta["ts_utc"], "declared_rows": meta.get("rows"),

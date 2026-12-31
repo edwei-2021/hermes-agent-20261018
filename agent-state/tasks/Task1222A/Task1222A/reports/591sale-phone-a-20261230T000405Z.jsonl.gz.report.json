@@ -1,0 +1,17 @@
+{
+ "file": "591sale-phone-a-20261230T000405Z.jsonl.gz",
+ "device": "phone-a",
+ "ts_utc": "20261230T000405Z",
+ "declared_rows": 5586,
+ "pages": 220,
+ "ingested": 5586,
+ "bad_rows": 0,
+ "ingest_result": {
+  "inserted": 199,
+  "updated": 64,
+  "unchanged": 5323,
+  "marked_gone": 0,
+  "round": 13
+ },
+ "received_at": 1798593879
+}

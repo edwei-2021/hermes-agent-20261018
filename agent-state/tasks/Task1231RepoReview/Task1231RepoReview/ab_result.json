@@ -1,0 +1,16 @@
+{
+ "ts": "2026-12-31 13:02:36",
+ "url": "https://www.sinyi.com.tw/buy/list/Taipei-city/103-zip",
+ "legs": [
+  {
+   "leg": "A_prod_chromium1259",
+   "exe": "chromium-1259",
+   "ok": false,
+   "err": "TimeoutError: ",
+   "elapsed_s": 128.1,
+   "audit": {},
+   "audit_errors": {}
+  }
+ ],
+ "stop_rule": "leg A failed → leg B not run（環境因素未排除不疊量）"
+}

@@ -20,3 +20,4 @@ SOUL-contacts.md
 __pycache__/
 *.pyc
 .venv/
+TWSAC_*.md
