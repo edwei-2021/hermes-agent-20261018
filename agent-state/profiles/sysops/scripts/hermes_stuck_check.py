@@ -5,14 +5,15 @@ script-only、純讀（sqlite ro＋json），不發網路請求。
 有發現才輸出文字；同簽名 4 小時去重（狀態檔 stuck-check.lastalert）。
 發現項（機械可判的「卡住/在等什麼」）：
   A 頻道會話最後一句是使用者、>45 分鐘沒回、且無有效 turn lease／活 lease pid → 可能沒在跑
-  B gateway_heartbeats 最新心跳 >10 分鐘 → gateway 沒在動
+  B gateway lifecycle sentinel phase=running 且 pid 活（12-31 改：原讀
+    gateway_heartbeats 表，但 `gateway run` 不寫該表→開機後必假陽性）
   C runlog.jsonl 有 start 無 end 且 >3 小時 → 任務卡在中間
   D processes.json 有 running >6 小時的追蹤程序
   E async_delegations 非終態 >2 小時／resumable_subagents 非終態 >6 小時 → 在等子代理
   F compression_locks 有 >1 小時的鎖 → 卡在心態壓縮
 告警只經 strata watch 的 cron 出口進 TG Home（sysops 路由，禁任務群）。
 """
-import json, os, sqlite3, sys, time, hashlib
+import json, os, re, sqlite3, sys, time, hashlib
 
 H = os.path.expanduser("~/.hermes")
 NOW = time.time()
@@ -83,10 +84,27 @@ def check_unanswered(c, chats, sess):
 
 
 def check_gateway_hb(c):
+    """B gateway 存活：sentinel phase=running 且其 pid 活（cmdline 含 hermes）＝活。
+
+    12-31 追查定案：gateway_heartbeats 表只有 tui_gateway serve/ws 路徑會寫，
+    systemd 跑的 `hermes gateway run` 不註冊心跳 → 開機後 MAX 停在上一命最後
+    一筆，B 永亮假陽性。改讀 lifecycle sentinel（gateway run 自己寫的）。
+    """
     try:
-        r = c.execute("SELECT MAX(last_heartbeat) FROM gateway_heartbeats").fetchone()
-        if r and r[0] and NOW - r[0] > 600:
-            findings.append(f"B gateway 心跳 {fmt_age(NOW - r[0])}前就沒更新（gateway 可能沒在動）")
+        d = json.load(open(H + "/state/gateway.lifecycle.json"))
+        pid, phase = d.get("pid"), d.get("phase")
+        alive = False
+        if phase == "running" and pid:
+            try:
+                os.kill(pid, 0)
+                cmd = open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="replace")
+                alive = "hermes" in cmd
+            except Exception:
+                pass
+        if not alive:
+            findings.append(f"B gateway 生命訊號異常：phase={phase} pid={pid}（gateway 可能沒在動）")
+    except FileNotFoundError:
+        findings.append("B gateway 生命訊號缺失：sentinel 不存在（gateway 可能沒在動）")
     except Exception:
         pass
 
@@ -159,6 +177,16 @@ def check_comp_locks(c):
         pass
 
 
+_AGE_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:秒|分鐘|小時|天)(?:前|未釋放|未跑)?")
+
+
+def norm_finding(f):
+    """去重簽名用：把會隨時間變動的字串（X.X小時前⋯）歸一成 ~。
+    12-31 教訓：原本 sig 直接雜湊原始 findings，B/C/D/E/F 都含 ageing 字串，
+    每個 tick 都是新簽名 → 4 小時去重形同虛設（B 曾四小時連發 5 次）。"""
+    return _AGE_RE.sub("~", f)
+
+
 def main():
     try:
         c = db()
@@ -175,7 +203,7 @@ def main():
     if not findings:
         return
     msg = "🩺 Hermes 卡住自檢 " + time.strftime("%F %T") + "\n" + "\n".join(findings)
-    sig = hashlib.sha256("\n".join(sorted(findings)).encode()).hexdigest()
+    sig = hashlib.sha256("\n".join(sorted(norm_finding(f) for f in findings)).encode()).hexdigest()
     try:
         prev_ts, prev_sig = 0.0, ""
         if os.path.exists(STATE):

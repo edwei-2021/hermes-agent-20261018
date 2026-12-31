@@ -78,23 +78,21 @@ else
   echo "沿用既有 git token"
 fi
 chmod 600 "$GT"
-CRED="$HOME/.phone591/cred"
-printf 'https://oauth2:***@github.com\n' "$(cat "$GT")" > "$CRED"
-chmod 600 "$CRED"
 DROPD="$HOME/.phone591/drop"
-GCRED=(-c credential.helper= -c "credential.helper=store --file=$CRED")
+# v24：憑證檔作廢——v23 的 printf 範本遭遮罩層改寫成壞憑證（12-29 病根）；統一走 git_common.sh
+source "$D/git_common.sh"
 if [ ! -d "$DROPD/.git" ]; then
-  git -c init.defaultBranch=main "${GCRED[@]}" \
+  GGIT -c init.defaultBranch=main \
     clone -q https://github.com/edwei-2021/591relay-drop.git "$DROPD" \
     || die "drop repo clone 失敗——token 或網路問題；重跑 bash install.sh"
 else
   git -C "$DROPD" remote set-url origin https://github.com/edwei-2021/591relay-drop.git
 fi
 # 即時驗證：收發各通一次（收＝fetch，發＝ls-remote；失敗当场講，不留到跑整輪才發現）
-git -C "$DROPD" "${GCRED[@]}" fetch -q origin main \
+GGIT -C "$DROPD" fetch -q origin main \
   && echo "收件通道 OK（git fetch 通）" \
-  || die "git fetch 失敗——token 或網路問題（截圖給 H）"
-git -C "$DROPD" "${GCRED[@]}" ls-remote origin HEAD >/dev/null 2>&1 \
+  || { bash "$D/check.sh"; die "git fetch 失敗——體檢見上（截圖給 H）"; }
+GGIT -C "$DROPD" push --dry-run -q origin HEAD:refs/dryrun >/dev/null 2>&1 \
   && echo "上行通道 OK（push 權限通）" \
   || echo "⚠ push 權限檢查失敗（token 可能唯讀）——交件會上不去，截圖給 H"
 
@@ -110,6 +108,13 @@ if ! grep -q "591-STATUS-banner" "$BRC" 2>/dev/null; then
   { printf '\n# 591-STATUS-banner —— 開終端顯示 591 relay 狀態\n'
     printf '[ -f "%s/STATUS.txt" ] && { echo ""; echo "── 591 relay ────────────"; cat "%s/STATUS.txt"; }\n' "$D" "$D"; } >> "$BRC"
   echo "已加入 bashrc 橫幅（下一次開終端開始顯示）"
+fi
+
+# 8) v26：裝完立即補送前輪「已打包未推」的交件檔——上行修好的第一時間回血，
+#    Ed 不必再手動跑 push_drop.sh（push_drop 自帶防呆：無 token/未 clone 即略過）
+if [ -d "$HOME/.phone591/drop/.git" ]; then
+  echo "── 立即補送未推的交件檔 ──"
+  bash "$D/push_drop.sh" || echo "⚠ 補送未成功（下輪排程自動重試）"
 fi
 
 say "安裝完成。接著："

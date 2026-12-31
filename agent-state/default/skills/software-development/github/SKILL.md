@@ -44,6 +44,21 @@ Supporting assets: `scripts/gh-env.sh` + `scripts/git-credential-token.py`
   porcelain lacks (the cheatsheet lists them).
 - Never report CI green without checking `gh pr checks` yourself; never
   claim merged without verifying `state,mergedAt`.
+- Re-check PR state live before acting on a state *assumption* — closing one
+  you believe is "superseded", proposing to merge, or narrating what the
+  merge will put in main. An already-merged PR refuses to close, and your
+  branch's memory of its diff against main is stale: read the actual file on
+  main before describing what it will gain.
+- Remote writes (`merge`/`close`/comment) are blocked in turns triggered by
+  background/schedule notifications — do not retry by another route to
+  bypass the gate; report the pending write plus the exact one-line reply
+  that authorizes it, then execute on the user-present turn. An approval
+  prompt that times out is NOT a denial: when the user says "try again",
+  re-issue the same command so the prompt re-fires while they are present.
+- Verify a directory is actually a git repo (`git -C <dir> rev-parse
+  --is-inside-work-tree`) before any git operation on it — task
+  ledger/output directories are often plain dirs; append to their files
+  directly, never try to commit them.
 - Read full context before writing: `gh issue view --comments` /
   `gh pr view --comments` — decisions live in threads, not titles.
 - Sweep for duplicates before creating anything:

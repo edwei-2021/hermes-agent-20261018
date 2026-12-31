@@ -111,6 +111,13 @@ look for:
   you did recover)
 - A sitemap (`/sitemap.xml`) revealing canonical URLs that may not be gated
 
+### 5. Login-walled listing pages → enumerate via search
+Profile/team pages whose item list is gated behind sign-in (e.g. HackMD
+`hackmd.io/@<team>` renders only a sign-in modal) often keep the **individual
+items** public and search-indexed. Don't fight the wall — enumerate items with
+site-scoped search queries (`site:hackmd.io <topic>`, tried under several
+keyword variants) and fetch each hit URL directly.
+
 ## Fake successes — routes that LIE
 
 These return HTTP 200 with a plausible body that is NOT the page. The script

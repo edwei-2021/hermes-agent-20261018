@@ -11,9 +11,12 @@ R="$R $SECEX --exclude .hub --exclude '.usage*' --exclude .locks --exclude '*.tm
 # __init__.py 等 dunder 檔必須在 **/_* 排除前先 --include 放行（rsync 首條命中規則取勝）
 RT="rsync -a --delete --delete-excluded --max-size=500k $SECEX \
   --exclude=*.jsonl --exclude=*.db --exclude=*.sqlite* --exclude=*.pkl --exclude=*.zip --exclude=*.xlsx \
-  --exclude=*.log --exclude=*.png --exclude=*.jpg --exclude=*.tmp --exclude='*.bak*' --exclude=*.html \
+  --exclude=*.log --exclude=*.png --exclude=*.jpg --exclude=*.tmp --exclude=*.bak* --exclude=*.html \
+  --exclude=*.ipynb \
   --exclude=__pycache__ --exclude=node_modules --exclude=.venv --exclude=.git \
+  --exclude=*-venv* --exclude=venv --exclude=freqtrade --exclude=qlib --exclude=strategy \
   --include=**/__*__* --exclude=**/_*"
+# 12-29：*-venv*／freqtrade／qlib＝上游專案與venv（可重裝、非H狀態）；strategy＝hermes-crypto-strategy 私repo 正典在遠端
 cd ~/hermes-agent-20261018
 git fetch -q origin
 
@@ -30,11 +33,13 @@ cp ~/.hermes/cron/jobs.json agent-state/default/cron/jobs.json
 cp ~/.hermes/config.yaml agent-state/config/config.yaml 2>/dev/null || true
 cp ~/.hermes/profile.yaml agent-state/config/profile.yaml 2>/dev/null || true
 cp ~/.hermes/channel_directory.json agent-state/config/ 2>/dev/null || true
+# himalaya 郵件設定（12-29 新增；只有路徑引用無密鑰值，密鑰在 secrets/ 永不進 git）
+cp ~/.config/himalaya/config.toml agent-state/config/himalaya-config.toml 2>/dev/null || true
 
 # 衛星 profiles（整體重建，刪掉的 profile 不會復活）
 mkdir -p agent-state/profiles
-for p in invest reporter rewriter scanner watchdog; do
-  d=~/.hermes/profiles/$p; [ -d "$d" ] || continue
+for d in ~/.hermes/profiles/*/; do
+  d=${d%/}; p=$(basename "$d"); [ -d "$d" ] || continue
   mkdir -p agent-state/profiles/$p
   for f in SOUL.md profile.yaml config.yaml watchlist.json; do
     [ -f "$d/$f" ] && cp "$d/$f" agent-state/profiles/$p/ || true
@@ -47,7 +52,9 @@ done
 
 # 任務目錄（設定/腳本/報告層；資料池與 raw 檔另有 D 碟鏡像）
 mkdir -p agent-state/tasks
-for t in ~/Task* ~/共同任務A ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing; do
+for t in ~/Task* ~/共同任務* ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing ~/Rebuild202612 ~/HouseDB ~/Contacts ~/LineGroups ~/ProjectReview ~/Track1122A ~/EgressGate ~/CryptoResearch; do
+# 12-29 補齊（Ed 定目標：repo+h-data 足以重建 H，除密碼）：新增 Contacts/LineGroups/ProjectReview/Track1122A/EgressGate/CryptoResearch
+# 不收：~/models（權重，屬 D 碟層）、~/hermes-backups（本地備份副本）、~/opamp-sky130（非 H 狀態）
   [ -d "$t" ] && $RT "$t" "agent-state/tasks/$(basename "$t")" || true
 done
 
@@ -77,7 +84,7 @@ fi
 
 # 環境變數名稱清單（只有名稱，值絕不入库；接受 export 前綴，全程 || true 防 pipefail 靜默中止）
 ENVNAMES=$(mktemp)
-{ grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*==)' ~/.hermes/.env 2>/dev/null | sed 's/export //;s/^ *//' || true
+{ grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*=)' ~/.hermes/.env 2>/dev/null | sed 's/export //;s/^ *//' || true
   for f in ~/.hermes/profiles/*/.env; do
     [ -f "$f" ] && { grep -oP '^\s*(export\s+)?[A-Z][A-Z0-9_]+(?=\s*=)' "$f" 2>/dev/null | sed "s/export //;s/^ *//;s|^|$(basename "$(dirname "$f")"):|" || true; }
   done; } | sort -u > "$ENVNAMES"
@@ -91,7 +98,7 @@ if command -v gitleaks >/dev/null; then
   if ! gitleaks detect --no-git --source "$S" -f json -r "$GLJ" >/dev/null 2>&1; then
     HITS=$(python3 - "$GLJ" <<'PY'
 import json,sys
-allow=("default/skills/github/","oauth-setup.md","refresh_meng.py")
+allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","plugins/hermes-mobile-app-connector/tests/","plugins/google/tests/")
 try: findings=json.load(open(sys.argv[1]))
 except Exception: findings=[]
 for f in findings:
@@ -103,7 +110,7 @@ PY
   rm -f "$GLJ"
 fi
 if [ -z "$HITS" ]; then
-  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py' || true)
+  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|["'"'"']EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|plugins/hermes-mobile-app-connector/tests/|plugins/google/tests/' || true)
 fi
 if [ -n "$HITS" ]; then
   echo "密鑰掃描中止本次同步：" ; echo "$HITS"

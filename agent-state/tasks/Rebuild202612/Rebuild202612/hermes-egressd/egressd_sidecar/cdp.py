@@ -33,9 +33,19 @@ from dataclasses import dataclass, field
 from typing import Awaitable, Callable
 
 from .ledger import PairingError
+from .governor import GovernorDenied
 from .pageunit_classifier import Classifier
 from .proxy import ProxyCredential, SessionRegistry
 from .trace import TraceSink, redact_url
+
+# 頁相請求（page_open/reload/subresource）的排隊預算下限（12-29 修）。
+# 舊值 5.0 是 12-21 灰度期的魔術數字，與 a378da5 節拍換檔（rate 10→5 頁/分、
+# min_gap 6→8~16s 抖動）脫鉤：補牌最壞等待＝令牌補充 60/5=12s＋min_gap
+# 8~16s＝28s，5s 預算必然等不到 → 第 2 頁導航 rate_exhausted 即死
+# （tnnsinyi 回填實測連兩輪卡死，daemon 端有排隊預算、sidecar 沒給）。
+# 30 = 28（可推導最壞值）＋2 餘裕；更大預算的呼叫方可用 acquire_timeout_s
+# 覆寫（max 語義）。per_request 相不受此下限管——那是逐筆閘、非頁節拍。
+_PAGE_PHASE_BUDGET_S = 30.0
 
 try:  # CI 分層依賴界：L0 unit job 不裝 browser extra；只有真連 CDP 才需要
     import websockets
@@ -536,6 +546,18 @@ class ManagedBrowser:
                 page_capability=capability)
             self._page_meta.pop(page_id, None)
             self._pending_closes.discard(page_id)
+        except GovernorDenied as exc:
+            if exc.code in ("bad_page_binding", "unknown_page",
+                            "page_not_live", "page_expired",
+                            "invalid_page_capability"):
+                # daemon 已收牌（同 tab 汰換等）：close 目的已達，就地收尾。
+                self._page_meta.pop(page_id, None)
+                self._pending_closes.discard(page_id)
+                self.log("page_superseded", page_id=page_id[:12], via="close")
+            else:
+                self._pending_closes.add(page_id)
+                self._page_degraded = True
+                self.log("ANOMALY", reason="page_close_failed", err=str(exc)[:120])
         except Exception as exc:
             self._pending_closes.add(page_id)
             self._page_degraded = True
@@ -713,7 +735,7 @@ class ManagedBrowser:
                 self._hop_base.pop((sid, base), None)
                 return
             accepted = await self.gate.on_paused(
-                req, timeout_s=(max(5.0, self.acquire_timeout_s)
+                req, timeout_s=(max(_PAGE_PHASE_BUDGET_S, self.acquire_timeout_s)
                                 if getattr(req, "phase", "per_request") != "per_request"
                                 else self.acquire_timeout_s))
             await self._finalize_page_open(decision, req, accepted)
@@ -857,7 +879,16 @@ class ManagedBrowser:
                         "heartbeat", bucket=bucket, page_id=page_id,
                         context_id=context, top_target_id=top,
                         page_capability=capability)
-                except Exception as exc:
+                except GovernorDenied as exc:
+                    # daemon 已收牌（同 tab 新 epoch 汰換／租約過期）：幽靈頁
+                    # 心跳就地清理，不降級（12-29 一 tab 一活頁）。
+                    # bad_page_binding＝daemon page_control 對非活頁收斂碼。
+                    if exc.code in ("bad_page_binding", "page_not_live",
+                                    "unknown_page", "page_expired",
+                                    "invalid_page_capability"):
+                        self._page_meta.pop(page_id, None)
+                        self.log("page_superseded", page_id=page_id[:12])
+                        continue
                     self._page_degraded = True
                     self.log("ANOMALY", reason="page_heartbeat_failed",
                              err=str(exc)[:120])
