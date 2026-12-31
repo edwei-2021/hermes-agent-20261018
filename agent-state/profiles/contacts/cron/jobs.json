@@ -1,0 +1,65 @@
+{
+  "jobs": [
+    {
+      "id": "4ce3efb636c4",
+      "name": "twsac-inbox-watch",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "inbox_monitor.py",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 30,
+        "display": "every 30m"
+      },
+      "schedule_display": "every 30m",
+      "repeat": {
+        "times": null,
+        "completed": 37
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-30T15:42:23.600656+08:00",
+      "next_run_at": "2026-12-31T20:33:35.755251+08:00",
+      "last_run_at": "2026-12-31T20:03:35.755251+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "telegram:-1005646990252",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1005646990252",
+        "chat_name": "名片及聯絡人",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "local",
+      "catch_up": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-31T20:01:50.243707+08:00",
+        "dispatched_at": "2026-12-31T20:02:38.283467+08:00",
+        "lateness_seconds": 48.0,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
+    }
+  ],
+  "updated_at": "2026-12-31T20:03:35.755767+08:00"
+}

@@ -135,6 +135,7 @@ def _num(s):
 
 # ---------------------------------------------------------------- 出售 591
 def rows_sale_591(port, *, regionid: int, price="0_1500", max_pages=3, city="",
+                  category=1,
                   degrade: DegradeCollector | None = None, human=None):
     """bff v1 正常售（中古屋 type=2）。完整耗盡才正常結束；cap → Capped。
 
@@ -147,7 +148,7 @@ def rows_sale_591(port, *, regionid: int, price="0_1500", max_pages=3, city="",
         human.warmup(port, "sale")
     off, seen = 0, set()
     for page in range(max_pages):
-        params = {"type": 2, "category": 1, "regionid": regionid,
+        params = {"type": 2, "category": category, "regionid": regionid,
                   "firstRow": off, "shType": "list",
                   "sort": 1}
         if price:
@@ -350,8 +351,14 @@ def rows_court_toestate(port, *, city="台北市", max_pages=1,
 
 # ---------------------------------------------------------------- 實價 plvr
 def rows_lvr_zip(port, *, season="115S3", city_prefix="a", file="a_lvr_land_a.csv",
-                 limit=None, degrade: DegradeCollector | None = None):
-    """國土署實價登錄 season zip（Ed 11-04 正典源）。pk＝官方「編號」。"""
+                 limit=None, degrade: DegradeCollector | None = None,
+                 tx_kind="sale"):
+    """國土署實價登錄 season zip（Ed 11-04 正典源）。pk＝官方「編號」。
+
+    tx_kind：租賃登錄檔（*_land_c.csv）傳 "rent"，預設售＝舊語意不變。
+    """
+    if tx_kind not in ("sale", "rent"):
+        raise ValueError(f"tx_kind 須 sale/rent，收到 {tx_kind!r}")
     url = ("https://plvr.land.moi.gov.tw/DownloadSeason"
            f"?season={season}&type=zip&fileName=lvr_landcsv.zip")
     r = port.get(url, headers={"User-Agent": UA}, timeout_s=180.0)
@@ -381,7 +388,7 @@ def rows_lvr_zip(port, *, season="115S3", city_prefix="a", file="a_lvr_land_a.cs
                     raise degrade.blown(n_bad)
                 continue
             continue
-        yield {"pk": f"{season}:{city_prefix}:{no}", "tx_kind": "sale",
+        yield {"pk": f"{season}:{city_prefix}:{no}", "tx_kind": tx_kind,
                "dataset": "actual_price",
                "district": row.get("鄉鎮市區"), "object": row.get("交易標的"),
                "address": row.get("土地位置建物門牌"),
@@ -400,8 +407,12 @@ def rows_lvr_zip(port, *, season="115S3", city_prefix="a", file="a_lvr_land_a.cs
 RENT_DETAIL = None  # 延後綁定，見函式內正典 regex
 
 
-def rows_sinyi_rent(port, *, limit=8, degrade: DegradeCollector | None = None):
+def rows_sinyi_rent(port, *, limit=8, degrade: DegradeCollector | None = None,
+                    city=None):
     """rent.xml sitemap（全站正源）→ 詳情 SSR。cap=limit 詳情（本輪抽樣）。
+
+    city 傳六都字串＝只收該都（詳情照抓、非該都略計，sitemap 無城市欄位）；
+    None＝全館舊語意。
 
     degrade 注入：單筆詳情抓取失敗／缺標題 → 記帳跳過續跑（Ed 12-22 令）；
     連續 limit 閘命中才停源。
@@ -445,6 +456,8 @@ def rows_sinyi_rent(port, *, limit=8, degrade: DegradeCollector | None = None):
             continue
         mp = re.search(r"租金([\d,，]+)", title) or re.search(r"([\d,]{2,})\s*元/月", d)
         mp2 = re.search(r"坪數[：:]\s*([\d.]+)\s*坪", d)
+        if city and mc.group(1) != city:
+            continue                           # 城市過濾：不計入 limit
         yield {"pk": code, "tx_kind": "rent", "source": "sinyi",
                "city": mc.group(1), "town": mc.group(2), "title": title[:70],
                "price": _num((mp or mp).group(1)) if mp else None,
@@ -506,13 +519,17 @@ def rows_sinyi_sale(port, *, city_slug="Taipei-city", zip3="103", max_pages=1):
     URL slug 正典 12-20 修：站方列表改採 `Taipei-city` 格式（Q1 trace 實測
     舊 slug `taipei` 主文件 404→0 卡；新 slug 渲染 18 卡，docs Q1 覆核）。
 
+    zip3=None ＝整城列表（12-29 台南腿：站方導航直出 `/buy/list/Tainan-city`
+    全類清單，實測 18 卡/頁、站方最大頁碼 1116；不接 `/{zip3}-zip` 後綴）。
+
     port 不用——渲染出口走 sidecar 代理（同桶∕同熔斷∕同每日額度），
     非 EgressdPort。受管瀏覽器不可用 → RuntimeError → 源隔離，
     絕不降級回裸 playwright。
     """
     import json as _json
     from .managed_browser import render
-    base = f"https://www.sinyi.com.tw/buy/list/{city_slug}/{zip3}-zip"
+    base = (f"https://www.sinyi.com.tw/buy/list/{city_slug}"
+            + (f"/{zip3}-zip" if zip3 else ""))
     n_new = 0
     for n in range(1, max_pages + 1):
         out = render(base + ("" if n == 1 else f"/{n}"),

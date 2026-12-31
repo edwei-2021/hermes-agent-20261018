@@ -69,7 +69,7 @@ metadata:
   scripts、profiles 衛星（SOUL/config/skills/memories/cron/scripts/plugins/hooks/skins）、
   config（只含 env **名稱**引用，無密鑰值）、data 狀態檔（<1MB，排報告 md/池/日誌）、
   systemd units、本機補丁＋installed commit、`agent-state/tasks/`（各任務目錄的
-  腳本/設定/報告，單檔≤500k，排 jsonl/db/pkl/zip/xlsx/log/圖）。
+  腳本/設定/報告，單檔≤500k，排 jsonl/db/pkl/zip/xlsx/log/圖/ipynb/上游clone與venv）。12-29 補齊收錄清單（目標=repo+h-data 足以重建 H 除密碼）：`~/Task* ~/共同任務* ~/CommonTasks ~/purchase ~/HousePurchase ~/tw-writing ~/Rebuild202612 ~/HouseDB ~/Contacts ~/LineGroups ~/ProjectReview ~/Track1122A ~/EgressGate ~/CryptoResearch`；不收 ~/models（權重）、~/hermes-backups（本地副本）、~/opamp-sky130（非 H 狀態）。**rsync 模式存進 bash 變數時禁加引號**——引號是字面字元、rsync 永遠不匹配（曾令 .bak∕.tmp∕venv 排除靜默無效，密鑰閘被上游假鑰打爆）。
 - 禁：`.env`/secrets/auth.json（任何情況下不進 git；進 git 的每組 rsync 都帶機密
   檔名排除 .env/*.pem/*.key/*credential*/*token*.json/*cookie*/auth.json/.netrc）。
   掃描器=gitleaks 主掃＋regex 備援（含 sk-ant/sk-proj/GOCSPX- 等帶連字號格式；

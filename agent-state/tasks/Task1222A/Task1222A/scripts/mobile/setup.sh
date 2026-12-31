@@ -6,7 +6,7 @@
 # 可重複執行；帳本在 ~/.phone591（安裝目錄外），重裝歸零不了當日用量。
 set -u
 # 正典 sha 表（H 交付時更新；格式 vNN:sha前12碼）
-SHAS="v14:5ed0407d7f3d v15:4b9a22390416 v16:be153bee771c v17:ceaf335df1e1 v18:3c9bd4faa57e v19:1281e35b4400 v20:fd7413d87acc v21:d829e57e4c4a v22:e34f30d20ee4 v23:82a3791918b9"
+SHAS="v14:5ed0407d7f3d v15:4b9a22390416 v16:be153bee771c v17:ceaf335df1e1 v18:3c9bd4faa57e v19:1281e35b4400 v20:fd7413d87acc v21:d829e57e4c4a v22:e34f30d20ee4 v23:82a3791918b9 v24:1f902b9615c0 v25:948a03c3c947 v26:94987d4e74e9 v27:18af2faea3dc v28:ff8765c48f5e v29:9f5561e70290"
 say(){ printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
 warn(){ printf '\n\033[33m⚠ %s\033[0m\n' "$1"; }
 die(){ printf '\n\033[31m✗ %s\033[0m\n' "$1"; exit 1; }
@@ -43,7 +43,9 @@ say "使用安裝檔：$ZIP"
 
 # 2) 驗 zip 內容與版本
 command -v unzip >/dev/null || { say "安裝 unzip"; pkg install -y unzip || die "unzip 裝不起來——檢查網路"; }
-unzip -l "$ZIP" phone_591_sale.py run.sh install.sh >/dev/null 2>&1 \
+# 相容兩種打包：裸檔名 或 591relay/ 前綴（v24 起 H 慣用前綴版）
+unzip -l "$ZIP" "*/phone_591_sale.py" "*/run.sh" "*/install.sh" >/dev/null 2>&1 \
+  || unzip -l "$ZIP" phone_591_sale.py run.sh install.sh >/dev/null 2>&1 \
   || die "zip 內容不完整（缺 phone_591_sale.py/run.sh/install.sh）——檔可能沒下載完，重下載後再跑"
 SHA256=$(sha256sum "$ZIP" | cut -c1-12)
 VER=$(basename "$ZIP" .zip); VER=${VER#591relay-}
@@ -76,6 +78,12 @@ fi
 say "解壓到 $INSTALL_DIR"
 mkdir -p "$INSTALL_DIR" || die "無法建立 $INSTALL_DIR"
 ( cd "$INSTALL_DIR" && unzip -oq "$ZIP" ) || die "解壓失敗"
+# 前綴版 zip：解出多一層 591relay/ → 內容上移一层（兩種打包都收斂到 $INSTALL_DIR 直下）
+if [ ! -f "$INSTALL_DIR/install.sh" ] && [ -f "$INSTALL_DIR/591relay/install.sh" ]; then
+  mv "$INSTALL_DIR/591relay/"* "$INSTALL_DIR/" 2>/dev/null
+  mv "$INSTALL_DIR/591relay/".?* "$INSTALL_DIR/" 2>/dev/null
+  rmdir "$INSTALL_DIR/591relay" 2>/dev/null
+fi
 [ -f "$INSTALL_DIR/install.sh" ] || die "解壓後找不到 install.sh"
 say "執行 install.sh"
 ( cd "$INSTALL_DIR" && bash install.sh ) || die "install.sh 未完成——照上面訊息處理後，進 $INSTALL_DIR 重跑 bash install.sh"

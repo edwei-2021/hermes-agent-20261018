@@ -1,14 +1,14 @@
 {
  "device": "phone-a",
- "city": "tn",
- "ts_local": "2026-12-29T10:29:55",
- "date": "2026-12-29",
- "pages_today": 1,
- "pages_ledger": 1,
+ "city": "tp",
+ "ts_local": "2026-12-31T19:42:19",
+ "date": "2026-12-31",
+ "pages_today": 122,
+ "pages_ledger": 122,
  "rows_today": 0,
- "breaker_level": 3,
- "breaker_until": 1798596389.726231,
- "cmd_src": "stale|直取 HTTP 404; git保險失敗: fatal: could not read Username for 'https://github.com': terminal prompts disabled",
- "cmd_applied": "city=tn\ncityname=台南市\nmode=run\nnote=瑞勢探測已畢-CF擋403-手機軌停手-改回run-熔斷誤傷待Ed准reset\nregionid=15\n",
- "last_run_tail": "[cmd] ⚠ 收件失敗（直取 HTTP 404; git保險失敗: fatal: could not read Username for 'https://github.com': terminal prompts disabled）——本輪沿用舊指令，不影響執行\n[12-29 10:29:53] 出口IP：42.79.126.37\n[12-29 10:29:53] htmlprobe：熔斷中，本輪不動 591\n[12-29 10:29:53] HTML探測輪結束（檔由 push_drop 上行）\n"
+ "breaker_level": 0,
+ "breaker_until": 0,
+ "cmd_src": "git",
+ "cmd_applied": "mode=rent\ncity=tn\nregionid=15\ncityname=台南市\ncap=80\nupdate=1\nnote=Ed 12-31令-台南591租盤全市-v28首輪試燒80頁測熔斷-乾淨後H放250逐輪掃完\n",
+ "last_run_tail": ""
 }

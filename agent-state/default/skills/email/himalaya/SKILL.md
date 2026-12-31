@@ -15,6 +15,10 @@ prerequisites:
 
 # Himalaya Email CLI
 
+## ⚠ 鐵律（Ed 12-29，絕無例外，優先於一切流程）
+1. `twsac.assistant@twsac.org` **未經 Ed 本次同意，禁止發信或回信**（包含回覆来信）。
+2. Ed 下令發信∕回信時，**即使他未指定**，每封必加：`Cc: jean.cheng@twsac.org`＋`Bcc: ed.wei.2021@gmail.com`。
+
 ## ⚠ v3.0.0（現裝機版）與本檔 v2 語法不相容——先查隨附樣本再動手
 - 裝機自帶權威 schema：`~/.local/share/doc/himalaya/config.sample.toml`（v3 格式以它為準，本檔下方 v2 例已過期；照抄會報 TOML parse error 並在訊息裡列出合法鍵）。
 - 子命令改名：`folder`→`mailbox`；**v3 無 `template` 子命令** → 送信用 `himalaya message send`（pipe 純 RFC5322，自備 `Subject: =?UTF-8?B?...?=` 與 `Content-Type: text/plain; charset=UTF-8`）；`envelope list` 選信箱用 `-m/--mailbox`，**無 `--folder`**。

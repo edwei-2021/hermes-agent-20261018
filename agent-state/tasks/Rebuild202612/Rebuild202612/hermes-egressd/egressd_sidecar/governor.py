@@ -37,6 +37,22 @@ class Grant:
     page_capability: str | None = None
 
 
+def permit_bucket_ok(granted: str, requested: str) -> bool:
+    """permit 桶名配對：邏輯桶名 ∕ 該桶的 dynamic 實例名都算相符。
+
+    #27（12-30）dynamic 出口制：daemon 依實際 IP 立帳，實例名＝`<邏輯桶>@<出口>`
+    （例 `bsinyi@local`）。客戶端請求時用邏輯桶名，回包給實例名——逐字比對會把
+    正常發證判成 invalid permit → AcquireUncertain → fail-closed（12-31 P0）。
+    仍須配對防跨桶錯帳：只准「相等」或「邏輯桶名＋恰好一個非空 @ 段」。
+    """
+    if granted == requested:
+        return True
+    if not granted.startswith(requested + "@"):
+        return False
+    suffix = granted[len(requested) + 1:]
+    return bool(suffix) and "@" not in suffix and suffix == suffix.strip()
+
+
 class UnixGovernor:
     def __init__(self, socket_path: str, rpc_timeout_s: float = 15):
         self.socket_path = socket_path
@@ -102,7 +118,16 @@ class UnixGovernor:
 
     async def page_enabled(self, bucket: str) -> bool:
         state = await self._rpc("state", {"bucket": bucket}, self.rpc_timeout_s)
-        return (state.get("policy") or {}).get("unit") == "page"
+        pol = state.get("policy")
+        if pol is None:
+            # #27 B 案：基名查 state 回「逐對視窗」{桶@出口: {...}}（刻意無
+            # 匯總列）。unit 是桶的邏輯屬性——各實例同 cfg——取任一實例的
+            # policy 判即可。12-31 事故：舊碼只認平鋪回包 → dynamic 桶一律
+            # 判未開頁次 → page 模式無聲熄火、全鏈退回 per_request。
+            views = [v for v in state.values()
+                     if isinstance(v, dict) and isinstance(v.get("policy"), dict)]
+            pol = views[0]["policy"] if views else None
+        return (pol or {}).get("unit") == "page"
 
     async def acquire(self, bucket: str, op: str, trace_id: str,
                       timeout_s: float = 0.0,
@@ -127,7 +152,8 @@ class UnixGovernor:
             permit = result["permit"]
             pid, bkt, lease = (permit["permit_id"], permit["bucket"],
                                permit["lease_s"])
-            if (not isinstance(pid, str) or not pid or bkt != bucket or
+            if (not isinstance(pid, str) or not pid
+                    or not permit_bucket_ok(bkt, bucket) or
                     isinstance(lease, bool) or not isinstance(lease, (int, float)) or
                     not math.isfinite(lease) or lease <= 0):
                 raise ValueError("invalid permit")
