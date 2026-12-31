@@ -1,0 +1,28 @@
+{
+ "pool_version": "v2",
+ "note": "演化池：3活體(A1-A3)+1挑戰者(N*)。存活時數由 born 起算；汰換規則見 versions/v2/MECHANISM.md",
+ "algos": {
+  "A1": {
+   "name": "freq2d",
+   "role": "alive",
+   "born": 1796918159.0,
+   "born_note": "1206A 60分鐘格式第一班"
+  },
+  "A2": {
+   "name": "shrink",
+   "role": "alive",
+   "born": 1796963584.0
+  },
+  "A3": {
+   "name": "ewma2d",
+   "role": "alive",
+   "born": 1796963584.0
+  },
+  "N*": {
+   "name": "ensemble+tilt",
+   "role": "challenger",
+   "born": 1796963584.0,
+   "target": "最差活體"
+  }
+ }
+}

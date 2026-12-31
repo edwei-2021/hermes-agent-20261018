@@ -7,13 +7,15 @@ D="$HOME/Task1222A/drop-repo"
 INBOX="$HOME/Task1222A/inbox"
 RECEIVER="$HOME/Task1222A/scripts/receive_phone_drop.py"
 PY="/home/kevin/Rebuild202612/hermes-egressd/.venv/bin/python"
-NAME_RE='^591sale-[a-z0-9-]+-[0-9]{8}T[0-9]{6}Z\.jsonl\.gz$'
+NAME_RE='^(591sale|591rent)-[a-z0-9-]+-[0-9]{8}T[0-9]{6}Z\.jsonl\.gz$'
 
 "$G" pull >/dev/null 2>&1 || { echo "ALERT drop pull 失敗（token/網路？）"; exit 0; }
 cd "$D" || exit 0
 out=()
 shopt -s nullglob
-for f in drop/591sale-*.jsonl.gz; do
+# v28.1（12-31 補洞）：租盤軌交件 591rent- 一併接（原本只收 sale，
+# 12-31 台南租全市 3,408 列滯留 drop/ 没人入庫的實案）。
+for f in drop/591sale-*.jsonl.gz drop/591rent-*.jsonl.gz; do
   b="$(basename "$f")"
   [[ "$b" =~ $NAME_RE ]] || continue
   mv "$f" "$INBOX/$b"
@@ -31,10 +33,11 @@ import json, sys, datetime
 s = json.load(open(sys.argv[1]))
 today = datetime.date.today().strftime("%Y%m%d")
 p = s.get("pages_today", 0)
-if p > 250:
-    print(f"ALERT 手機今日 {p} 頁超 250 紅線——建議暫停手機任務")
-elif s.get("date") != today:
+if s.get("date") != today:
     print("NOOP")  # 狀態非今日＝今天沒跑（可能有原因，由晨報掌握）
+elif p > 250:
+    # v27（Ed 12-30 定案）：無日額、每輪額度制——超 250 降為參考行，不再 ALERT 擋
+    print(f"手機今日累計 {p} 頁（每輪額度制·參考，非警示）")
 elif s.get("breaker_level", 0) > 0:
     print(f"ALERT 手機熔斷 L{s['breaker_level']}（level 到頂需人工重置）")
 else:

@@ -17,6 +17,18 @@ prerequisites:
 
 Himalaya is a CLI email client that lets you manage emails from the terminal using IMAP, SMTP, Notmuch, or Sendmail backends.
 
+## ⚠️ v3.x command layout (verified on 3.0.0)
+
+v3 removed the `template` command entirely and renamed folder flags. On v3.x:
+
+- Send raw RFC822: `himalaya message send --account NAME < msg.eml` (NOT `template send`)
+- Mailbox selection is `-m/--mailbox` accepting alias/role names (`-m sent`), NOT `--folder`; folder listing is `himalaya mailbox list` (no `folder list`)
+- Sent box listing: add `-r/--recipient` to show recipients instead of senders
+- Read a sent copy to verify To/Cc after sending: `himalaya message read <id> -m sent` — a successful SMTP send is not verification; always read back
+- Compose/print/save-or-send from flags lives under `message compose|reply|forward` with `--save`/`--send`
+
+The pre-v3 syntax below still applies to older binaries; check `himalaya --version` first.
+
 This skill is separate from the Hermes Email gateway adapter. The gateway
 adapter lets people email the agent and uses Hermes' built-in IMAP/SMTP
 adapter; this skill lets the agent operate a mailbox from terminal tools and
@@ -26,6 +38,7 @@ requires the external `himalaya` CLI.
 
 - `references/configuration.md` (config file setup + IMAP/SMTP authentication)
 - `references/message-composition.md` (MML syntax for composing emails)
+- `references/deliverability.md` (send-IP reputation triage: DNSBL lookups without dig, SPF/DMARC via DoH, Spamhaus delisting paths, bulk-send go/no-go)
 
 ## Prerequisites
 
@@ -102,8 +115,9 @@ folder.aliases.trash = "Trash"
 ## Hermes Integration Notes
 
 - **Reading, listing, searching, moving, deleting** all work directly through the terminal tool
-- **Composing/replying/forwarding** — piped input (`cat << EOF | himalaya template send`) is recommended for reliability. Interactive `$EDITOR` mode works with `pty=true` + background + process tool, but requires knowing the editor and its commands
-- Use `--output json` for structured output that's easier to parse programmatically
+- **Composing/replying/forwarding** — piped input is recommended for reliability (`cat msg.eml | himalaya message send` on v3.x, `| himalaya template send` on v1/v2). Prefer write_file for the .eml over heredocs (avoids quoting issues with CJK/backticks). Interactive `$EDITOR` mode works with `pty=true` + background + process tool, but requires knowing the editor and its commands
+- **v3 的 `envelope list` 沒有 `--output`／`--json` 參數**（3.0.0 驗證：`unexpected argument`），要結構化資料就 parse 純文字清單（行首 `空白+ID`，其後 flags、日期、寄件人、主旨）；--output json 只存在於部分舊版/其他子命令，用前先 `--help` 確認，別照抄本 skill 下方舊版語法
+- 讀退信通知（MAILER-DAEMON 的 Undelivered Mail）：`message read <id> -m INBOX` 後在純文字段以 `<位址>: host` 抓失敗收件人、`said: [0-9][0-9 .]+` 抓錯誤代碼；SMTP 回應內文會斷行，先將行併接再 regex，否則漏配
 - The `himalaya account configure` wizard requires interactive input — use PTY mode: `terminal(command="himalaya account configure", pty=true)`
 
 ## Common Operations
@@ -275,12 +289,7 @@ himalaya attachment download 42 --downloads-dir ~/Downloads
 
 ## Output Formats
 
-Most commands support `--output` for structured output:
-
-```bash
-himalaya envelope list --output json
-himalaya envelope list --output plain
-```
+On v3.x `envelope list` has no `--output` flag (verified 3.0.0 — passing it errors out); parse the plain listing instead. Older versions supported `--output json|plain` on most commands — check `himalaya <cmd> --help` on the installed binary before assuming.
 
 ## Debugging
 

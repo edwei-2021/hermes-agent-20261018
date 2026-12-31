@@ -13,7 +13,7 @@ metadata:
 # FloatIP1 撥號∕換IP 操作
 
 ## When to Use
-要手動撥/斷 FloatIP1、確認開機重撥有掛、或 L0 出口被 591∕信義 403/429 攔住要換 IP 時。
+要手動撥/斷 FloatIP1、確認開機重撥有掛、或 L0 出口被 591∕信義擋（403/429、無聲拖延、TCP RST）要換 IP 時。
 
 ## 出口定案（Ed 12-29 糾正，禁再混為一談）
 - **FloatIP1＝浮動型撥號**：每次撥號連線拿到的 IP 都不同（撥號制＝換 IP 手段的根拠）。目前本機 591 主軌跑的**就是 FloatIP1**。
@@ -32,6 +32,7 @@ metadata:
 - rasdial 輸出是 Big5，終端顯示亂碼屬正常，判定以 rc∕HTTP 探測為準。
 - HiNet 短時間內重撥常分配同一 IP——IP 沒換不等於撥號失敗；看撥號 rc 而非只比 IP。
 - 探測必三同＋Chrome 完整 header（UA 鐵令 Ed 12-28）；腳本內建 probe 已附齊。
+- **IP 被標的症狀不只是 403/429（12-31 實證）**：站方**無聲拖延（20s 不回 response headers）**與**TCP RST** 同屬被封。判別法：兩個受保護站同時異常、非目標站（如 ipify）仍通 → 先依 once 契約重撥換 IP，再懷疑客戶端／指紋層；12-31 換 IP 後實測生產 Chrome 與 patchright 皆 200 完整頁，證實瓶頸在 IP 層。
 
 ## 驗證順序
 `systemctl --user start hermes-redial-floatip1.service --wait` → 看 boot log「重撥成功」＋marker；`bash redial_floatip1_once.sh smoke dry` 只探不撥驗探站。

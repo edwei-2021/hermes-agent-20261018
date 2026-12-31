@@ -53,20 +53,16 @@ CMD="$HOME/.phone591/drop/cmd/cmd.txt"
 # →cat 找不到檔→could not read Username；push 側沒斷檔才一直成功。
 # →憑證統一 store --file 一個檔，clone／fetch／push 三處共用同一支。
 DROPD="$HOME/.phone591/drop"
-CRED="$HOME/.phone591/cred"
 ST="$HOME/.phone591/state"
 mkdir -p "$ST"
-if [ -f "$HOME/.phone591/git_token" ] && { [ ! -f "$CRED" ] || [ "$HOME/.phone591/git_token" -nt "$CRED" ]; }; then
-  printf 'https://oauth2:***@github.com\n' "$(cat "$HOME/.phone591/git_token")" > "$CRED"
-  chmod 600 "$CRED"
-fi
+# v24：憑證檔作廢（v23 範本被遮罩層弄壞）；憑證統一 git_common.sh
+source "$D/git_common.sh"
 CMDSRC="stale"; CMDERR=""
-if [ ! -f "$CRED" ]; then
-  CMDERR="無憑證檔（重跑 install.sh 貼 token）"
+if [ ! -f "$HOME/.phone591/git_token" ]; then
+  CMDERR="無 git token（重跑 install.sh 貼 token）"
 elif [ ! -d "$DROPD/.git" ]; then
   CMDERR="收件匣未 clone（重跑 install.sh）"
-elif GERR=$(GIT_TERMINAL_PROMPT=0 git -C "$DROPD" -c credential.helper= \
-        -c "credential.helper=store --file=$CRED" fetch -q origin main 2>&1); then
+elif GERR=$(GGIT -C "$DROPD" fetch -q origin main 2>&1); then
   if git -C "$DROPD" show FETCH_HEAD:cmd/cmd.txt > "$DROPD/cmd/cmd.txt.new" 2>/dev/null; then
     mkdir -p "$DROPD/cmd"
     mv "$DROPD/cmd/cmd.txt.new" "$CMD"
@@ -87,6 +83,8 @@ fi
 if [ -f "$CMD" ]; then
   MODE="$(grep -E '^mode=' "$CMD" | tail -1 | cut -d= -f2)"
   TARGET="$(grep -E '^target=' "$CMD" | tail -1 | cut -d= -f2)"
+  # v27（Ed 12-30 定案）：額度每輪制——cap= 由 repo 逐輪下、每輪可不同；無鍵→py 端預設 200
+  export PHONE591_CAP="$(grep -E '^cap=' "$CMD" | tail -1 | cut -d= -f2 || true)"
   CITY="$(grep -E '^city=' "$CMD" | tail -1 | cut -d= -f2)"
   export PHONE591_RID="$(grep -E '^regionid=' "$CMD" | tail -1 | cut -d= -f2 || true)"
   export PHONE591_CITYNAME="$(grep -E '^cityname=' "$CMD" | tail -1 | cut -d= -f2 || true)"
@@ -98,9 +96,40 @@ if [ -f "$CMD" ]; then
   export PHONE591_RIDEND="$(grep -E '^ridend=' "$CMD" | tail -1 | cut -d= -f2 || true)"
 export PHONE591_RESET_BREAKER="$(grep -E '^reset_breaker=' "$CMD" | tail -1 | cut -d= -f2 || true)"
   export PHONE591_HTMLURL="$(grep -E '^htmlurl=' "$CMD" | tail -1 | cut -d= -f2 || true)"
+  export PHONE591_DEADLINE="$(grep -E '^deadline=' "$CMD" | tail -1 | cut -d= -f2 || true)"
 fi
 [ -n "$CITY" ] && export PHONE591_CITY="$CITY"   # cmd 為正典：city 顯式值永遠生效
 [ -z "${PHONE591_TARGET:-}" ] && [ -n "$TARGET" ] && export PHONE591_TARGET="$TARGET"
+
+# v28 自更新通道（Ed 12-31）：cmd 有 update=1 → 從 drop repo（純 git，實測唯一
+# 可靠通道）取 dist/591relay.zip 覆蓋本目錄，備份後 exec 新码續跑本輪。
+# 冪等：主檔內容與包內一致就跳過，不逐輪洗備份。首次 v28 仍需 Ed 解一次檔
+# （舊 run.sh 認得此鍵之前，這條路不存在）。
+UPD=""
+[ -f "$CMD" ] && UPD="$(grep -E '^update=' "$CMD" | tail -1 | cut -d= -f2 || true)"
+if [ "$UPD" = "1" ] && [ -z "${PHONE591_UPDATED:-}" ]; then
+  if git -C "$DROPD" show FETCH_HEAD:dist/591relay.zip > "$DROPD/relay.zip.new" 2>/dev/null \
+     && rm -rf "$DROPD/_upd" && mkdir -p "$DROPD/_upd" \
+     && unzip -q -o "$DROPD/relay.zip.new" -d "$DROPD/_upd"; then
+    if cmp -s "$DROPD/_upd/591relay/phone_591_sale.py" "$D/phone_591_sale.py" \
+       && cmp -s "$DROPD/_upd/591relay/run.sh" "$D/run.sh"; then
+      echo "[update] 已是最新碼，跳過覆蓋"
+    else
+      BK="$D.bak-$(date +%Y%m%d%H%M%S)"
+      cp -a "$D" "$BK"
+      if cp -f "$DROPD/_upd/591relay/"* "$D/"; then
+        echo "[update] ✓ 碼已更新至 drop 版（備份 $BK），換新碼重跑"
+        rm -rf "$DROPD/_upd" "$DROPD/relay.zip.new"
+        export PHONE591_UPDATED=1
+        exec bash "$D/run.sh" "${1:-run}"
+      fi
+      echo "[update] ⚠ 覆蓋失敗，續用舊碼"
+    fi
+  else
+    echo "[update] ⚠ repo 無 dist/591relay.zip 或解壓失敗——照舊碼執行"
+  fi
+  rm -rf "$DROPD/_upd" "$DROPD/relay.zip.new"
+fi
 
 # 呼叫者：sched＝排程（受 cmd pause 管）；手動跑＝Ed 明示意志，不受 pause 擋
 # probe＝repo 下達的明示指令（換城市必經探測），pause 不擋
@@ -115,6 +144,21 @@ elif [ "$MODE" = "htmlprobe" ]; then
   runpy htmlprobe
 elif [ "$CALLER" = "sched" ] && [ "$MODE" = "pause" ]; then
   echo "[run] cmd=pause，本輪不動 591（僅上行狀態）"
+elif [ "$MODE" = "rent" ]; then
+  # v28（Ed 12-31 令）：台南 591 租盤全市——租軌同紅線同帳本，旗標與售軌隔離
+  export PHONE591_MODE_TAG=rent
+  runpy rent
+elif [ "$MODE" = "detail" ]; then
+  # v29（Ed 12-31 令）：詳情頁衝刺——URL 清單由 repo urls/urls.txt 提供
+  export PHONE591_MODE_TAG=detail
+  mkdir -p "$DROPD/urls"
+  if git -C "$DROPD" show FETCH_HEAD:urls/urls.txt > "$DROPD/urls/urls.txt" 2>/dev/null; then
+    export PHONE591_URLS_FILE="$DROPD/urls/urls.txt"
+    echo "[run] ✓ URL 清單已取回（$(grep -c . "$DROPD/urls/urls.txt") 行）"
+  else
+    echo "[run] ⚠ repo 尚無 urls/urls.txt——detail 會回報缺清單"
+  fi
+  runpy detail
 elif [ "$CALLER" = "deliver" ]; then
   runpy deliver
 else

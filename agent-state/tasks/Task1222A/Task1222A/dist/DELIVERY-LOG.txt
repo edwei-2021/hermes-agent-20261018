@@ -1,1 +1,18 @@
 v23 交付：12-29 10:47
+
+v24 交付：12-29 21:30（病根=遮罩層把 v23 cred 範本 %s 改寫成 ***；改 http.extraHeader 統一 git_common.sh，新增 check.sh 體檢）
+
+v25 交付：12-30（上行通道修復——push_drop.sh 三坑：①髒工作區 rebase 失敗 yet `|| true`
+靜默吞錯 ②`git add drop status usage` 遇 usage 目錄不存在整批不進 staging→謊報「無新檔」
+③rebase abort 回滾本地 commit→push 見 "Everything up-to-date" 假報成功、交件悄悄消失。
+修法＝髒檔先 commit 再 rebase、rebase 帶 -c 身分、無新檔但有未推提交照樣補送、push 後以
+remote-tracking 為準驗收（送達才說送達）。回歸測 test_v25_push.sh（本地 bare repo 重現
+non-ff＋髒樹＋無usage變體 4 情境）＋test_setup_mock.sh 全鏈綠。收件端同修：TG 落檔
+doc_<hash>_ 前綴不再被檔名閘擋（12-29 批 5426 列已手動入庫，池 t03_591phone 22062 列）。
+
+v27 交付：12-30 晚（額度模型換軌，Ed 12-30 定案：**廢除每日限額**，改「每輪上限」制——
+cmd 鍵 cap=NN 由 Ed 逐輪經 repo 下、每輪可不同；無鍵→預設 200；舊 target= 向後相容
+（cap 優先）。帳本照記逐頁、螢幕/STATUS 報「今日累計 N 頁（無日額）」；單 IP 250/日降為
+透明參考線（開工警示建議飛航換 IP，不擋）；到數 Skipped 明講「自己人擋的＋本輪額度已到數」。
+本機 drop_pull 的 >250 ALERT 同輪降為參考行（免每日常態誤報）。熔斷/換IP/節奏不動。
+unit test_v27_cap.py 9/9 綠（cap 優先序、壞值回退 200、到數必擋零網路、昨日累計不擋本輪）。

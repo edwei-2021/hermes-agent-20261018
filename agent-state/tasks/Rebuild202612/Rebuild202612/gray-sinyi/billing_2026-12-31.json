@@ -1,0 +1,187 @@
+{
+ "ts": "2026-12-31 15:03:07",
+ "elapsed_s": 150.0,
+ "pages_requested": {
+  "list": 1,
+  "detail": 8
+ },
+ "pages_done": [
+  {
+   "kind": "list",
+   "rows": 18
+  },
+  {
+   "kind": "detail",
+   "code": "1534KW",
+   "title": "雙併邊間方正華廈好採光 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "1680ZZ",
+   "title": "推薦＊圓山捷運幸福成家 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "2741KX",
+   "title": "北市近捷運兩房車 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "6335YH",
+   "title": "近捷運文化新都 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "9776VZ",
+   "title": "長安雋亮麗美２房 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "7066ZR",
+   "err": "RuntimeError"
+  },
+  {
+   "kind": "detail",
+   "code": "2417SD",
+   "title": "邊間靜巷景觀美寓 - 信義房屋"
+  },
+  {
+   "kind": "detail",
+   "code": "0481BW",
+   "title": "新碩文曲四房三衛坡平車位 - 信義房屋"
+  }
+ ],
+ "errors": [
+  {
+   "stage": "detail:7066ZR",
+   "err": "RuntimeError",
+   "msg": "browser_page_accounting_degraded"
+  }
+ ],
+ "audit_bsinyi_events": {},
+ "audit_samples": [],
+ "gov_before": {
+  "bsinyi@local": {
+   "egress": "local",
+   "base": "bsinyi",
+   "policy": {
+    "unit": "page",
+    "egresses": "dynamic",
+    "rate_per_min": 5.0,
+    "burst": 3,
+    "concurrency": 2,
+    "min_gap_s": 8,
+    "gap_jitter_s": 8,
+    "daily": 12500,
+    "protected": true,
+    "page_hard_cap": 200,
+    "child_inflight_cap": 64,
+    "page_lease_s": 30,
+    "max_page_waiters": 32,
+    "gate_weight": 1,
+    "breaker": {
+     "window_s": 60,
+     "trip_count": 2,
+     "forbidden_window_s": 600,
+     "forbidden_trip_count": 3,
+     "base_s": 21600,
+     "max_s": 172800,
+     "jitter": 0.2,
+     "soft_lock_s": 0.0
+    }
+   },
+   "breaker": {
+    "open": false,
+    "level": 0,
+    "open_until_in_s": null,
+    "protected": true,
+    "probe_outstanding": false,
+    "soft_open": false,
+    "give_up": false
+   },
+   "daily": {
+    "used": 128,
+    "limit": 12500,
+    "date": "2026-12-31"
+   },
+   "concurrency": {
+    "in_use": 0,
+    "limit": 2
+   },
+   "pages_open": 0,
+   "tokens": 2.0,
+   "violations": 7,
+   "counters": {
+    "acquired": 128,
+    "denied": 0,
+    "throttle": 0,
+    "completed": 121,
+    "errors": 13,
+    "forbidden": 0
+   },
+   "outstanding": []
+  }
+ },
+ "gov_after": {
+  "bsinyi@local": {
+   "egress": "local",
+   "base": "bsinyi",
+   "policy": {
+    "unit": "page",
+    "egresses": "dynamic",
+    "rate_per_min": 5.0,
+    "burst": 3,
+    "concurrency": 2,
+    "min_gap_s": 8,
+    "gap_jitter_s": 8,
+    "daily": 12500,
+    "protected": true,
+    "page_hard_cap": 200,
+    "child_inflight_cap": 64,
+    "page_lease_s": 30,
+    "max_page_waiters": 32,
+    "gate_weight": 1,
+    "breaker": {
+     "window_s": 60,
+     "trip_count": 2,
+     "forbidden_window_s": 600,
+     "forbidden_trip_count": 3,
+     "base_s": 21600,
+     "max_s": 172800,
+     "jitter": 0.2,
+     "soft_lock_s": 0.0
+    }
+   },
+   "breaker": {
+    "open": false,
+    "level": 0,
+    "open_until_in_s": null,
+    "protected": true,
+    "probe_outstanding": false,
+    "soft_open": false,
+    "give_up": false
+   },
+   "daily": {
+    "used": 731,
+    "limit": 12500,
+    "date": "2026-12-31"
+   },
+   "concurrency": {
+    "in_use": 0,
+    "limit": 2
+   },
+   "pages_open": 0,
+   "tokens": 2.0,
+   "violations": 7,
+   "counters": {
+    "acquired": 731,
+    "denied": 0,
+    "throttle": 0,
+    "completed": 724,
+    "errors": 33,
+    "forbidden": 0
+   },
+   "outstanding": []
+  }
+ }
+}
