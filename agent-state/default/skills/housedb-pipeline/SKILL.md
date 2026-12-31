@@ -37,6 +37,8 @@ category: productivity
 
 ## 掛牌快照層（12-22 Ed 令：下架前留住價格與標的物）
 - 代碼 `hermes-realestate-core/realestate/snapshots.py`；佇列＝今日新掛牌＋今日價格修訂（L1 revisions price diff），每日上限 600、同 sha 冪等；leg 在 cron_daily 清單腿之後（快照不是任務主體）、不打死清單輪；落 `/mnt/d/h-data/snapshots/<source>/`＋帳本 snapshots.db。
+- **雙存鐵律（Ed 12-31 定案，適用所有抓取層含新軌）**：好不容易抓到的網頁資訊必完整儲存且可查詢＝每筆抓取雙存（raw 原文層＋結構化 payload 全欄位直通），禁只留選定欄丟其餘——這是常態規格不是遷移選項，新源進駐閘要把它列為驗收項。
+- **新軌文字層合規抽查法**：read-only 開 `file:/mnt/d/h-data/datacore/pools/<pool>.db?mode=ro`（每池一支 db，池清單∕入庫帳在 registry.db 的 pools∕events 表）取 records.payload 的 JSON key 集——無 text∕html∕raw 類鍵＝該源未雙存＝鐵律缺口；查 key 集不凭印象欄位，抽一筆即定性与全量掃描同樣可靠（payload 形狀由同一寫入器產生）。
 - **591 詳情頁／圖床全被 JS challenge 牆（三實測：裸 HTTP 403、BFF 詳情端點 403、受管瀏覽器渲染回的也是「403 拒絕訪問」殼——6 檔同 sha 才看穿）**。口徑：591 快照＝L1 payload json.gz（列表 API 全欄位：價格/坪數/地址/樓層/posttime），零外打；信義/法拍詳情 port.get 存 html.gz＋抓圖。
 - **源／桶歸屬的口徑取入庫事實（池名∕欄位），禁解析 key 字串**：新資料源的 key 格式一變（手機中繼池＝裸掛牌代碼、無 `591:` 前綴），靠 key 前綴判源的下游全部誤判，把零外打軌的件外打撞牆（實證：每輪 600 筆 403→熔斷誤觸）——收新池時盤點所有 parse key 的消費者並補裸 key 回歸測；能問池名就別猜 key。
 - 教訓：渲染「成功」≠拿到內容——存檔前要比對已知殼頁（一批檔同 sha＝殼）。
@@ -68,6 +70,8 @@ category: productivity
 - `housedb slim` 模組：HTML 快照去 script/style/form/class/id/事件屬性，留文字+href/src/alt+meta content；`save_snapshot` 寫入前自動瘦身並記 html_original_sha256/bytes。實測 gzip 116→47KB（-59%）、218 頁解析關鍵欄位零差異。
 - `housedb compact [--no-screenshots]` 回填既有快照/截圖，安全閘門＝前後 parsers.parse 關鍵欄位全等否則跳過。已跑：快照 26→11MB、截圖 137→86MB，驗證 show 正常。
 - 存儲政策定案後每筆有效刊登 ≈0.8MB（封面 0.17＋截圖 0.54＋快照 0.06＋DB 0.09）；5 萬筆 ≈40GB。實測回填：照片 446→29MB（刪 4,102 張非封面）、快照 26→11MB、截圖 137→86MB。
+- **0.8MB∕筆只對走過 `compact` 的批次成立**：回填期大量刊登未經瘦身，抽樣實測截圖 avg ~529KB∕張（.webp 但整頁高頁，2.5 萬張＝12.4GB，比政策估算高一整個量級）——引用存儲規模前必對實際目錄取樣 stat（抓一個日期子目錄前數百檔算 avg∕count），禁直接套 0.8MB 係數；截圖 q50 對高頁不夠瘦，要再降品質須另案提案。
+- **舊庫∕池盤點（D 碟）拆兩段跑**：DB 各表 COUNT（唯讀 URI＋busy_timeout，秒級）先出數，目錄體積掃描另支背景腳本＋notify（9p 上數萬檔的 du∕walk 分鐘級起跳，混在同一支會整支逾時、兩邊都拿不到）。
 
 ## 存儲政策（Ed 12-04 定案，照辦勿再提案）
 - 照片：每頁只下載封面照（BrowserFetcher `max_photos` 預設 1）；`add_photos(keep=1)` 只落盤第一張，其餘僅記 sha256/dHash；`photo.stored` 1=落盤 0=僅雜湊；同圖在別刊登當封面時自動升級補寫檔；query/show 只列有落盤的照片（`ph.path != ''`）——Ed 要「看得到」封面。

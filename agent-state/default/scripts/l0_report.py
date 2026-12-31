@@ -56,15 +56,17 @@ def load_window(cut_ts: float):
 
 
 def boot_info() -> tuple[str, float]:
-    """最近一次 daemon_start 之後的運轉時數與政策（用 complete 總數變體太貴，直接尾查）。"""
+    """最近一次 daemon_start 之後的運轉時數（尾向全檔找，400 行視窗曾誤報 0.0h）。"""
     up = 0.0
-    for line in AUDIT.read_text(encoding="utf-8").splitlines()[-400:]:
+    lines = AUDIT.read_text(encoding="utf-8").splitlines()
+    for line in reversed(lines):
         try:
             r = json.loads(line)
         except json.JSONDecodeError:
             continue
         if r.get("event") == "daemon_start":
             up = time.time() - r["ts"]
+            break
     return up
 
 

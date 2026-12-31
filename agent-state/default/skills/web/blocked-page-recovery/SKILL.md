@@ -199,6 +199,16 @@ it in a ≤3.13 venv; if pypi.org is slow or times out from this network, use
 the Tsinghua mirror (`UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple`,
 or pip `-i` the same URL).
 
+Patchright (patched-Chromium client, anti-detection Playwright fork) is the strongest
+browser-class rung when vanilla Chromium is scored: `pip install patchright` +
+`python -m patchright install chromium`; coexists with same-generation vanilla
+playwright. Two fingerprint traps: default `headless=True` runs the headless-shell
+binary whose UA contains "HeadlessChrome" (detectable) — run headed instead, which
+works under WSLg with a clean fingerprint; and its `page.evaluate` runs in an
+isolated world, so page-JS window globals are unreadable there — assert through DOM
+attributes or you get false "no data" readings. Verification probe recipes:
+library-adoption-review skill → references/browser-stealth-claims.md.
+
 ## Stall-type blocking: timeouts don't save you
 
 Some edges (observed on 591's CDN during throttling) answer with **slow-drip** instead of 403: the connection is accepted and bytes trickle a few at a time, never completing the response. Socket/urllib `timeout=` is a per-read inactivity timer — every arriving byte resets it, so the request hangs indefinitely and retry loops never fire. Signature: a job freezes mid-page with no HTTP status; ^C traceback sits in `ssl.read`/`_read_status`.

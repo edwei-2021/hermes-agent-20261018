@@ -1,0 +1,39 @@
+{
+ "ts": "2026-12-31 13:31:05",
+ "legs": [
+  {
+   "leg": "A_prod_1259",
+   "exe": "chromium-1259",
+   "nav_error": null,
+   "diag": {
+    "readyState": "complete",
+    "respStatus": 200,
+    "finalUrl": "https://www.sinyi.com.tw/buy/list/Taipei-city/103-zip",
+    "title": "台北市大同區買房：物件出售、房價分析 - 信義房屋",
+    "bodyLen": 2194,
+    "htmlLen": 393882,
+    "houseAnchors": 18,
+    "allAnchors": 289,
+    "head": "找好屋 Open Menu 台北市大同區買房：房屋物件出售、房價分析 首頁買屋區域找屋台北市買屋台北市大同區買屋 區域 地圖 捷運 自備款 大同區 類型 總價 格局 更多 全部 (377) 信義嚴選 (14) 雙併邊間方正華廈好採光 3,776萬2,980萬 台北市大同區民族西路 建坪 50.36 45.1年 4房2廳2衛 有裝潢廁所開窗近公園 21.08% 店長推薦 推薦＊圓山捷運幸福成家 2,680萬2,500萬 台北市大同區酒泉街 建坪 38.46 44.7年 3房2廳2衛1室 有裝潢前後陽台有陽台 6.72"
+   },
+   "elapsed_s": 8.8
+  },
+  {
+   "leg": "B_patchright_1260",
+   "exe": "chromium-1260",
+   "nav_error": null,
+   "diag": {
+    "readyState": "complete",
+    "respStatus": 200,
+    "finalUrl": "https://www.sinyi.com.tw/buy/list/Taipei-city/103-zip",
+    "title": "台北市大同區買房：物件出售、房價分析 - 信義房屋",
+    "bodyLen": 2574,
+    "htmlLen": 408294,
+    "houseAnchors": 26,
+    "allAnchors": 297,
+    "head": "找好屋 Open Menu 台北市大同區買房：房屋物件出售、房價分析 首頁買屋區域找屋台北市買屋台北市大同區買屋 區域 地圖 捷運 自備款 大同區 類型 總價 格局 更多 全部 (377) 信義嚴選 (14) 雙併邊間方正華廈好採光 3,776萬2,980萬 台北市大同區民族西路 建坪 50.36 45.1年 4房2廳2衛 有裝潢廁所開窗近公園 21.08% 店長推薦 推薦＊圓山捷運幸福成家 2,680萬2,500萬 台北市大同區酒泉街 建坪 38.46 44.7年 3房2廳2衛1室 有裝潢前後陽台有陽台 6.72"
+   },
+   "elapsed_s": 14.9
+  }
+ ]
+}
