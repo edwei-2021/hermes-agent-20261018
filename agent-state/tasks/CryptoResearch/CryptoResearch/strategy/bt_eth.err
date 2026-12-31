@@ -1,2 +1,0 @@
-<frozen site>:101: RuntimeWarning: Unexpected value in sys.prefix, expected /home/kevin/CryptoResearch/ft-venv, got /home/kevin/CryptoResearch/strategy/../ft-venv
-<frozen site>:101: RuntimeWarning: Unexpected value in sys.exec_prefix, expected /home/kevin/CryptoResearch/ft-venv, got /home/kevin/CryptoResearch/strategy/../ft-venv
