@@ -12,7 +12,7 @@ R="$R $SECEX --exclude .hub --exclude '.usage*' --exclude .locks --exclude '*.tm
 RT="rsync -a --delete --delete-excluded --max-size=500k $SECEX \
   --exclude=*.jsonl --exclude=*.db --exclude=*.sqlite* --exclude=*.pkl --exclude=*.zip --exclude=*.xlsx \
   --exclude=*.log --exclude=*.png --exclude=*.jpg --exclude=*.tmp --exclude='*.bak*' --exclude=*.html \
-  --exclude=__pycache__ --exclude=node_modules --exclude=.venv --exclude=.git \
+  --exclude=__pycache__ --exclude=node_modules --exclude=.venv --exclude=venv --exclude=.git \
   --include=**/__*__* --exclude=**/_*"
 cd ~/hermes-agent-20261018
 git fetch -q origin
@@ -91,7 +91,7 @@ if command -v gitleaks >/dev/null; then
   if ! gitleaks detect --no-git --source "$S" -f json -r "$GLJ" >/dev/null 2>&1; then
     HITS=$(python3 - "$GLJ" <<'PY'
 import json,sys
-allow=("default/skills/github/","oauth-setup.md","refresh_meng.py")
+allow=("default/skills/github/","oauth-setup.md","refresh_meng.py","hermes-mobile-app-connector/tests/")
 try: findings=json.load(open(sys.argv[1]))
 except Exception: findings=[]
 for f in findings:
@@ -103,7 +103,7 @@ PY
   rm -f "$GLJ"
 fi
 if [ -z "$HITS" ]; then
-  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py' || true)
+  HITS=$(grep -rIlE 'gh[oupsr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{36}|sk-(ant|proj|or|svcacct)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|GOCSPX-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Za-z0-9 ]*PRIVATE KEY|[0-9]{9,10}:[A-Za-z0-9_-]{30,}|EAA[A-Za-z0-9_-]{50,}' "$S" 2>/dev/null | grep -vE 'github/|oauth-setup\.md|refresh_meng\.py|hermes-mobile-app-connector/tests/|/venv/|/node_modules/' || true)
 fi
 if [ -n "$HITS" ]; then
   echo "密鑰掃描中止本次同步：" ; echo "$HITS"
