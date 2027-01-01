@@ -56,6 +56,7 @@ def ld_node(rec):
 def detail_fields(rec):
     """詳情欄位：payload（fields/ld）優先，缺的從 raw HTML 補（樓層/型態標籤對）。"""
     out = dict(rec)
+    out.update(rec.get("fields") or {})       # 快照全欄直通（格局/車位/衛浴等）
     n = ld_node(rec)
     node = n.get("offers") and n or (n[0] if isinstance(n, list) and n else n)
     if isinstance(node, dict):
@@ -203,24 +204,24 @@ def rec_addr(rec):
 def parse_addr_addr(rec):
     return parse_addr(rec_addr(rec))
 
-# ---- 主流程 ----
+# ---- 主流程（Ed 01-01 四令：不排除任何件；距離或金額已滿足必列入；
+#      門牌帶或OSM只要有一個就列入＋註「要確認」；詳情未抓另列類別，禁扔）----
 pre = {str(r["pk"]): r for r in json.load(open(TASK/"prefilter.json", encoding="utf-8"))}
-rows, pending, rejected = [], [], []
+rows, b_rows, c_rows, d_rows, gone = [], [], [], [], []
 for pk, prow in pre.items():
     det = DETS.get(pk)
-    if det is None:
-        pending.append({"pk": pk, "url": prow["url"], "addr": prow["addr"],
-                        "reason": "詳情未抓", "pre_dist_m": prow["pre_dist_m"]})
+    est = prow.get("pre_dist_m")              # 地址簇估計距離（待確認）
+    if det is None:                            # 詳情未抓 → C 待補資料
+        c_rows.append({"pk": pk, "why": "詳情未抓", "est_dist_m": est})
         continue
     status = str(det.get("status") or det.get("http_status") or "")
     if status in ("404", "403gone") or det.get("gone"):
-        rejected.append({"pk": pk, "reason": "404下架"})
+        gone.append({"pk": pk, "reason": "404下架"})
         continue
     if not (det.get("raw_gz") or det.get("html")) or (
             isinstance(det.get("raw_gz"), str) and det["raw_gz"].endswith(".gz")
             and not Path(det["raw_gz"]).exists()):
-        pending.append({"pk": pk, "url": prow["url"], "addr": prow["addr"],
-                        "reason": "詳情raw檔缺失", "pre_dist_m": prow["pre_dist_m"]})
+        c_rows.append({"pk": pk, "why": "詳情raw檔缺失", "est_dist_m": est})
         continue
     d = detail_fields(det)
     form, lo, tot = classify(prow, d)
@@ -229,42 +230,83 @@ for pk, prow in pre.items():
     ping = d.get("ld_ping") or d.get("ping")
     up = round(pw / ping, 2) if pw and ping else None
     dist = hav(*CENT, loc["lat"], loc["lon"]) if loc["lat"] else None
+    layout = "".join(str(d.get(k) or "") for k in ("廳房數量", "衛浴數量"))
+    floor_raw = str(d.get("floor_cell") or prow.get("floor") or "")
+    if not re.match(r"^\s*(\d+\s*F|整|單|\d+\s*[~～\-])", floor_raw, re.I):
+        floor_raw = str(prow.get("floor") or "")    # 髒值回退快照欄
     row = {"pk": pk, "url": prow["url"], "title": d.get("title") or prow.get("title"),
            "addr": d.get("ld_street") or prow["addr"], "town": d.get("town") or prow.get("town"),
-           "form": form, "floor": d.get("floor_cell") or prow.get("floor"),
+           "form": form, "floor": floor_raw.strip(), "layout": layout,
            "floor_lo": lo, "floor_tot": tot,
            "price_wan": pw, "ping": ping, "uprice_wan_ping": up,
            "lat": loc["lat"], "lon": loc["lon"], "loc_method": loc["method"],
            "loc_acc_m": loc["acc"], "geo_verify": loc["verify"],
-           "dist_m": round(dist) if dist else None,
+           "dist_m": round(dist) if dist else None, "est_dist_m": est,
            "houseage": d.get("houseage") or prow.get("houseage"),
            "community": d.get("community") or prow.get("community")}
-    if form == "排除-電梯":
-        rejected.append({"pk": pk, "reason": "電梯", "addr": row["addr"]}); continue
-    if loc["lat"] is None:
-        row["why"] = "無法定位"; pending.append(row); continue
-    if str(loc["verify"]).endswith("待查證") or loc["verify"] == "無校準源":
-        row["why"] = loc["verify"] if loc["verify"] != "無校準源" else "geo無校準源"
-        pending.append(row); continue
-    if dist > RADIUS:
-        rejected.append({"pk": pk, "reason": f"距離{round(dist)}m>2km", "addr": row["addr"]}); continue
-    if form == "公寓" and pw is not None and pw > 1050:
-        rejected.append({"pk": pk, "reason": f"公寓總價{pw:.0f}>1050萬", "addr": row["addr"]}); continue
-    if form == "透天" and pw is not None and pw > 800:
-        rejected.append({"pk": pk, "reason": f"透天總價{pw:.0f}>800萬", "addr": row["addr"]}); continue
-    if form in ("其他",):
-        rejected.append({"pk": pk, "reason": f"形態{form}(層{row['floor']})", "addr": row["addr"]}); continue
+    verified = (loc["verify"] == "通過")
+    # 口徑符合與否的分派
+    price_ok = (form == "公寓" and pw is not None and pw <= 1050) or \
+               (form == "透天" and pw is not None and pw <= 800)
+    form_ok = form in ("公寓", "透天")
+    if not form_ok or not price_ok or (dist is not None and dist > RADIUS):
+        # 口徑外→D 節候補（不扔）。已滿足的一維標出來（Ed 4910）
+        why = []
+        if form == "排除-電梯": why.append("電梯")
+        elif not form_ok: why.append(f"形態{form}(層{row['floor']})")
+        if form_ok and pw is not None and not price_ok:
+            why.append(f"總價{pw:.0f}萬>{'1050' if form=='公寓' else '800'}")
+        if pw is None and form_ok: why.append("總價未登")
+        if dist is not None and dist > RADIUS: why.append(f"校準距離{round(dist)}m>2km")
+        row["why"] = "＋".join(why) or "口徑外"
+        row["dist_met"] = bool(dist is not None and dist <= RADIUS)   # 距離已滿足
+        row["price_met"] = bool(price_ok)                              # 金額已滿足
+        d_rows.append(row); continue
+    if loc["lat"] is None or not verified:
+        # 門牌帶或OSM只要有一個（有校準訊號）→列入＋註「要確認」（Ed 4914）；
+        # 完全無法定位者才落 C 待補
+        if loc["lat"] is None:
+            row["why"] = "無法定位（待補座標）"; c_rows.append(row)
+        else:
+            row["why"] = f"座標待確認（{loc['verify']}）"; b_rows.append(row)
+        continue
     if form == "未知":
-        row["why"] = "形態待查(無樓層欄)"; pending.append(row); continue
+        row["why"] = "形態待查(無樓層欄)"; c_rows.append(row); continue
     rows.append(row)
 
+def enrich(x):
+    prow = pre.get(str(x.get("pk")), {})
+    x.setdefault("url", prow.get("url"))
+    x.setdefault("title", prow.get("title"))
+    x.setdefault("addr", prow.get("addr"))
+    x.setdefault("town", prow.get("town"))
+    x.setdefault("floor", prow.get("floor"))
+    x.setdefault("price_wan", prow.get("price") or x.get("price_wan"))
+    x.setdefault("ping", prow.get("ping"))
+    x.setdefault("houseage", prow.get("houseage"))
+    x.setdefault("est_dist_m", prow.get("pre_dist_m"))
+    if x.get("dist_m") is None:
+        x["dist_sort"] = x.get("est_dist_m") or 10**9    # 排序用（估計）
+    else:
+        x["dist_sort"] = x["dist_m"]
+    return x
+
+b_rows = [enrich(x) for x in b_rows]
+c_rows = [enrich(x) for x in c_rows]
+d_rows = [enrich(x) for x in d_rows]
+gone = [enrich(x) for x in gone]
 rows.sort(key=lambda r: r["dist_m"])
+for xs in (b_rows, c_rows, d_rows, gone):
+    xs.sort(key=lambda r: r["dist_sort"])
+
 json.dump(rows, open(TASK/"final_rows.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-json.dump(pending, open(TASK/"pending.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-json.dump(rejected, open(TASK/"rejected.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump({"b座標待確認": b_rows, "c待補資料": c_rows,
+           "d口徑外候補": d_rows, "gone下架": gone},
+          open(TASK/"buckets.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 from collections import Counter
-print(f"入列={len(rows)}（公寓={sum(1 for r in rows if r['form']=='公寓')} 透天={sum(1 for r in rows if r['form']=='透天')}）")
-print(f"待查證/未抓={len(pending)} 排除={len(rejected)}")
-print("排除原因:", Counter(r["reason"].split("萬")[0].split("m>")[0] if "萬" in r.get("reason","") or "m>" in r.get("reason","") else r.get("reason","") for r in rejected).most_common(8))
+print(f"主軸={len(rows)}（公寓={sum(1 for r in rows if r['form']=='公寓')} 透天={sum(1 for r in rows if r['form']=='透天')}）")
+print(f"B座標待確認={len(b_rows)} C待補={len(c_rows)} D口徑外={len(d_rows)} 下架={len(gone)}")
+print("D原因:", Counter(r["why"].split("萬")[0].split("m>")[0] if "萬" in r.get("why","") or "m>" in r.get("why","") else r.get("why","") for r in d_rows).most_common(8))
+print("距離已滿足的D件:", sum(1 for r in d_rows if r.get("dist_met")),
+      "金額已滿足的D件:", sum(1 for r in d_rows if r.get("price_met")))
 print("定位方法:", Counter(r["loc_method"].split(":")[0] for r in rows).most_common())
-print("校正狀態:", Counter(r["geo_verify"] for r in rows).most_common(5))
