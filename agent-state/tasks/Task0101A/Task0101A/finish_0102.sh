@@ -69,6 +69,8 @@ PYEOF
 if [ "${Q:-1}" -ne 0 ]; then echo "佇列未齊（殘 $Q）：僅合併，收工鏈暫不跑"; exit 0; fi
 echo "[$(date '+%m-%d %H:%M')] QUEUE-CLEAN 收工鏈啟動" >> "$T/fetch_sinyi_detail.log"
 python3 parse_sinyi_details_0102.py  || { echo "FAIL parse";  exit 1; }
+python3 finalize_0101a.py            || { echo "FAIL finalize_591"; exit 1; }   # 01-02 教訓：591腿漏重跑＝「詳情未抓」標籤用舊快照（Ed 16:14 逮）
+python3 build_pending_0102.py        || { echo "FAIL build_pending"; exit 1; }   # 01-02 教訓：pending.json/gone.json 須由當下 buckets 重建
 python3 finalize_sinyi_0101a.py      || { echo "FAIL finalize_sinyi"; exit 1; }
 python3 merge_tracks_0102.py         || { echo "FAIL merge"; exit 1; }
 R0101_ROWS=final_rows_all.json R0101_PENDING=pending_all.json R0101_REJECTED=rejected_all.json \

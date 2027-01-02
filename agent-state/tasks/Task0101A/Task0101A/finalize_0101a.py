@@ -35,7 +35,11 @@ for fp in [TASK/"details.jsonl", Path.home()/"Task1231A/details_sale.jsonl",
         if not pk:
             continue
         ts = r.get("ts_utc") or r.get("ts") or ""
-        if pk not in DETS or ts >= (DETS[pk].get("ts_utc") or DETS[pk].get("ts") or ""):
+        # 合併優先序：有 raw 的完整記錄 > 無 raw（手機簡配版）；同級才比 ts
+        _old = DETS.get(pk)
+        _rank = lambda x: (1 if (x.get("raw_gz") or x.get("html")) else 0,
+                           x.get("ts_utc") or x.get("ts") or "")
+        if _old is None or _rank(r) >= _rank(_old):
             DETS[pk] = r
 print(f"詳情池={len(DETS)}")
 
@@ -214,7 +218,7 @@ for pk, prow in pre.items():
     if det is None:                            # 詳情未抓 → C 待補資料
         c_rows.append({"pk": pk, "why": "詳情未抓", "est_dist_m": est})
         continue
-    status = str(det.get("status") or det.get("http_status") or "")
+    status = str(det.get("status") or det.get("http_status") or det.get("http") or "")
     if status in ("404", "403gone") or det.get("gone"):
         gone.append({"pk": pk, "reason": "404下架"})
         continue
