@@ -11,6 +11,13 @@ NAME_RE='^(591sale|591rent)-[a-z0-9-]+-[0-9]{8}T[0-9]{6}Z\.jsonl\.gz$'
 
 "$G" pull >/dev/null 2>&1 || { echo "ALERT drop pull 失敗（token/網路？）"; exit 0; }
 cd "$D" || exit 0
+# 手機 detail 批（1231A租＋0101A售）→ 靜默入庫（pk去重冪等；異常才吭聲）
+for ing in "$HOME/Task1231A/ingest_phone_detail.py" "$HOME/Task0101A/ingest_sale_0101a.py"; do
+  [ -f "$ing" ] || continue
+  if ! "$PY" "$ing" >> "$HOME/Task1222A/inbox/ingest_detail.log" 2>&1; then
+    echo "ALERT 手機detail入庫失敗: $ing（見 inbox/ingest_detail.log）"
+  fi
+done
 out=()
 shopt -s nullglob
 # v28.1（12-31 補洞）：租盤軌交件 591rent- 一併接（原本只收 sale，

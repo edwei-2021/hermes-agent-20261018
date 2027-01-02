@@ -300,6 +300,19 @@ def trip_rows(data: dict) -> tuple[list[dict], int]:
     return d["house_list"], int(d["total"])
 
 
+# 雙存鐵則（Ed 12-31）：payload.raw ＝源 target 全欄 − 揮發欄。VOLATILE 集合
+# 與 core adapters.VOLATILE_591 逐字一致（契約 t03-591-row-v2，兩邊勿單邊改；
+# 三類剔除推導：①請求級排序/推薦 ②隨時間遞增計數器 ③刷新/行銷旗標）。
+VOLATILE_591 = frozenset({"bid_rank", "m_recom", "browsenum",
+                          "customer_view_count_total", "refreshtime",
+                          "is_refresh", "refresh_package_tag",
+                          "operation_tag"})
+
+
+def clean_raw(t: dict) -> dict:
+    return {k: v for k, v in t.items() if k not in VOLATILE_591}
+
+
 def conv_row_rent(t: dict, city_name: str) -> dict | None:
     """欄位與 core adapters.rows_rent_591 逐字一致（交件契約，勿單邊改）。"""
     hid = t.get("id")
@@ -317,7 +330,8 @@ def conv_row_rent(t: dict, city_name: str) -> dict | None:
             "houseage": _num(t.get("houseage")),
             "community_name": t.get("community_name"),
             "url": f"https://rent.591.com.tw/detail/{t.get('type', 1)}-{hid}",
-            "city": city_name}
+            "city": city_name,
+            "raw": clean_raw(t)}
 
 
 def conv_row(t: dict, city_name: str) -> dict | None:
@@ -341,7 +355,8 @@ def conv_row(t: dict, city_name: str) -> dict | None:
             "community_name": t.get("community_name"),
             "posttime": t.get("posttime"),
             "url": f"https://sale.591.com.tw/home/house/detail/2/{hid}.html",
-            "city": city_name}
+            "city": city_name,
+            "raw": clean_raw(t)}
 
 
 def today_rows_path() -> Path:
@@ -702,7 +717,7 @@ def deliver() -> str | None:
     meta = {"kind": "batch-meta", "device": DEVICE, "ts_utc": ts,
             "source": f"591-{tx_tag}-{CITY_CODE}-all", "rows": len(lines),
             "pages": load_state()["pages"],
-            "egress": "mobile", "schema": "t03-591-row-v1"}
+            "egress": "mobile", "schema": "t03-591-row-v2"}
     with gzip.open(out, "wt", encoding="utf-8") as g:
         g.write(json.dumps(meta, ensure_ascii=False) + "\n")
         g.write("\n".join(lines) + "\n")

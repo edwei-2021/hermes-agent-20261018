@@ -1,5 +1,5 @@
-mode=detail
-update=1
-cap=350
-deadline=2350
-note=Ed12-31令-台南租套房詳情317件-v29-手機跑到2350斷點續
+cap=250
+city=tn
+cityname=台南
+mode=pause
+note=Ed0101令-手機停機待0101B重工方案

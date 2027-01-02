@@ -16,3 +16,8 @@
 
 ## 演進順序（提案版）
 1. 先只接最大痛點（housedb＋591 scanner）→ 2. 試跑一週驗證零非自願封鎖 → 3. 逐域擴大；4.（可選）疊 GET 快取層（D 或 httpx cachecontrol）；5. 既有各腳本冷卻邏輯收編進 policy 檔，刪第二套實作。
+
+## 等待∕慢的歸因：閘門層 vs 指紋層（換裝前先分層）
+- 稽核帳長 `waited_ms`／`decision=rate_exhausted` ＝**客戶端令桶排隊**（≈min_gap＋jitter），與站端無關——換瀏覽器∕指紋層一點都減不了排隊（等的是自己的 rate，不是站的臉）。等待籌碼只有：rate∕burst∕gap∕jitter∕daily∕換 IP。
+- **指紋層升級（stealth∕patchright 級）啟動條件寫死**：乾淨 IP＋人類化行為下仍見 403∕429∕200 空殼，才懷疑指紋層；無證據不換裝——stealth 瀏覽器實測 wall time 比裸 httpx 高約七成（渲染＋子資源），是後備武器不是日常。
+- 判「可用與否」用同機同 IP 同桶雙探針對測（各 3–5 發、交替跑），不同出口∕時段不互比。

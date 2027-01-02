@@ -6,7 +6,7 @@
 # 可重複執行；帳本在 ~/.phone591（安裝目錄外），重裝歸零不了當日用量。
 set -u
 # 正典 sha 表（H 交付時更新；格式 vNN:sha前12碼）
-SHAS="v14:5ed0407d7f3d v15:4b9a22390416 v16:be153bee771c v17:ceaf335df1e1 v18:3c9bd4faa57e v19:1281e35b4400 v20:fd7413d87acc v21:d829e57e4c4a v22:e34f30d20ee4 v23:82a3791918b9 v24:1f902b9615c0 v25:948a03c3c947 v26:94987d4e74e9 v27:18af2faea3dc v28:ff8765c48f5e v29:9f5561e70290"
+SHAS="v14:5ed0407d7f3d v15:4b9a22390416 v16:be153bee771c v17:ceaf335df1e1 v18:3c9bd4faa57e v19:1281e35b4400 v20:fd7413d87acc v21:d829e57e4c4a v22:e34f30d20ee4 v23:82a3791918b9 v24:1f902b9615c0 v25:948a03c3c947 v26:94987d4e74e9 v27:18af2faea3dc v28:ff8765c48f5e v29:9f5561e70290 v30:165c3cd77c05"
 say(){ printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
 warn(){ printf '\n\033[33m⚠ %s\033[0m\n' "$1"; }
 die(){ printf '\n\033[31m✗ %s\033[0m\n' "$1"; exit 1; }
