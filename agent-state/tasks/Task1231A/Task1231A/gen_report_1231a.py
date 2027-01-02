@@ -8,6 +8,21 @@ OUT = Path.home() / "Task1231A"
 raw = json.load(open(OUT / "1231A_raw.json", encoding="utf-8"))
 CENT = raw["center"]
 
+# ---- 1231A 增補（Ed 12-31）：透天≦800萬 ----
+TTRAW = OUT / "1231A_tt_raw.json"
+TTDET = OUT / "tt_details.jsonl"
+tt = {"tt_candidates": [], "tt_pending_geo": [], "tt_lvr": []}
+tt_det = {}
+if TTRAW.exists():
+    tt = json.load(open(TTRAW, encoding="utf-8"))
+    if TTDET.exists():
+        for ln in TTDET.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+                tt_det[r["pk"]] = r
+            except Exception:
+                pass
+
 # ---- 定位鏈（與 task1231a.py 同源：門牌>巷>路段，叢集消歧）----
 import csv, re, unicodedata, math
 DOOR = "/mnt/d/h-data/geo/tn_doorplate.csv"
@@ -143,7 +158,7 @@ def med(vals):
 
 L = []
 A = L.append
-A("任務1231A｜台南市勝利路206巷83號 3公里｜公寓（≦4樓無電梯代理）銷售＋實價登錄對照＋租盤候補｜2026-12-31")
+A("任務1231A｜台南市勝利路206巷83號 3公里｜公寓（≦4樓無電梯代理）銷售＋實價登錄對照＋租盤候補＋透天（≦800萬）｜2026-12-31")
 A(f"中心：台南市勝利路206巷83號（門牌層 TM2 170012.84,2545093.65 → WGS84 {CENT['lat']:.6f},{CENT['lon']:.6f}）半徑3公里；銷售公寓＝本楼層≦4F且總樓層≦5F、標題排除電梯/華廈/大樓/透天/店面/車位/土地；無坪數過濾（Ed 本輪未指定）")
 A("來源：591手機掛牌快照 2026-12-31（t03_591phone）＋591詳情頁全欄抓取 2026-12-31（原文gz＋欄位雙存，逐件 sha256）＋內政部實價登錄 lvr-cache 113S1–115S3（近3年）")
 A("行政區：東區／南區／中西區／北區；車位本輪不列（Ed 12-31 指示）；租賃＝候補清冊（待詳情確認形態與租金）")
@@ -198,7 +213,66 @@ for x in lvr:
     A(f"  {x['no']}｜{ds}｜{x['ping']}坪｜{wan(x['price_wan'])}｜{up(x['uprice_wan_ping'])}｜{x['floor']}/{x['total_floor']}｜距中心{x['dist_m']}m｜{x['addr']}")
 A("")
 
-A("═══ 第三節 租盤候補（3公里內・未確認形態，僅備查）═══")
+# ---- 第三節 透天（≦800萬）Ed 12-31 增補 ----
+cand_all = tt["tt_candidates"] + tt.get("tt_pending_geo", [])
+tt_conf, tt_gone, tt_other, tt_pend = [], [], [], []
+for c in cand_all:
+    d = tt_det.get(c["pk"])
+    if not d:
+        tt_pend.append(c)
+        continue
+    if d.get("not_found") or d.get("http") == 404:
+        tt_gone.append(c)
+        continue
+    form = (d.get("tt_form") or "").strip()
+    if "透天" in form:
+        tt_conf.append((c, d))
+    else:
+        tt_other.append((c, form or "型態未解析"))
+
+def tt_dist(c, d=None):
+    return c.get("dist_m") or ((d or {}).get("dist_m_detail")) or 99999
+
+def tt_up(c):
+    return (c["price"] / c["ping"]) if c.get("ping") else None
+
+tt_towns = ["台南市東區", "台南市南區", "台南市中西區", "台南市北區", "台南市永康區"]
+tt_by_town = defaultdict(list)
+for c, d in tt_conf:
+    tt_by_town[c["town"]].append((c, d))
+tt_lp = med([c["price"] for c, _ in tt_conf])
+tt_lu = med([tt_up(c) for c, _ in tt_conf])
+lvr_tt_up = med([x["uprice_wan_ping"] for x in tt["tt_lvr"]])
+
+A("═══ 第三節 透天（總價≦800萬・3公里內・Ed 12-31 增補）═══")
+A("")
+A(f"口徑：591 手機快照代理篩選（標題含透天 或 本楼層＝整棟），形態以詳情頁『型態』欄為準；非透天與 404 列附錄五")
+A(f"候選 {len(cand_all)} 件：透天確認 {len(tt_conf)}｜非透天形態 {len(tt_other)}｜詳情404＝下架 {len(tt_gone)}｜詳情待補 {len(tt_pend)}")
+if tt_lp and tt_lu:
+    A(f"透天在售：總價中位 {tt_lp:.0f}萬｜每坪中位 {tt_lu:.1f}萬/坪")
+if lvr_tt_up:
+    A(f"實價登錄『透天厝』近3年 3km 內 {len(tt['tt_lvr'])} 件：每坪成交中位 {lvr_tt_up:.1f}萬/坪"
+      + (f"（掛牌溢價 +{(tt_lu / lvr_tt_up - 1) * 100:.0f}%）" if tt_lu else ""))
+for t in tt_towns:
+    rows = tt_by_town.get(t)
+    if not rows:
+        continue
+    tp = med([c["price"] for c, _ in rows])
+    tu = med([tt_up(c) for c, _ in rows])
+    lvr_t = med([x["uprice_wan_ping"] for x in tt["tt_lvr"] if norm(x["district"]) == norm(t.replace("台南市", ""))])
+    A(f"◆ {t.replace('台南市','')}（{len(rows)} 件｜總價中位 {tp:.0f}萬｜每坪中位 {tu:.1f}萬/坪"
+      + (f"｜實價透天厝中位 {lvr_t:.1f}萬/坪）" if lvr_t else "）"))
+    for c, d in sorted(rows, key=lambda x: tt_dist(*x)):
+        f = d["fields"]
+        A(f"  {wan(c['price'])}｜{c['ping'] or '—'}坪｜{up(tt_up(c))}｜{floor_s(c['floor'])}｜屋齡—"
+          f"｜距中心{tt_dist(c, d)}m｜{c['town'].replace('台南市','')}{c['addr']}｜{layout(f)}｜透天"
+          f"｜591售:{c['pk']}｜https://sale.591.com.tw/home/house/detail/2/{c['pk']}.html")
+A("")
+if tt_pend:
+    A(f"（透天詳情待補 {len(tt_pend)} 件列附錄六；抓取隊列進行中，補齊後出修訂版）")
+A("")
+
+A("═══ 第四節 租盤候補（3公里內・未確認形態，僅備查）═══")
 A("")
 A(f"共 {len(raw['rent_591'])} 件：來源＝手機掛牌快照，池內無租金／樓層欄位（價格待詳情補），形態（公寓/套房/整層）待逐件詳情確認——本節僅為候補清冊，非成品名單；591行動端詳情鏈正典格式附後")
 for r in raw["rent_591"]:
@@ -225,6 +299,21 @@ A("・距離＝中心至定位點 Haversine（WGS84）；定位三階：門牌>�
 A("・掛牌每坪＝快照價/權狀坪換算，與實價每坪（成交價/移轉面積扣車位）口徑不同，溢價僅供參考")
 A("・公寓判定＝列表層代理（標題詞排除＋樓層≦4/總層≦5），詳情型態欄於第一節逐件標註；與 1127A（合江街1km）為不同任務，中心與半徑依本輪口徑")
 A("・591 連結一律 detail 正典格式（sale.591.com.tw/home/house/detail/2/{id}.html；rent.591.com.tw/detail/1-{id}）")
+A("・透天（Ed 12-31 增補）＝快照代理＋詳情『型態』欄確認；詳情雙存於 /mnt/d/h-data/raw/591detail/20261231_tt/（sha256 於 tt_details.jsonl）；實價對照用官方建物型態『透天厝』；行政區白名單（東/南/中西/北/永康）防同名路段跨區劫持（12-31 教訓）")
+A("")
+A(f"附錄五 透天候補排除（非透天形態 {len(tt_other)} 件＋詳情404下架 {len(tt_gone)} 件，備查）")
+for c, form in sorted(tt_other, key=lambda x: x[0].get("dist_m") or 99999):
+    A(f"  591售:{c['pk']}｜{wan(c['price'])}｜形態={form}｜{c['town'].replace('台南市','')}{c['addr']}｜{(c['title'] or '')[:24]}｜距中心{c.get('dist_m') or '—'}m")
+for c in sorted(tt_gone, key=lambda x: x.get("dist_m") or 99999):
+    A(f"  591售:{c['pk']}｜前價{wan(c['price'])}｜404下架｜{c['town'].replace('台南市','')}{c['addr']}｜{(c['title'] or '')[:24]}｜距中心{c.get('dist_m') or '—'}m")
+A("")
+if tt_pend:
+    A(f"附錄六 透天詳情待補（{len(tt_pend)} 件，快照欄位列出；抓取隊列進行中）")
+    for c in sorted(tt_pend, key=lambda x: x.get("dist_m") or 99999):
+        A(f"  {wan(c['price'])}｜{c['ping'] or '—'}坪｜{c['floor']}｜距中心{c.get('dist_m') or '—'}m｜"
+          f"{c['town'].replace('台南市','')}{c['addr']}｜{(c['title'] or '')[:24]}｜591售:{c['pk']}｜"
+          f"https://sale.591.com.tw/home/house/detail/2/{c['pk']}.html")
+    A("")
 txt = "\n".join(L) + "\n"
 txt = txt.replace("｜｜", "｜")
 fp = OUT / "任務1231A_勝利路206巷83號3km_公寓銷售與實價對照_2026-12-31.txt"

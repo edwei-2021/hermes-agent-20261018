@@ -49,7 +49,7 @@ def load_batch(path: Path) -> tuple[dict, list[dict]]:
     meta = json.loads(lines[0])
     if meta.get("kind") != "batch-meta":
         raise ValueError("首行非 batch-meta")
-    if meta.get("schema") != "t03-591-row-v1":
+    if meta.get("schema") not in ("t03-591-row-v1", "t03-591-row-v2"):
         raise ValueError(f"schema 不符：{meta.get('schema')}")
     rows, buf, heals = [], "", 0
     for l in lines[1:]:

@@ -1,0 +1,147 @@
+{
+ "ts": "2027-01-01 15:00:54",
+ "elapsed_s": 39.5,
+ "pages_requested": {
+  "list": 1,
+  "detail": 0
+ },
+ "pages_done": [
+  {
+   "kind": "list",
+   "rows": 0
+  }
+ ],
+ "errors": [
+  {
+   "stage": "list",
+   "err": "TimeoutError",
+   "msg": ""
+  }
+ ],
+ "audit_bsinyi_events": {},
+ "audit_samples": [],
+ "gov_before": {
+  "bsinyi@local": {
+   "egress": "local",
+   "base": "bsinyi",
+   "policy": {
+    "unit": "page",
+    "egresses": "dynamic",
+    "rate_per_min": 5.0,
+    "burst": 3,
+    "concurrency": 2,
+    "min_gap_s": 8,
+    "gap_jitter_s": 8,
+    "daily": 12500,
+    "protected": true,
+    "page_hard_cap": 200,
+    "child_inflight_cap": 64,
+    "page_lease_s": 30,
+    "max_page_waiters": 32,
+    "gate_weight": 1,
+    "breaker": {
+     "window_s": 60,
+     "trip_count": 2,
+     "forbidden_window_s": 600,
+     "forbidden_trip_count": 3,
+     "base_s": 21600,
+     "max_s": 172800,
+     "jitter": 0.2,
+     "soft_lock_s": 0.0
+    }
+   },
+   "breaker": {
+    "open": false,
+    "level": 0,
+    "open_until_in_s": null,
+    "protected": true,
+    "probe_outstanding": false,
+    "soft_open": false,
+    "give_up": false
+   },
+   "daily": {
+    "used": 102,
+    "limit": 12500,
+    "date": "2027-01-01"
+   },
+   "concurrency": {
+    "in_use": 0,
+    "limit": 2
+   },
+   "pages_open": 0,
+   "tokens": 1.506,
+   "violations": 8,
+   "counters": {
+    "acquired": 2619,
+    "denied": 84,
+    "throttle": 0,
+    "completed": 2611,
+    "errors": 34,
+    "forbidden": 0
+   },
+   "outstanding": []
+  }
+ },
+ "gov_after": {
+  "bsinyi@local": {
+   "egress": "local",
+   "base": "bsinyi",
+   "policy": {
+    "unit": "page",
+    "egresses": "dynamic",
+    "rate_per_min": 5.0,
+    "burst": 3,
+    "concurrency": 2,
+    "min_gap_s": 8,
+    "gap_jitter_s": 8,
+    "daily": 12500,
+    "protected": true,
+    "page_hard_cap": 200,
+    "child_inflight_cap": 64,
+    "page_lease_s": 30,
+    "max_page_waiters": 32,
+    "gate_weight": 1,
+    "breaker": {
+     "window_s": 60,
+     "trip_count": 2,
+     "forbidden_window_s": 600,
+     "forbidden_trip_count": 3,
+     "base_s": 21600,
+     "max_s": 172800,
+     "jitter": 0.2,
+     "soft_lock_s": 0.0
+    }
+   },
+   "breaker": {
+    "open": false,
+    "level": 0,
+    "open_until_in_s": null,
+    "protected": true,
+    "probe_outstanding": false,
+    "soft_open": false,
+    "give_up": false
+   },
+   "daily": {
+    "used": 106,
+    "limit": 12500,
+    "date": "2027-01-01"
+   },
+   "concurrency": {
+    "in_use": 0,
+    "limit": 2
+   },
+   "pages_open": 0,
+   "tokens": 0.92,
+   "violations": 8,
+   "counters": {
+    "acquired": 2623,
+    "denied": 84,
+    "throttle": 0,
+    "completed": 2615,
+    "errors": 35,
+    "forbidden": 0
+   },
+   "outstanding": []
+  }
+ }
+}

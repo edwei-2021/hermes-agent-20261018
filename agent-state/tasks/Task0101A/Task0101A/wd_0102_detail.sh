@@ -1,0 +1,1 @@
+/home/kevin/.hermes/scripts/wd_0102_detail.sh

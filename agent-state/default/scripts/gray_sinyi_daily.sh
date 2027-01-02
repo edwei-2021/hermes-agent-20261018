@@ -21,12 +21,17 @@ sys.path.insert(0, '/home/kevin/Rebuild202612/hermes-egressd')
 from egressd_sidecar.governor import UnixGovernor
 g = UnixGovernor('/run/user/1000/hermes-egressd/egressd.sock')
 s = g._rpc_sync('state', {'bucket': 'bsinyi'}, 15)
-print(json.dumps({'breaker_open': s['breaker']['open'],
-                  'daily_used': s['daily']['used']}))
+# egress #27 動態出口制：state 回 per-IP 桶字典（bsinyi@IP / bsinyi@local）
+ks = [k for k in s if k.startswith('bsinyi')]
+opens = [bool((s[k].get('breaker') or {}).get('open')) for k in ks]
+used = sum(int((s[k].get('daily') or {}).get('used', 0)) for k in ks)
+print(json.dumps({'n_egress': len(ks),
+                  'all_breakers_open': bool(ks) and all(opens),
+                  'daily_used': used}))
 EOF
 )
 echo "pre: $BRK"
-if echo "$BRK" | grep -q '"breaker_open": true'; then
+if echo "$BRK" | grep -q '"all_breakers_open": true'; then
   echo "$D bsinyi 熔斷中（protected），今日不硬打，待人工 breaker_reset"; exit 1
 fi
 

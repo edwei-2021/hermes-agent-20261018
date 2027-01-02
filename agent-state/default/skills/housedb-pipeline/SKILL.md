@@ -39,6 +39,7 @@ category: productivity
 - 代碼 `hermes-realestate-core/realestate/snapshots.py`；佇列＝今日新掛牌＋今日價格修訂（L1 revisions price diff），每日上限 600、同 sha 冪等；leg 在 cron_daily 清單腿之後（快照不是任務主體）、不打死清單輪；落 `/mnt/d/h-data/snapshots/<source>/`＋帳本 snapshots.db。
 - **雙存鐵律（Ed 12-31 定案，適用所有抓取層含新軌）**：好不容易抓到的網頁資訊必完整儲存且可查詢＝每筆抓取雙存（raw 原文層＋結構化 payload 全欄位直通），禁只留選定欄丟其餘——這是常態規格不是遷移選項，新源進駐閘要把它列為驗收項。
 - **新軌文字層合規抽查法**：read-only 開 `file:/mnt/d/h-data/datacore/pools/<pool>.db?mode=ro`（每池一支 db，池清單∕入庫帳在 registry.db 的 pools∕events 表）取 records.payload 的 JSON key 集——無 text∕html∕raw 類鍵＝該源未雙存＝鐵律缺口；查 key 集不凭印象欄位，抽一筆即定性与全量掃描同樣可靠（payload 形狀由同一寫入器產生）。
+- **沿用 datacore 池前先對任務口徑做欄位盤點**：現有信義售池 payload 無街名∕座標欄（只到價格∕學區∕總坪級）→任何距離∕地段口徑的任務（如中心 1–2km 過濾）不得用它充數，必重掃；「池存在且筆數夠」不等於「欄位撐得住任務口徑」，盤點 key 集一次 SQL 即可，勿凭筆數拍板。
 - **591 詳情頁／圖床全被 JS challenge 牆（三實測：裸 HTTP 403、BFF 詳情端點 403、受管瀏覽器渲染回的也是「403 拒絕訪問」殼——6 檔同 sha 才看穿）**。口徑：591 快照＝L1 payload json.gz（列表 API 全欄位：價格/坪數/地址/樓層/posttime），零外打；信義/法拍詳情 port.get 存 html.gz＋抓圖。
 - **源／桶歸屬的口徑取入庫事實（池名∕欄位），禁解析 key 字串**：新資料源的 key 格式一變（手機中繼池＝裸掛牌代碼、無 `591:` 前綴），靠 key 前綴判源的下游全部誤判，把零外打軌的件外打撞牆（實證：每輪 600 筆 403→熔斷誤觸）——收新池時盤點所有 parse key 的消費者並補裸 key 回歸測；能問池名就別猜 key。
 - 教訓：渲染「成功」≠拿到內容——存檔前要比對已知殼頁（一批檔同 sha＝殼）。

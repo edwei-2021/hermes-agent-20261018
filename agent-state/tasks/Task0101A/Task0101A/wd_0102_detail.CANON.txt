@@ -1,0 +1,1 @@
+正典在 ~/.hermes/scripts/wd_0102_detail.sh（cron no_agent 限制）；本檔為鏡像

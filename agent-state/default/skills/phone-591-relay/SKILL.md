@@ -23,6 +23,9 @@ metadata:
 - JSONL 切行紀律（實機教訓）：所有 jsonl 讀寫只用 `split("\n")` 切行，**禁用 `splitlines()`**——它把 U+0085/U+2028/U+2029 也當換行，而 591 標題（房仲自填）會夾這些隱形字元且 `ensure_ascii=False` 不跳脫→一筆記錄被鋸成兩行、整包解析失敗（Unterminated string）。手機端 seen 重載／deliver 打包、收件端解析都受這紀律管。
 - 收件端內建「斷列自癒」：解析失敗的片段與下一片拼回重試（json.loads strict=False）並記 heals 數；列數對帳公式＝宣告 rows − heals == 實收（否則 1 列被鋸成 2 行會誤判漏件）。有自癒墊底＝手機端舊版髒檔也不掉資料，升級非急件。
 - 池驗證路徑：`/mnt/d/h-data/datacore` 是**目錄**（registry.db＋pools/），每池一個 db、表＝`records`(key, payload JSON)，非池名表、無 pk 欄、`created_at`/`updated_at` 為 int epoch 秒（切日期先 fromtimestamp，否則切片靜默錯）——別憑記憶猜表名欄名，先 PRAGMA table_info；區域分佈用 `json_extract(payload,'$.town')`。D 碟 db 用唯讀 URI 開會 disk I/O error／unable to open＝退回一般 connect＋busy_timeout 只發讀取 SQL（同 housedb 教訓）。
+- **591 詳情頁 URL 正典格式（12-31 三重實證定案）**：租屋＝`https://rent.591.com.tw/{pk}`（裸 pk，SERP 索引＋本地三發 200/120KB＋225 頁對照）；自造的 `detail/1-{pk}` 591 無此路由，恒回 404 樣板頁（固定 11879B、同樣板＝清單格式錯而非下架）。售＝`https://sale.591.com.tw/home/house/detail/2/{pk}.html`（原本就對）。core adapters 舊碼曾內建假格式→詳情全 404（PR #34 修）。判 404 性質：同碼同 byte 數全軍覆沒＝格式錯；零星 404＝真下架。
+- 收件（01-01 起）：drop_pull.sh 每 30 分 pull 後**靜默**跑两支 detail 入庫（Task1231A/ingest_phone_detail.py 租＋Task0101A/ingest_sale_0101a.py 售，只認 sale.591 URL；pk 去重冪等、raw gz→D 碟＋fields 全欄直通），失敗才 ALERT——detail-*.jsonl.gz 不在 NAME_RE（591sale/591rent）內，滯留 drop/ 不入 inbox 是設計（git 即 raw 歸檔層），別再當洞補。
+- 解析正典同源：售詳情解析在 ~/Task0101A/detail_parse.py（fetch 與手機收件共用）；**import fetch_details_0101a 會觸發整段抓取迴圈**（腳本無 __main 守門），任何共用解析必走 detail_parse。
 - 坑（收件 cron 靜默失效）：no_agent cron 空 stdout＝不投遞，失敗完全無感——掛新收件 cron 後首輪必實查：日誌路徑是**檔案**且寫得進去（曾被占成目錄→整天沒收件還以為正常）、腳本有 +x、日誌出現 NOOP/OK 行才算「收件在跑」，勿以「沒告警」反推鏈路健康。
 - 坑（v1 實機教訓）：TOKEN_FILE 預設必須＝`~/.phone591/bot_token`（私人目錄），**不得**跟著 PHONE591_STATE 飄到 SD 卡解壓目錄（v1 不一致→冒煙 FileNotFoundError，v2 已修）；token 讀不到要 log 略過、禁 traceback
 - 坑（v2 實機教訓）：手機端 URL 必須逐字對 core adapters（`/v1/web/sale/list`，v2 漏 `web/`→實測 404）；改檔前和 adapters.py 逐字 diff 是必經步驟。install.sh 的 cron 步驟要驗 `sv status crond` 為 run，不能 `|| true` 吞錯（v2 缺 termux-services 時靜默失敗）
