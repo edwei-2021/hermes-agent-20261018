@@ -10,9 +10,36 @@ metadata:
     related_skills: [tw-auction-property-scan, blocked-page-recovery]
 ---
 
+## 雙源完整性閘＋缺口清單紀律（預篩池／報告管線每次重建後必查）
+- 預篩池重建後**逐源計數**（591／信義各自 >0）才准進報告：預篩腳本漏接某源那一腿（如只讀 591 清單）會讓該源在報告靜默掛零，計數閘立即抓到。
+- 詳情缺口清單必以「最新預篩池 × 全部詳情資料源（各 details jsonl 聯集去重）」計算；禁用 raw 檔存在性覆核或舊待抓清單——前者高估、後者漏件，都會誤報「已抓齊」。進度宣告一律以重算為準。
+- 歷期登記簿比對：報告腳本必須先讀上期簿再產出；本期簿更新是報告**之後**的獨立步驟（先覆寫＝本期比自己，逐件差全錯）。
+- 信義詳情腿接法（houseNo 主鍵、正式網域 URL、座標實算、bsinyi 節拍）見 references/sinyi-detail-leg.md。
+- 雙源合流後分流來源一律用**顯式來源欄位**（src）判定，禁由代碼格式推測（各源代碼格式不同且可能相撞）；跨源重複判定必以完整地址（含巷號）＋價格比對——僅同路名同價格者多為同路不同巷的假重複，證據不足不刪件、保留並註記。
+
+## 591 詳情 URL 格式＋批量抓取前試射紀律（寫抓取腳本前必讀）
+- **批量抓詳情前先單發試射**：拿到 200＋真實內容（ld+json∕關鍵欄位）才准批量。URL 格式靠猜＝恒 404，且**燒完整日額度才發現**（詳情恒 404 比 200 空殼更誤導：列表頁正常、只有詳情全滅）。
+- **591 租屋詳情真格式**：`https://rent.591.com.tw/{pk}`（pk＝列表 `href` 的 8 碼掛牌號）。猜的 `list/rent.html#/detail/1-{pk}`、`/rent/detail/...` 全 404——SPA hash 路由不是可抓的詳情頁。售出詳情另有格式，各自試射。
+- **欄位完整性**：來源 API 自帶座標就直通入 lat∕lng 一級欄＋payload 記 `coord_src` 出處；來源無座標才用本地門牌庫插補；**禁塞中心點 fallback**（冒充實址）。宣稱「這欄有資料」前先 `COUNT(col IS NOT NULL)/COUNT(*)`——**有欄 ≠ 有實填**（一級欄存在但全池 0 實填的隱形缺口真實發生過）。
+
+## 信義（sinyi.com.tw）列表腿：全市長掃要訣
+- 銷售列表＝Next.js：每頁 `__NEXT_DATA__` JSON 帶 `buyReducer.list`（18/頁）＋`totalCnt`，**每件掛牌自帶 lat/lng＋全地址**——距離圈選以掛牌自帶座標算直線距離，不另做地址 geocode、不用 HTML 選欄。
+- 租屋列表＝老 jQuery/PHP 棧：HTML 無內嵌資料（items 由 ajax 帶入）——先 grep 頁面 JS bundle 反組譯 ajax 端點才開掃，對空 HTML 硬掃＝白跑。
+- 完備性閘（不遺漏）：以站方 `totalCnt` 推預期頁數（ceil÷18）、掃到空清單才算完；掃完實收筆數對帳 totalCnt，不符報差異再開新腿補。**給 max-pages 魔數預設後從中途收工是完備性最大事故源**——上限必由 totalCnt 推導。
+- 列表頁同守抓取雙存鐵令：raw 全文（gzip 落 raw 層）＋全欄位 payload。
+- 空殼判定以**解壓後**位元組數計（實頁 ≈400KB → gz 僅 ~80KB）——拿 gz 檔大小判空殼會全數誤報。
+- 運載：sidecar 瀏覽器腿第 2 頁起 ERR_BLOCKED_BY_CLIENT（自拦非站方擋）→ 別在瀏覽器軌戀戰，改 **curl_cffi impersonate 走 egressd 桶**直接 200 實頁；爬蟲必用 egressd 的 .venv python 起（系統 python 無 curl_cffi，誤選起程秒退——起程前先驗匯入）。
+- `pkill -f <pattern>` 重啟腿時：pattern 常命中自己 shell 的命令行 → 兇手 shell 自己被 SIGTERM 砍死；用不會出現在自身命令的字樣，或先 pgrep 排除己 pid。
+- 報告归类：無法定位件**不刪**——進報歸「需人工處理」附掛牌原始連結由 Ed 自行處理；邊界帶（半徑±10%）做雙源核對（掛牌座標 vs 地址 geocode），兩源差 >100m 停件標記，不硬切。
+
 # Taiwan normal-sale property listing
 
 > 子任務「以某地址為中心 N km 內」掛牌＋實價聯查：中心錨定、門牌 geocode 階梯、lvr 季包口徑、代理形態判定與交付驗證 → `references/nearby-radius-survey.md` scan
+
+## 591 詳情頁三坑（01-01 實測，Task0101A）
+- curl 抓 sale.591 詳情頁＝SPA 空殼（200、~215KB）：無『型態/樓層』欄，資料只在 ld+json（geo、address、floorSize=坪、offers.price=元、numberOfRooms）＋fields 十來欄。樓層/形態判定必須用**列表 payload 的 floor 欄**（『整棟/xF』『nF~mF/xF』）＋標題關鍵字；詳情只供 geo/總價/坪數校正。
+- 詳情 ld geo（業者 pin）**大量不準**：209 件僅 14 件落在同路/巷門牌帶 ≤150m。校準法＝geo 對同路名（或同巷）門牌點集最小距離 ≤150m（巷 50m）才通過；對『簇中心』比較無意義（長路簇中心離任何點可達 500m+）。門牌庫本身有路段缺口（勝利路南段、大學路東段無點），無校準源≠座標錯，列待查證。
+- klingon app API（tb.591.com.tw/klingon/v2/...）實測 404，勿再試。
 
 ## When to Use
 Scanning 正常銷售 (non-auction) 房屋/土地 listings on Taiwan broker sites: site-availability checks, price comparison, land hunting (台南/高雄 etc.), or building listing inventories for Ed. 法拍 objects belong to tw-auction-property-scan, not here.
@@ -124,8 +151,10 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 
 ## 信義房屋全量掃描正典（Ed 11-19 立規：所有房地產/土地任務掃掛牌，除 591 外必掃信義）
 - **URL**：售 `/buy/list/<英文縣市名>/<郵遞3碼>-zip[/<頁碼>]`、租 `/rent/list/...` 同構。英文縣市名取自 `robots.txt` 指向的 buy_list.xml（如 Hsinchu-county、Kaohsiung-city）；鄉鎮用郵遞區號（寶山=308）。`/buy/list/<市>/<鄉鎮英文名>` 與 `?page=`／`?pages=` 參數全是 404/無效假路徑——**分頁正典只有路徑 `/2`,`/3`…到 cards=0 為止**。
-- **抓取法**：瀏覽器 DOM（`goto_url`→sleep 2.5s→抓 `a[href*="/buy/house/"]` 卡片，dedupe by code）。列表 XHR 走 sinyiwebapi.sinyi.com.tw 且掛 invisible reCAPTCHA＋updateUserToken 綁 session——純 curl 打 API 不可行；SEO 頁 pageProps 無房源（客戶端渲染），web_extract 拿不到列表。
-- **租屋列表≠銷售**（2026-11-20 定案推翻舊結論）：`/rent/list/...` SEO 頁是**空壳**（所有 zip 都 0 cards、無總件數，不是真的掛零——11-19 寶山租屋「實測 0 件即為事實」的結論作廢）。租屋正源＝sitemap `https://www.sinyi.com.tw/rent.xml`（全站在刊登 C 代號）＋詳情頁 `https://www.sinyi.com.tw/rent/houseno/<C代號>`（SSR，requests 直取免瀏覽器）：標題=`縣市+區+地段描述，租金N,NNN`（元/月）、正文 `坪數：N.NN坪`、`樓層`、`格局`、路段級地址（無完整門牌）。
+- **抓取法（首選，01-01 實測）＝列表頁內嵌 `__NEXT_DATA__`**：整城路徑 `/buy/list/<英文縣市名>/<頁碼>`（不帶 zip，每頁 18 筆）與 zip 頁同樣在頁內 `<script id="__NEXT_DATA__">` 帶完整列表：`props.initialReduxState.buyReducer.list`（每筆含 houseNo／地址／**latitude/longitude**／總價／格局等全欄）＋`buyReducer.totalCnt`（站方宣告總數）。curl_cffi `impersonate="chrome131"`＋全套 Chrome headers 即 200（直譯器用 egressd venv `~/Rebuild202612/hermes-egressd/.venv/bin/python`，內含 curl_cffi；系統 python3 沒有）。**座標內嵌＝半徑圈選免逐件 geocode**（品質優於 591 詳情 pin）。
+- **完整性閘（不遺漏類任務必跑）**：開跑先讀 totalCnt，頁數＝ceil(totalCnt/18)，導航列最後一頁連結＝真實頁數鐵證；**爬蟲預設頁數上限會靜默截尾**（實測預設 200 頁上限只收 3,600/15,375＝23%，全程零錯誤），跑完必以實收筆數 vs totalCnt 對帳通過才可宣告掃完。
+- **備援抓取法**：瀏覽器 DOM（`goto_url`→sleep 2.5s→抓 `a[href*="/buy/house/"]` 卡片，dedupe by code）。列表 **XHR API 端點**走 sinyiwebapi.sinyi.com.tw 且掛 invisible reCAPTCHA＋updateUserToken 綁 session——純 curl 打 API 不可行（與 SEO 頁內嵌 JSON 是兩回事）；web_extract 拿不到列表（script 標籤被渲染器剝除）。
+- **租屋列表≠銷售**（2026-11-20 定案推翻舊結論）：`/rent/list/...` SEO 頁是**空壳**（所有 zip 都 0 cards、無總件數，不是真的掛零——11-19 寶山租屋「實測 0 件即為事實」的結論作廢；01-01 補驗：租屋列表頁連 `__NEXT_DATA__` 都沒有＝全异歩空殼，不同於 buy 列表頁有內嵌 JSON）。租屋正源＝sitemap `https://www.sinyi.com.tw/rent.xml`（全站在刊登 C 代號）＋詳情頁 `https://www.sinyi.com.tw/rent/houseno/<C代號>`（SSR，requests 直取免瀏覽器）：標題=`縣市+區+地段描述，租金N,NNN`（元/月）、正文 `坪數：N.NN坪`、`樓層`、`格局`、路段級地址（無完整門牌）。
 - **代號識別**：6 碼代號（0557MT 類）＝信義自售委託（真正增量來源）；**BS/VS/CS/CT 開頭＋標題「非信義物件」＝同業协銷轉登**，與 591/其他站重疊率高，跨站去重必對照。
 - 詳情頁 `/buy/house/<代號>` 是 SSR 可 curl：土地類可取「使用分區」（山坡地保育區丙種建築用地 等）與「地坪單價 N.N 萬/坪」；「單價詳洽」者以 總價÷ inferred 面積註記。
 - **物件座標正典＝`__NEXT_DATA__` → `initialReduxState.buyReducer.detailData.latitude/longitude`**（contentData 同值）。**禁抓頁面 HTML 第一個 lat/lng**——詳情頁最大 JSON 塊常是 `tradeData`（附近實價登錄比較＝另一成交案座標），抓到它會把比較案當成本物件位置（11-21 5A-4 事故：同巷 10m 物件被報成 966m，2 案皆然）。防呆：取出座標後與掛牌地址路段交叉驗證，偏差>500m 即疑抓錯區塊並回報。
@@ -142,7 +171,8 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 - 解析坑：土地卡地址尾部会黏「土地地坪NN.NN坪」→ scan/load 兩端都 regex 剝除；`--` 佔位值載入時清空；雙價取低＝現價；建坪欄可能無豎線分隔（regex 容許）。
 
 ## Pitfalls
-- **「以某地址為中心 N 公尺內」類任務的中心座標開工前必向外交叉驗證**：門牌 CSV／door.db 只是候選來源、非地面真值——實測 tpe_door_202611.csv 台北市中山區合江街一带 e/n 系統性偏移 ~650m（11-21 Ed 實地糾正，5A-4 全盤作廢重跑；CSV 內巷內相對幾何正確但整條擺位錯）。正典＝開工前用 OSM Overpass 查該地址 addr 節點（`node["addr:street"="合江街55巷"]`，巷內逐號齊全，取目標號或中位），與實價登錄 geocode、同路段掛牌 pin（591/信義）對照；任何兩源差 >100m → 停，先定錨再開工。地標圓心必 OSM 核對的舊教訓同樣適用於門牌級中心。
+- **「以某地址為中心 N 公尺內」類任務，中心與標的定位座標開工前必交叉驗證（Ed 01-01 口徑）**：地址型定位＝門牌庫實測座標（±3m／近號±20m）為首選，比拿地址再跑第三方 geocode 互比有意義；來源直接給經緯度（Ed 給值／地圖 pin）＝必與 OSM 點座標交叉校正。⚠門牌 CSV 非各處皆地面真值——實測 tpe_door_202611.csv 台北市中山區合江街一带 e/n 系統性偏移 ~650m（11-21 Ed 實地糾正，5A-4 全盤作廢重跑；巷內相對幾何正確但整段擺位錯）；大地號（學校／廟宇／廠區）門牌點＝臨路角≠幾何重心，語意不同不互為反證。兩源差 >100m 或語意不合（多邊形重心 vs 地圖 pin vs 門牌角，方法差可達 500m+、各自都「對」）→ 停，列出各源數值＋語意差異請 Ed 裁中心取哪個，勿自選（Ed 01-01 成大中心即由 Ed 從 Google pin／OSM 重心／門牌點三數中指定）。
+- **路段／巷弄 centroid geocode 自建字典必以行政區為 key**：門牌開放資料自帶「地址-行政區域代碼」欄，不加 key 則跨區同名路段（中山路／青年路／勝利路…）全併入同一鍵，路段平均點把遠區掛牌無聲拉進圈選範圍、膨數倍（台南實測 2km 圓 1386 筆 vs 真實數百，善化／新營件被拉進市中心）。命中點須落在掛牌 town 同行政區才收，否則丟棄重查；centroid 點只當寬候選層（Ed：座標不可估算、會差太多），圈選終判＝門牌級實測座標或詳情 pin。
 - **lvr 面積欄單位全為平方公尺**（『建物移轉總面積』等）：自建比較池時入庫即換算並改命名（ping=㎡/3.30575）；任何坪數帶過濾前先驗單位——以 總價 ≈ 單價(萬/坪)×1e4×坪 回推比對。單位錯不會報錯，只會讓 15~35坪 圈選實際收到 15~35㎡（≈4.5~10.6坪）、樣本帶全錯且中位偏離；樣本數或中位異常時先疑單位再疑半徑。
 - Never probe broker domains from memory — most remembered ones are wrong (信義=sinyi.com.tw not global.com.tw, 住商=hbhousing.com.tw not house.com.tw, 太平洋=pacific.com.tw, 樂屋=rakuya.com.tw). web_search "<品牌> 官方網站 買屋" first, then probe the found URL.
 - Distinguish local DNS filtering from a dead domain: query `https://cloudflare-dns.com/dns-query?name=<d>&type=A` with `accept: application/dns-json`. NX there = truly dead; resolved-but-local-fail = DNS block → fetch with `curl --resolve <d>:443:<ip>`.
@@ -195,8 +225,24 @@ Blocked — do not retry via browser_exec: Homebox (JS shell only), 8891房屋 (
 - 標題關鍵詞類子任務：關鍵詞採**寬字**（『採光』而非『採光佳』，涵蓋採光佳/三面採光/邊間採光/採光二房等變體）；命中但不符其他條件的件另存備查並在回報中報數，供用戶決定是否放寬。
 - 列表端沒有的欄位做條件（公設比等）：**591 列表池與詳情 SSR/curl 都無公設比欄**，BFF detail 的 `areaTips.pubarea` 可直取但常整日限流（回空 data/空 keys，當日剛跑過全量列表掃描時必然）——正解不是退避硬撑 BFF，而是**渲染頁 innerText 逐件抓**：`goto_url('https://sale.591.com.tw/home/house/detail/2/<id>.html')`＋sleep 2-3s＋`js("document.body.innerText")`，regex `共用部分\s*[:：]\s*([\d.]+)\s*坪`（同區另有 主建物/附屬建物），**公設比＝掛牌頁登記「共用部分」坪 ÷ 權狀坪**，直接讀登記值、勿以 權狀−主建物−附屬 回推。批量紀律：每個 browser_exec 呼叫 ≤40 件、迴圈內設時間預算（超 ~235 秒即 break）、逐件 try/except、輸出 append 到 jsonl＋done-id 集合自動 skip——連線斷（conn lost）就再叫一次同一腳本，狀態在檔中續跑；browser scratch 目錄被 prune（`_stdout_get` 缺）→ `mkdir -p` 錯誤訊息里的目錄名即恢復。**掛牌頁未登「共用部分」規格是真實現象**（實測約 1/4 的電梯件無此欄，多為法拍挂牌/特殊刊登），非抓取失敗——重試一次仍無即定性，勿無限重跑。**缺值行不判定**：「公設比 ≤N%」这类上限條件要求正面證明——未登規格的件不得當成符合或排除，另章附錄逐件標『掛牌頁未登規格、無法證明』。
 
+## 交付報告 TXT 骨架（Ed 01-01 指定 1127A 檔為正典範本：「只能更精細，不能比這個資訊少」；01-01 因發 markdown 表格版被退兩次）
+- **房地產清單報告一律純文字 TXT 條目式，禁 markdown 管線表格/標題符號**（Ed 11-01 已立「手機閱讀、不用 markdown」）。範本＝1127A 交付檔＋1231A 交付檔（Ed 傳閱副本存 `~/.hermes/cache/documents/doc_598d01ad312e_*.txt`）。
+- 檔名：`任務####_範圍_口徑_YYYY-MM-DD.txt`。骨架順序固定：
+  1. 標題行 `任務####｜範圍＋口徑摘要｜日期`
+  2. `中心：…（定位方法＋座標）；口徑細項…`／`來源：…`（逐源實名）
+  3. `【與上期比較】`新增/調價/降入待查證/下架或範圍外四類逐行——比對必以掛牌代碼↔掛牌代碼，禁地址或價格猜配；上期入冊、本期落入待查證池者單列「降入待查證」，禁計入下架；本期首度全量掃描的來源整批標「首度全量掃描」，其件不逐件計入新增（首期標「首期，登記名冊已建立，下期起雙向 diff」並落名冊 json）
+  4. `【下架與重掛追蹤】`（採登記制後）
+  5. `【統計】`總件數、分區「區：N件｜總價中位｜單價中位」＋實價對照行（含掛牌/實登中位比）
+  6. `═══ 第N節 口徑（範圍） ═══` ＋ `一、二、…`小節＝來源別/類別（N 件，依距離排序）
+  7. 實價登錄對照節（每件一行含案號）
+  8. `═══ 附錄 ═══`：無pin/無校準源/下架件全刊登清單/被排除件逐件原因——**任何排除或待確認件都進正文候補節或附錄，禁靜默丟棄**（Ed 01-01 四令：距離或金額已滿足的必列入，其餘歸候補類別＋註明待補資料）
+- 每件一行、欄位以｜分隔、缺欄留空不刪欄：售＝`總價萬｜坪｜每坪X萬｜樓層｜屋齡｜距中心Xm｜地址｜591售:完整掛牌代碼｜https://sale.591.com.tw/home/house/detail/2/{id}.html`；租＝`X元/月｜坪｜每坪｜型態·樓層｜距中心｜地址｜591租:代碼｜https://rent.591.com.tw/{id}`；信義＝`https://www.sinyi.com.tw/buy/house/{代號}`；實價＝`日期｜價格｜坪｜每坪｜型態｜距中心｜地址｜案號…`
+- 品質註記直接寫進該行：距離由估计者 `距中心~Xm(估計)`＋`（距離/座標待確認）`；單校準源通過標 `（座標待確認：僅門牌帶／僅OSM）`；缺欄 `（待補：總價/座標/形態…）`。1127A 範本每行另有掛牌標題欄，新報告「只能更精細」→標題欄照留。
+- 交付＝TG 檔（tgwrap/MEDIA）＋GitHub blob 完整連結；先跑自驗（占位符『?』計數＝0、距離單調性、各節件數對帳）再發。
+
 ## 報告條目編號與排序（Ed 11-13 定案，往後 591 類報告預設）
 - **編號制**：買賣/出租標的＝**591 完整掛牌代碼**（例 20993725）作條目主編號，**禁用報告流水號（6A-xxx／R1／T7 類）**；實價登錄成交件＝內政部案號「季度-地段編號」作編號。591 代碼本身即永久識別號，天然符合 Ed 的永久編號紀律；換代碼重掛就顯示新代碼＋註記舊代碼。舊流水號報告不追溯，僅 Ed 指名改版時整套換製（換製時驗證器同步改查代碼行，殘留舊流水號計數必須＝0）。
+- **格式模板＝資訊密度下限，不是口徑來源**（Ed 定調「後續報告參考此格式，只能更精細、不能比這個資訊少」）：Ed 指定某份已交付報告為格式基準時，先逐欄列出範本的欄位與每件級對照欄，新報告逐項對帳「至少不少於範本欄集合」——可加欄不可減欄。**範本檔案自帶的半徑/價格帶/區域屬該舊任務的口徑，不得沿用**（1km 範本 ≠ 新任務 1km），範圍一律以當次需求為準。
 - **排序預設＝與中心/目標的直線距離近→遠**（除非 Ed 指定其他鍵）；帶章節分節的清單每節各自從最近重排。
 - **加列主題免重抓**：要補掛牌主題/標題時，全量掃描原始池已存 title（sale jsonl 以 houseid、rent jsonl 以 id）——渲染層讀原始池建 map 按 id join，只对不在池的件（如重掛補列中心件）從 sidecar/瀏覽器補；動「加標題」類需求前先查池，勿重抓全站。**多池 join 的覆蓋方向＝後載入者贏，與 first-seen-wins 聯集去重相反**：dict join 時舊池先讀、新快照池後讀，新標題/新價才壓過舊值——複製舊腳本改池順序時最容易接錯這層，交付前抽查 1–2 個有改題的 id 驗證渲染的是新標題。
 - **距離排序驗收**：以全行 `代碼…距 X km` 配对做單調性檢查；分節交界（A 節尾 3.0km→B 節首 0km）必出現一次預期逆序對，不算 FAIL；跨頁斷行會掉行，只可用全行配對做判定、掉行數另與章內件數對帳。
@@ -281,7 +327,7 @@ House match: same district + road-substring in 土地位置建物門牌 + 面積
 
 ## 半徑圈選「全列」類任務的零預篩紀律（Ed 11-07 定案，3D 漏件事故）
 - 「以地標為中心 N-km 全列」類交付，詳情頁抓取佇列**只准用列表頁硬性欄位預篩**（價格帶、形態、屋齡、面積下限），距離圈選一律推到詳情 pin 之後用 haversine 實測終濾。**嚴禁**以預測比率/單價排名截斷詳情佇列（如 `[:95]`）、以行政區白名單圈候選（白名單必漏圓心對側行政區）、以路段質心 geo 成敗決定是否抓詳情（geo 靜默回 None＝無聲消失）。比率、折扣率等預篩只服務「排行」目的的报告，不得複用為半徑類任務的池——跨任務複用池＝把來源任務的取樣偏差級聯成目標任務的遺漏。
-- 每階段輸出「輸入數＝輸出數＋排除數」對帳表，每個被排除 id 帶原因碼留檔（audit.json）；定位失敗者**不排除**，進複審清單人工逐件補验。geo 成功/失敗數必報——失敗不報錯是常態不是例外。
+- 每階段輸出「輸入數＝輸出數＋排除數」對帳表，每個被排除 id 帶原因碼留檔（audit.json）；定位失敗者**不排除**，進複審清單人工逐件補验；交付報告中這類件仍要進報，獨立「需人工處理」章節逐條附原始掛牌連結交 Ed 自行處理（Ed 01-01 明令）。geo 成功/失敗數必報——失敗不報錯是常態不是例外。
 - 交付後被用戶點名「某件為何沒入選」：先驗證該件資格（逐條過篩選規則），再回溯整條漏斗找出它死於哪一層（掃池→佇列預篩→詳情→圈選→去重→樓層），把該層結構缺陷當修，勿只補單件。補件重做時採零預篩全量重掃，重掃版報告註明與舊版差異與根因。
 - 零預篩全量重掃正典鏈範本 `~/Task3/scripts/d3r/`：`d3r_cand.py`（列表硬欄位圈候選，含「整棟」樓層訊號補捕誤標透天）→`d3r_fetch.py`（BFF 詳情＋HTML `hid_area` 雙源 100% 抓、失敗留帳可續跑）→`d3r_pick.py`（詳情 pin 終濾＋audit.json 逐 id 排除原因＋複審清單）→`d3r_cases.py`（geo_pool 實價3案/租賃5筆）→`d3r_pdf.py`；換城市/圓心只改常數。
 

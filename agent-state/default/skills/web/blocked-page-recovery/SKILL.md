@@ -139,6 +139,7 @@ titles ("Just a moment", "Redirecting", "Google Search", "Attention Required").
   editing selectors. Raise a "source degraded" error — never return an empty
   list, downstream reads that as "no listings" — and pivot API-first: the
   SPA's XHR/JSON endpoints usually carry the data without rendering.
+- **`net::ERR_BLOCKED_BY_CLIENT` is self-inflicted, never the site**: this CDP error means something inside *your* browser killed the request (own subresource-blocking rule, extension, gate). Signature of a self-block: a managed browser succeeds on page 1 then fails page 2+ with this code while direct curl_cffi fetches of the same pages return 200 full bodies = your own blocker misfires on same-document pagination navigations. Check your own gate/block rules and audit log before blaming the site or rotating egress.
 - **Soft-200 portals**: some sites (many government SPA portals) answer *any*
   invalid path with 200 + shell HTML. HTTP status alone cannot prove a
   resource exists — gate on content fingerprint/required-field validation, and

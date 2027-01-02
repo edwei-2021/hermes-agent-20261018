@@ -40,9 +40,34 @@ notify() { printf '%s' "$1" | HERMES_HOME=$HOME/.hermes "$HERMES_BIN" send -t "$
 NOW=$(date +%s)
 if [[ "$MODE" != "dry" && -f "$STATE" ]]; then
   read -r LAST_TS LAST_REASON < "$STATE" 2>/dev/null || true
-  if [[ -n "${LAST_TS:-}" ]] && (( NOW - LAST_TS < COOLDOWN )); then
+  if [[ -n "${LAST_TS:-}" ]] && (( NOW - LAST_TS < COOLDOWN )) && [[ "${REDIAL_ED_OK:-0}" != "1" ]]; then
     REM=$(( (COOLDOWN - (NOW - LAST_TS)) / 60 ))
-    echo "跳過重撥：$REM 分鐘前（reason=$LAST_REASON）已耗掉本季配額，冷卻剩 ${REM} 分鐘 → 依規則轉人工"
+    echo "跳過重撥：$REM 分鐘前（reason=$LAST_REASON）已耗掉本季配額，冷卻剩 ${REM} 分鐘 → 依規則轉人工（Ed 同意時用 REDIAL_ED_OK=1 覆寫，Ed 01-02 令）"
+    exit 3
+  fi
+fi
+
+# Ed 01-02 權限分層（最終版）：
+#  ① Ed 下令重撥（REDIAL_ED_OK=1 或 APPROVED_SAMEIP=1）→ 馬上撥，不等任何窗。
+#  ② H 自行重撥（額度/被擋觸發）→ 呼叫端須先等 10±3 分鐘窗才準撥（wd dial_at 排程）；
+#     撥前撥後必查出口 IP，不管如何都要檢查。
+#  ③ 自行重撥抽到同 IP → 上鎖＋回報 Ed；一切自行重撥停止，
+#     唯一鑰＝Ed 親口同意（REDIAL_ED_APPROVED_SAMEIP=1）→ 解鎖【立即撥，不再等】。
+if [[ "$MODE" != "dry" && -f "$STATE" ]]; then
+  LOCKED=$(sed -n '3p' "$STATE" 2>/dev/null | tr -d '[:space:]')
+  NEXT_OK=$(sed -n '2p' "$STATE" 2>/dev/null | tr -dc '0-9')
+  if [[ "$LOCKED" == "LOCK" ]]; then
+    if [[ "${REDIAL_ED_APPROVED_SAMEIP:-0}" == "1" ]]; then
+      TMP=$(sed '3s/.*/0/' "$STATE"); printf '%s\n' "$TMP" > "$STATE"
+      echo "Ed 親口同意（APPROVED_SAMEIP=1）→ 解鎖，立即撥不等窗"
+    else
+      echo "拒絕撥號：前次抽到同 IP→已上鎖，自行重撥全部停止，待 Ed 同意（同意后：REDIAL_ED_APPROVED_SAMEIP=1 $0 <reason> 立即撥）"
+      exit 3
+    fi
+  fi
+  # 罰窗只约束自行撥；Ed 下令的撥不動等（「我叫你撥，你就馬上撥」）
+  if [[ "${REDIAL_ED_OK:-0}" != "1" && "${REDIAL_ED_APPROVED_SAMEIP:-0}" != "1" ]] && [[ -n "$NEXT_OK" && "$NEXT_OK" != "0" ]] && (( NOW < NEXT_OK )); then
+    echo "跳過重撥：自行重撥須等滿 10±3 分窗（等舊位址回池），剩 $(( (NEXT_OK - NOW + 59) / 60 )) 分鐘"
     exit 3
   fi
 fi
@@ -58,7 +83,16 @@ if ! out=$(bash "$HOME/.hermes/scripts/redial_floatip1.sh" 2>&1); then
 fi
 NEW_IP=$(probe_ip)
 SITES=$(probe_sites)
-echo "$NOW $REASON" > "$STATE"
+# 01-02 Ed 鐵令（打屁股案）：重撥抽回同 IP＝該 IP 禁繼續使用，且禁立即再撥——
+# 處罰冷卻 10 分鐘±3 分鐘（隨機）後才準下一次重撥，等 ISP 把舊位址回池、提高抽到新 IP 機率。
+if [[ -n "$NEW_IP" && "$NEW_IP" != "-" && "$NEW_IP" == "$OLD_IP" ]]; then
+  PEN=$(( 600 + RANDOM % 361 - 180 ))
+  printf '%s %s\n%s\nLOCK\n' "$NOW" "$REASON" "$(( NOW + PEN ))" > "$STATE"
+  notify "⚠ FloatIP1 重撥無效：ISP 回同 IP $NEW_IP（reason=$REASON）｜$SITES — 已上鎖，自行重撥全停；等 Ed 說可以，解鎖後立即撥"
+  echo "重撥無效（同 IP $NEW_IP）→ LOCK 待 Ed 同意（處罰窗 ${PEN}s）" >&2
+  exit 5
+fi
+printf '%s %s\n0\n0\n' "$NOW" "$REASON" > "$STATE"   # 撥到真的新 IP＝清罰窗與鎖
 msg="FloatIP1 換 IP（reason=$REASON）：$OLD_IP → $NEW_IP｜$SITES"
 notify "$msg"
 # 雙站全滅＝不是換 IP 能解（黑洞在 IP 之上的機率低但發生過）→ 特殊警報、停手

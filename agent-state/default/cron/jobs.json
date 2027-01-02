@@ -804,24 +804,24 @@
       "schedule_display": "0 15 * * *",
       "repeat": {
         "times": null,
-        "completed": 8
+        "completed": 10
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-21T19:40:55.078016+08:00",
-      "next_run_at": "2027-01-01T15:00:00+08:00",
-      "last_run_at": "2026-12-31T15:03:12.005391+08:00",
-      "last_status": "error",
-      "last_error": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<stdin>\", line 6, in <module>\nKeyError: 'breaker'\nstdout:\npre: \n2026-12-31 信義灰度 OK｜頁次 0｜真請求 0｜deny 0｜列 18｜150.0s\nWARN errors: [{\"stage\": \"detail:7066ZR\", \"err\": \"RuntimeError\", \"msg\": \"browser_page_accounting_degraded\"}]",
+      "next_run_at": "2027-01-03T15:00:00+08:00",
+      "last_run_at": "2027-01-02T15:03:00.070565+08:00",
+      "last_status": "ok",
+      "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-31T15:03:12.005391+08:00",
-        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<stdin>\", line 6, in <module>\nKeyError: 'breaker'\nstdout:\npre: \n2026-12-31 信義灰度 OK｜頁次 0｜真請求 0｜deny 0｜列 18｜150.0s\nWARN errors: [{\"stage\": \"detail:7066ZR\", \"err\": \"RuntimeError\", \"msg\": \"browser_page_accounting_degraded\"}]"
+        "at": "2027-01-01T15:00:58.034173+08:00",
+        "detail": "Script exited with code 1\nstderr:\nTraceback (most recent call last):\n  File \"<stdin>\", line 6, in <module>\nKeyError: 'breaker'\nstdout:\npre: \n2027-01-01 信義灰度 OK｜頁次 0｜真請求 0｜deny 0｜列 0｜39.5s\nWARN errors: [{\"stage\": \"list\", \"err\": \"TimeoutError\", \"msg\": \"\"}]"
       },
-      "failure_streak": 1,
+      "failure_streak": 0,
       "deliver": "telegram:6492216968",
       "origin": {
         "platform": "telegram",
@@ -835,9 +835,9 @@
       "workdir": null,
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T15:00:00+08:00",
-        "dispatched_at": "2026-12-31T15:00:19.643308+08:00",
-        "lateness_seconds": 19.6,
+        "scheduled_at": "2027-01-02T15:00:00+08:00",
+        "dispatched_at": "2027-01-02T15:00:24.181974+08:00",
+        "lateness_seconds": 24.2,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -867,21 +867,21 @@
       "schedule_display": "30 9 * * *",
       "repeat": {
         "times": null,
-        "completed": 8
+        "completed": 10
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-22T13:08:50.459406+08:00",
-      "next_run_at": "2027-01-01T10:30:00+08:00",
-      "last_run_at": "2026-12-31T11:36:56.025788+08:00",
+      "next_run_at": "2027-01-03T10:30:00+08:00",
+      "last_run_at": "2027-01-02T14:02:52.741035+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
       "last_delivery_unverified": null,
       "last_failure": {
-        "at": "2026-12-30T16:14:17.759116+08:00",
+        "at": "2027-01-01T16:13:12.798037+08:00",
         "detail": "Script timed out after 21600s: /home/kevin/.hermes/scripts/newtrack_daily_collect.sh"
       },
       "failure_streak": 0,
@@ -897,10 +897,10 @@
       "enabled_toolsets": null,
       "workdir": null,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T10:30:00+08:00",
-        "dispatched_at": "2026-12-31T11:16:40.278925+08:00",
-        "lateness_seconds": 2800.3,
-        "kind": "late"
+        "scheduled_at": "2027-01-02T10:30:00+08:00",
+        "dispatched_at": "2027-01-02T10:30:16.654221+08:00",
+        "lateness_seconds": 16.7,
+        "kind": "on_time"
       },
       "fire_claim": null,
       "last_run_silent": false,
@@ -929,15 +929,15 @@
       "schedule_display": "0 */4 * * *",
       "repeat": {
         "times": null,
-        "completed": 47
+        "completed": 52
       },
-      "enabled": true,
-      "state": "scheduled",
-      "paused_at": null,
+      "enabled": false,
+      "state": "paused",
+      "paused_at": "2027-01-01T23:10:04.872406+08:00",
       "paused_reason": null,
       "created_at": "2026-12-22T21:26:44.093647+08:00",
-      "next_run_at": "2026-12-31T23:00:00+08:00",
-      "last_run_at": "2026-12-31T19:00:54.298583+08:00",
+      "next_run_at": "2027-01-02T11:00:00+08:00",
+      "last_run_at": "2027-01-01T23:00:48.801774+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -959,9 +959,9 @@
       "timezone": "Asia/Taipei",
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T19:00:00+08:00",
-        "dispatched_at": "2026-12-31T19:00:37.629981+08:00",
-        "lateness_seconds": 37.6,
+        "scheduled_at": "2027-01-01T23:00:00+08:00",
+        "dispatched_at": "2027-01-01T23:00:35.013461+08:00",
+        "lateness_seconds": 35.0,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -990,15 +990,15 @@
       "schedule_display": "every 30m",
       "repeat": {
         "times": null,
-        "completed": 177
+        "completed": 232
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-25T12:53:11.471949+08:00",
-      "next_run_at": "2026-12-31T21:04:55.451063+08:00",
-      "last_run_at": "2026-12-31T20:34:55.451063+08:00",
+      "next_run_at": "2027-01-02T16:47:24.462384+08:00",
+      "last_run_at": "2027-01-02T16:17:24.462384+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1022,69 +1022,13 @@
       "failure_deliver": "telegram:6492216968",
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T20:33:57.881506+08:00",
-        "dispatched_at": "2026-12-31T20:34:37.633084+08:00",
-        "lateness_seconds": 39.8,
+        "scheduled_at": "2027-01-02T16:15:59.433778+08:00",
+        "dispatched_at": "2027-01-02T16:16:42.669285+08:00",
+        "lateness_seconds": 43.2,
         "kind": "on_time"
       },
       "fire_claim": null,
       "last_run_silent": true
-    },
-    {
-      "id": "70ea8f2479a8",
-      "name": "t1226-probe2-push",
-      "prompt": "",
-      "skills": [],
-      "skill": null,
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": "t1226_probe2_push.sh",
-      "no_agent": true,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "once",
-        "run_at": "2026-12-26T06:10:00+08:00",
-        "display": "once at 2026-12-26 06:10"
-      },
-      "schedule_display": "once at 2026-12-26 06:10",
-      "repeat": {
-        "times": 1,
-        "completed": 1
-      },
-      "enabled": false,
-      "state": "completed",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-25T22:24:09.072796+08:00",
-      "next_run_at": null,
-      "last_run_at": "2026-12-26T07:41:52.488372+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:-1004465846558",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "-1004465846558",
-        "chat_name": "購買物品及房地產諮詢",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": null,
-      "workdir": null,
-      "timezone": "Asia/Taipei",
-      "catch_up": true,
-      "wrap_response": false,
-      "run_claim": null,
-      "fire_claim": null,
-      "last_run_silent": false
     },
     {
       "id": "1d684fa419c4",
@@ -1141,69 +1085,6 @@
       "last_run_silent": false
     },
     {
-      "id": "c0c31a5a86f1",
-      "name": "t1226-backfill-scan",
-      "prompt": "台南 probe2 回填任務（Task1222A）。背景：rid13=台南市已由掛牌資料直接證實（今晨 31 頁 773 列 city 全為台南市），probe2 只是要『區名→sectionid 對照』。\n1) cd ~/Task1222A/drop-repo && git pull -q --rebase origin main；找比 drop/probe-phone-a-20261225T125939Z.json 新的 probe 檔（『sections』非空，每區 dominant=該區結果頁主體區名）。若不存在→回報「探測尚未回來，稍後手動重跑此邏輯」，不下指令，結束。\n2) 驗證 dominant 多數屬台南行政區（東區、北區、南區、中西區、安平、安南、永康、善化、新營、麻豆、佳里、白河、新市、歸仁、關廟、龍崎…）。\n3) 通過→找 dominant 恰為『東區』與『北區』的 sectionid；依 ~/Task1222A/CMD-CONTRACT.md 執行：~/Task1222A/scripts/drop_cmd.sh mode=scan city=tn regionid=13 cityname=台南市 target=120 sections='<id:名稱,所有非空區>' firstd='<東區id,北區id>'（target=120：今日已用 31＋探測 39，留裕不碰 250 日額線）。\n4) 不通過→只回報觀察（禁猜、不下指令）。\n5) 回報（繁中、短）：東/北區 id、已下 scan 與 target、帳本當日用量（usage/usage-phone-a.jsonl 今日行數）；若手机 status 顯示新熔斷（breaker_until 晚於 12-26 04:14）→明說「浮動IP也被標」並建議降速。",
-      "skills": [
-        "phone-591-relay"
-      ],
-      "skill": "phone-591-relay",
-      "model": null,
-      "provider": null,
-      "base_url": null,
-      "script": null,
-      "no_agent": false,
-      "monitor_script": null,
-      "monitor_url": null,
-      "monitor_state": null,
-      "context_from": null,
-      "schedule": {
-        "kind": "once",
-        "run_at": "2026-12-26T14:10:00+08:00",
-        "display": "once at 2026-12-26 14:10"
-      },
-      "schedule_display": "once at 2026-12-26 14:10",
-      "repeat": {
-        "times": 1,
-        "completed": 1
-      },
-      "enabled": false,
-      "state": "completed",
-      "paused_at": null,
-      "paused_reason": null,
-      "created_at": "2026-12-26T07:50:35.702783+08:00",
-      "next_run_at": null,
-      "last_run_at": "2026-12-26T14:26:34.605232+08:00",
-      "last_status": "ok",
-      "last_error": null,
-      "last_delivery_error": null,
-      "last_delivery_unverified": null,
-      "last_failure": null,
-      "failure_streak": 0,
-      "deliver": "telegram:-1004465846558",
-      "origin": {
-        "platform": "telegram",
-        "chat_id": "-1004465846558",
-        "chat_name": "購買物品及房地產諮詢",
-        "thread_id": null,
-        "user_id": "6492216968",
-        "scope_id": null
-      },
-      "enabled_toolsets": [
-        "terminal",
-        "file"
-      ],
-      "workdir": null,
-      "timezone": "Asia/Taipei",
-      "catch_up": true,
-      "run_claim": null,
-      "fire_claim": null,
-      "last_run_silent": false,
-      "canonical_completions": [
-        "01912b2d78124c638631764d4154a313"
-      ]
-    },
-    {
       "id": "fb064f1ee412",
       "name": "t1226-local591-unflag-watch",
       "prompt": "（純腳本任務，無 agent）",
@@ -1226,15 +1107,15 @@
       "schedule_display": "10 15,21 * * *",
       "repeat": {
         "times": null,
-        "completed": 11
+        "completed": 15
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-26T08:38:16.779656+08:00",
-      "next_run_at": "2026-12-31T21:10:00+08:00",
-      "last_run_at": "2026-12-31T15:11:20.090557+08:00",
+      "next_run_at": "2027-01-02T21:10:00+08:00",
+      "last_run_at": "2027-01-02T15:11:11.439011+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1255,9 +1136,9 @@
       "catch_up": false,
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T15:10:00+08:00",
-        "dispatched_at": "2026-12-31T15:10:38.617039+08:00",
-        "lateness_seconds": 38.6,
+        "scheduled_at": "2027-01-02T15:10:00+08:00",
+        "dispatched_at": "2027-01-02T15:10:49.584831+08:00",
+        "lateness_seconds": 49.6,
         "kind": "on_time"
       },
       "fire_claim": null,
@@ -1402,15 +1283,15 @@
       "schedule_display": "*/10 0,1,10-23 * * *",
       "repeat": {
         "times": null,
-        "completed": 326
+        "completed": 481
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-28T11:13:38.452334+08:00",
-      "next_run_at": "2026-12-31T20:50:00+08:00",
-      "last_run_at": "2026-12-31T20:41:17.615266+08:00",
+      "next_run_at": "2027-01-02T16:50:00+08:00",
+      "last_run_at": "2027-01-02T16:40:52.840173+08:00",
       "last_status": "ok",
       "last_error": null,
       "last_delivery_error": null,
@@ -1432,14 +1313,131 @@
       "catch_up": false,
       "wrap_response": false,
       "last_dispatch": {
-        "scheduled_at": "2026-12-31T20:40:00+08:00",
-        "dispatched_at": "2026-12-31T20:40:37.629914+08:00",
-        "lateness_seconds": 37.6,
+        "scheduled_at": "2027-01-02T16:40:00+08:00",
+        "dispatched_at": "2027-01-02T16:40:42.535730+08:00",
+        "lateness_seconds": 42.5,
         "kind": "on_time"
       },
       "fire_claim": null,
       "last_run_silent": false
+    },
+    {
+      "id": "1f764e2e4536",
+      "name": "wd-0101a-list",
+      "prompt": "（script-only watchdog：0101A 信義銷售列表腿守護）",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "wd_0101a_list.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "*/5 10-23 * * *",
+        "display": "*/5 10-23 * * *"
+      },
+      "schedule_display": "*/5 10-23 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 103
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2027-01-01T22:04:08.297345+08:00",
+      "next_run_at": "2027-01-02T16:45:00+08:00",
+      "last_run_at": "2027-01-02T16:40:56.786951+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "catch_up": false,
+      "last_dispatch": {
+        "scheduled_at": "2027-01-02T16:40:00+08:00",
+        "dispatched_at": "2027-01-02T16:40:42.535730+08:00",
+        "lateness_seconds": 42.5,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": false
+    },
+    {
+      "id": "9a5caa0fd1bd",
+      "name": "wd-0102-detail 591詳情全量補抓看門狗（循環死重啟／封鎖或額度卡死自動重撥(Ed 01-02准今日完成)／清零通知；事件由腳本 hermes send 自發 TG Home）",
+      "prompt": "",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "wd_0102_detail.sh",
+      "no_agent": true,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 10,
+        "display": "every 10m"
+      },
+      "schedule_display": "every 10m",
+      "repeat": {
+        "times": null,
+        "completed": 44
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2027-01-02T08:42:37.544602+08:00",
+      "next_run_at": "2027-01-02T16:48:37.414762+08:00",
+      "last_run_at": "2027-01-02T16:38:37.414762+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "local",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "-1004465846558",
+        "chat_name": "購買物品及房地產諮詢",
+        "thread_id": null,
+        "user_id": "6492216968",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "last_dispatch": {
+        "scheduled_at": "2027-01-02T16:35:23.414215+08:00",
+        "dispatched_at": "2027-01-02T16:35:42.534055+08:00",
+        "lateness_seconds": 19.1,
+        "kind": "on_time"
+      },
+      "fire_claim": null,
+      "last_run_silent": true
     }
   ],
-  "updated_at": "2026-12-31T20:41:19.769796+08:00"
+  "updated_at": "2027-01-02T16:40:56.859763+08:00"
 }

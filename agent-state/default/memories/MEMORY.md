@@ -64,4 +64,4 @@ Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）
 §
 memory tool 坑：remove＝整條刪；刪句中片語必用 patch 重寫全條。
 §
-Ed鐵律(12-31、Ed 12-31再令延伸)：抓到的網頁資訊必完整儲存且可查詢＝抓取雙存（raw原文層＋結構化payload全欄位直通），禁只留選定欄丟其餘；新軌L0–L7新抓資料同樣適用（實查t03_591 payload僅17欄無文字層＝現行缺口）。任務1231B＝housedb→L1轉入三案待准，白天閒置時問Ed，細則~/Task1231B/；改善方案為1231A後代辦。
+Ed鐵律(12-31)：抓到的網頁資訊必完整儲存且可查詢＝抓取雙存（raw原文層＋payload全欄直通），禁只留選定欄；新軌L0–L7同。**額度閘Ed可覆寫：只告知不得擋**（超線易被標→熔斷換IP）。1231B＝housedb→L1三案待准~/Task1231B/；1231A 01-01止損，重啟＝~/Task1231A/RESUME-20270101.md（SOP：PR併URLfix→重撥→補抓→交報告）。
