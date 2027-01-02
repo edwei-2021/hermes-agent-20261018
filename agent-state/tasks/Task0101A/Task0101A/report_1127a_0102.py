@@ -89,6 +89,40 @@ for src_name, pref in (("591", False), ("信義", True)):
         out.append(f"  {r['pk']}｜{(r.get('addr') or '')[:26]}｜距約{fmt(r.get('pre_dist_m'),'m')}｜{why}｜{r.get('url','')}")
     out.append("")
 
+# —— 第四節 口徑外候補（Ed 4910 令：不扔，全量列出＋標已滿足維度）＝ finalize buckets.json d節
+try:
+    bk = json.load(open(T / "buckets.json", encoding="utf-8"))
+except FileNotFoundError:
+    bk = {}
+D_rows = bk.get("d口徑外候補", [])
+G_rows = bk.get("gone下架", [])
+
+def d_group(w):
+    if "電梯" in w: return "電梯（非公寓定義）"
+    if w.startswith("形態"): return "形態非公寓/透天（詳情判定）"
+    if "總價" in w: return "總價超口徑"
+    if "校準距離" in w: return "校正後距離>3km"
+    return "其他"
+
+out.append("═══ 第四節 口徑外候補（詳情判定不符口徑，全量列出备查；【✓】=該維度已滿足）═══")
+out.append("")
+groups = {}
+for r in D_rows:
+    groups.setdefault(d_group(r.get("why", "")), []).append(r)
+out.append(f"總計 {len(D_rows)} 件：" + "；".join(f"{g} {len(v)}件" for g, v in sorted(groups.items(), key=lambda kv: -len(kv[1]))))
+for g, v in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+    out.append(f"—— {g}（{len(v)} 件）——")
+    for r in sorted(v, key=lambda x: (x.get("dist_sort") or 9e9)):
+        met = "【✓距離】" if r.get("dist_met") else ""
+        met += "【✓金額】" if r.get("price_met") else ""
+        out.append(f"  {r['pk']}｜{(r.get('addr') or '')[:26]}｜{fmt(r.get('price_wan'),'萬')}｜{r.get('why','口徑外')}{met}｜{r.get('url','')}")
+    out.append("")
+
+out.append(f"═══ 第五節 已下架結案（{len(G_rows)} 件，詳情 404／在售狀態消失）═══")
+for r in G_rows:
+    out.append(f"  {r['pk']}｜{(r.get('addr') or r.get('title') or '')[:26]}｜{r.get('url','')}")
+out.append("")
+
 # 附錄統計
 c_src = {}
 for r in rows:

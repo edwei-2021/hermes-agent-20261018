@@ -36,7 +36,7 @@ Ed規則(11-11):每日首次對話及關機前 date 查日期時間。
 §
 教訓(升版): setup-hermes.sh --runtime-only 會清非Hermes依賴(playwright)+瀏覽器build錯位→升版後必驗playwright+chromium launch、補裝+smoke重跑；上游補丁每升版必重打(~/TaskUpdate1210/)。
 §
-加密策略版庫(12-11): repo edwei-2021/hermes-crypto-strategy(private、tag=版號)；細則＋cron ID＋雙軌定案全在 skill crypto-market-monitor；範圍BTC-only；12-17 Ed令暫停（全停、週日資料刷留跑）待resume（N*汰換閘已成熟）。
+加密策略庫(12-11) repo hermes-crypto-strategy；細則見 skill crypto-market-monitor；BTC-only；12-17 暫停待resume。
 §
 housedb 坑：回填腳本以HB_PY釘死python；DB在D碟，查詢必帶busy_timeout。
 §
@@ -46,7 +46,7 @@ housedb 坑：回填腳本以HB_PY釘死python；DB在D碟，查詢必帶busy_ti
 §
 記憶看門狗 mem_fresh_watch(boot_status尾): 任務條目一週無動開機問留/刪，留→ack30天；drvfs禁walk；無事項靜默。
 §
-Ed令（12-21）：重建L0–L6＋P0–P9**自動往下執行**（含換軌）、每步保rollback點（tag∕PR合併＝回滾點）；改動大∕同問題修3次不收斂→提請外部專家查核。Ed准（12-22）：房地產任務只走新軌（L0–L6∕P0–P9）即可全部恢復；舊軌一律不 resume（pause＝回滾點）；細則RESUME-20261222.md。：單日495筆被標事故；單IP安全線250/日、熔斷6→12→24→48h到頂人工；core fuse售150租80（fbda665）。PR#22-25已部署；檢討 cron 2ebd4bc0e58a 12-29 15:00；UA真兇＝裸UA、探測必三同；Float IP生效。591真人化PR#30已併（main 9c6bf5d）。Float IP 12-28夜黑洞解除（雙站200實頁）；手機12-28晨台南售220頁完成入庫。分軌（Ed12-28）：本機＝台北主＋信義、手機＝台南591輔（零重疊）。出口單線事實（Ed 12-30 定調、我屢混淆）：本機唯一實體出口＝FloatIP1（開機撥號），固定 IP 已不用（實測 118.166.102.247）；egress #27 dynamic出口制（Ed 12-30併 main 6aedf9c、policy_hash 466fe53f上線）：依實際IP立帳350/日/IP、被標終身收250、重撥開新帳、未宣告落@local；fb064f1ee412活躍；403/429/timeout源一律真人軌（Ed 12-30）。FloatIP1重撥制見 floatip-redial skill（憑證純值檔600、開機unit、6h冷卻）；細則RESUME-20261222/1225.md；egress B案(桶×出口各自250不共計不連坐、雙出口同時403∕429＝特警示、手機獨立)12-28已併f18b4e1上線；core #25已併：403∕429∕熔斷拒發見一次即全停（Ed 12-28）。
+Ed令（12-21）：重建L0–L6＋P0–P9**自動往下執行**（含換軌）、每步保rollback點（tag∕PR合併＝回滾點）；改動大∕同問題修3次不收斂→提請外部專家查核。Ed准（12-22）：房地產任務只走新軌（L0–L6∕P0–P9）即可全部恢復；舊軌一律不 resume（pause＝回滾點）；細則RESUME-20261222.md。：單日495筆被標事故；單IP安全線250/日、熔斷6→12→24→48h到頂人工；core fuse售150租80（fbda665）。PR#22-25已部署；檢討 cron 2ebd4bc0e58a 12-29 15:00；UA真兇＝裸UA、探測必三同；Float IP生效。591真人化PR#30已併。Float IP 12-28夜解除；手機12-28台南售220頁入庫。分軌（Ed12-28）：本機＝台北主＋信義、手機＝台南591輔（零重疊）。出口單線事實（Ed 12-30 定調、我屢混淆）：本機唯一實體出口＝FloatIP1（開機撥號），固定 IP 已不用（實測 118.166.102.247）；egress #27 dynamic出口制（Ed 12-30併 main 6aedf9c、policy_hash 466fe53f上線）：依實際IP立帳350/日/IP、被標終身收250、重撥開新帳、未宣告落@local；fb064f1ee412活躍；403/429/timeout源一律真人軌（Ed 12-30）。FloatIP1重撥制見 floatip-redial skill（憑證純值檔600、開機unit、6h冷卻）；細則RESUME-20261222/1225.md；egress B案(桶×出口各自250不共計不連坐、雙出口同時403∕429＝特警示、手機獨立)12-28已併f18b4e1上線；core #25已併：403∕429∕熔斷拒發見一次即全停（Ed 12-28）。
 §
 Ed把我的LINE加入公共社群：只聊天不接長任務、長活走DM、只回有@我的訊息。Ed令(12-24)：新群加我須先報Ed同意才交流，獲准群交流記錄文字檔→~/LineGroups/。
 §
@@ -64,4 +64,4 @@ Ed任務登記（細則全文=~/.hermes/data/task-registry-full.md＋各skill）
 §
 memory tool 坑：remove＝整條刪；刪句中片語必用 patch 重寫全條。
 §
-Ed鐵律(12-31)：抓到的網頁資訊必完整儲存且可查詢＝抓取雙存（raw原文層＋payload全欄直通），禁只留選定欄；新軌L0–L7同。**額度閘Ed可覆寫：只告知不得擋**（超線易被標→熔斷換IP）。1231B＝housedb→L1三案待准~/Task1231B/；1231A 01-01止損，重啟＝~/Task1231A/RESUME-20270101.md（SOP：PR併URLfix→重撥→補抓→交報告）。
+Ed鐵律(12-31)：抓到的網頁資訊必完整儲存且可查詢＝抓取雙存（raw原文層＋payload全欄直通），禁只留選定欄；新軌L0–L7同。**額度閘Ed可覆寫：只告知不得擋**（超線易被標→熔斷換IP）。1231B＝housedb→L1三案待准~/Task1231B/；1231A 01-01止損，重啟＝~/Task1231A/RESUME-20270101.md（SOP：PR併URLfix→重撥→補抓→交報告）；01-02假「詳情未抓」事故＝舊pending快照＋手機簡配記錄蓋詳情池＋status欄名錯三bug已修；教訓：宣稱齊前必逐pk核對
